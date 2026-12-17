@@ -34,7 +34,7 @@ Every [release](https://github.com/ZuanCrisp/Arak-Bali/releases/latest) has the 
 | --- | --- | --- |
 | `Arak-Bali-Setup.exe` | `VODKA-Setup.exe` | Windows installer, per user, no administrator rights |
 | `arak-bali-win64.zip` | `vodka-win64.zip` | Windows portable: extract and run `Arak Bali.exe` |
-| `arak-bali-linux-x86_64.tar.gz` | `vodka-linux-x86_64.tar.gz` | Linux |
+| `arak-bali-linux-x86_64.tar.gz` | `vodka-linux-x86_64.tar.gz` | Linux (only when that VODKA release has one; v0.7.6 has none) |
 | `SHA256SUMS.txt` | `SHA256SUMS.txt` | hashes, e.g. `Get-FileHash -Algorithm SHA256 .\arak-bali-win64.zip` |
 
 Requirements and game setup are the same as VODKA: see [README-VODKA.md](README-VODKA.md).

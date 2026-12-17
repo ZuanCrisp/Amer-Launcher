@@ -56,7 +56,7 @@ jobs:
           echo "built=no" >> "$GITHUB_OUTPUT"
           assets=" $(gh api "repos/skuza-oss/vodka/releases/tags/$tag" --jq '[.assets[].name] | join(" ")') "
           ready=yes
-          for a in vodka-win64.zip vodka-linux-x86_64.tar.gz SHA256SUMS.txt; do
+          for a in vodka-win64.zip SHA256SUMS.txt; do
             [[ "$assets" == *" $a "* ]] || ready=no
           done
           echo "ready=$ready" >> "$GITHUB_OUTPUT"

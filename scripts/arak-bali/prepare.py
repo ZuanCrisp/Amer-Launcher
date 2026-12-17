@@ -22,6 +22,7 @@ import re
 import subprocess
 import sys
 import tarfile
+import urllib.error
 import urllib.request
 import zipfile
 from pathlib import Path
@@ -70,6 +71,23 @@ def main() -> int:
     dl = work / "dl"
     dl.mkdir(exist_ok=True)
 
+    # VODKA does not publish a Linux package for every release (v0.7.6 has none);
+    # Arak Bali then ships the same set as VODKA: no Linux package either.
+    base = f"https://github.com/{UPSTREAM}/releases/download/{a.tag}"
+    name = OFFICIAL[a.kind]
+    if a.kind == "linux":
+        try:
+            urllib.request.urlopen(urllib.request.Request(f"{base}/{name}", method="HEAD",
+                                                          headers={"User-Agent": "arak-bali-ci"}), timeout=60)
+        except urllib.error.HTTPError as error:
+            if error.code != 404:
+                raise
+            print(f"VODKA {a.tag} has no {name}; skipping the Linux package.")
+            if path := os.environ.get("GITHUB_ENV"):
+                with open(path, "a", encoding="utf-8") as f:
+                    f.write("SKIP=1\n")
+            return 0
+
     # 1. Source with the Arak Bali patch.
     patch = repo / "patches" / f"{a.tag}.patch"
     if not patch.is_file():
@@ -82,8 +100,6 @@ def main() -> int:
     commit = run("git", "rev-parse", "HEAD", cwd=upstream)
 
     # 2. Official VODKA package.
-    base = f"https://github.com/{UPSTREAM}/releases/download/{a.tag}"
-    name = OFFICIAL[a.kind]
     pkg = download(f"{base}/{name}", dl / name)
     sums = download(f"{base}/SHA256SUMS.txt", dl / "SHA256SUMS.txt").read_text()
     want = next((l.split()[0] for l in sums.splitlines() if l.strip().endswith(name)), None)

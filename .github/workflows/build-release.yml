@@ -4,7 +4,7 @@ name: Build Arak Bali release
 # as VODKA, rebranded:
 #   arak-bali-win64.zip            (VODKA: vodka-win64.zip)
 #   Arak-Bali-Setup.exe            (VODKA: VODKA-Setup.exe)
-#   arak-bali-linux-x86_64.tar.gz  (VODKA: vodka-linux-x86_64.tar.gz)
+#   arak-bali-linux-x86_64.tar.gz  (VODKA: vodka-linux-x86_64.tar.gz, only when VODKA has one)
 #   SHA256SUMS.txt
 # vodka.exe and shader-replace are the official files of that VODKA release, unchanged.
 # Only the launcher is rebuilt from patches/<tag>.patch (name "Arak Bali.exe", icon, own updates,
@@ -160,19 +160,23 @@ jobs:
         run: python -I arak/scripts/arak-bali/prepare.py --tag "${{ matrix.tag }}" --kind linux --repo arak --work .
 
       - uses: actions/setup-node@v4
+        if: env.SKIP != '1'
         with:
           node-version: 22
 
       - uses: pnpm/action-setup@v4
+        if: env.SKIP != '1'
         with:
           version: 10
 
       - uses: Swatinem/rust-cache@v2
+        if: env.SKIP != '1'
         with:
           workspaces: upstream/launcher/src-tauri -> target
           key: linux-${{ matrix.tag }}
 
       - name: Build arak-bali-launcher
+        if: env.SKIP != '1'
         env:
           COREPACK_ENABLE_AUTO_PIN: "0"
         run: |
@@ -183,6 +187,7 @@ jobs:
             || { echo "Launcher is not paired with vodka.exe" >&2; exit 1; }
 
       - name: Package arak-bali-linux-x86_64.tar.gz
+        if: env.SKIP != '1'
         run: |
           python -I arak/scripts/arak-bali/package_linux.py \
             --upstream dl/vodka-linux-x86_64.tar.gz \
@@ -192,6 +197,7 @@ jobs:
             --out dist/arak-bali-linux-x86_64.tar.gz
 
       - uses: actions/upload-artifact@v4
+        if: env.SKIP != '1'
         with:
           name: linux-${{ matrix.tag }}
           path: dist/
@@ -212,17 +218,19 @@ jobs:
       - name: SHA256SUMS.txt
         working-directory: art
         run: |
-          for f in arak-bali-win64.zip Arak-Bali-Setup.exe arak-bali-linux-x86_64.tar.gz; do
-            [ -s "$f" ] || { echo "missing $f" >&2; exit 1; }
-          done
-          sha256sum arak-bali-win64.zip Arak-Bali-Setup.exe arak-bali-linux-x86_64.tar.gz > SHA256SUMS.txt
+          # Same set as the VODKA release: the Linux package only when VODKA has one.
+          files="arak-bali-win64.zip Arak-Bali-Setup.exe"
+          for f in $files; do [ -s "$f" ] || { echo "missing $f" >&2; exit 1; }; done
+          [ -s arak-bali-linux-x86_64.tar.gz ] && files="$files arak-bali-linux-x86_64.tar.gz"
+          sha256sum $files > SHA256SUMS.txt
           cat SHA256SUMS.txt
+          echo "ASSETS=SHA256SUMS.txt $files" >> "$GITHUB_ENV"
 
       - name: Publish release
         working-directory: art
         run: |
           latest=${{ inputs.make_latest && 'true' || 'false' }}
-          assets="SHA256SUMS.txt arak-bali-linux-x86_64.tar.gz Arak-Bali-Setup.exe arak-bali-win64.zip"
+          assets="$ASSETS"
           if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             gh release upload "$TAG" $assets --repo "$GITHUB_REPOSITORY" --clobber
             gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --notes-file notes.md --latest="$latest"
