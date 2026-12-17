@@ -1,7 +1,7 @@
 {
   "repo": "ACDevkit/Kerosene",
-  "version": "v0.13.0-alpha",
-  "asset": "Kerosene-0.13.0-alpha-larp.zip",
-  "sums": "Kerosene-0.13.0-alpha-SHA256SUMS.txt",
-  "sha256": "33a200f8edf30075c761b999ea4f0fbc10a15a06d10a95efa26d8c95dc9ac4a5"
+  "version": "v0.13.1-alpha",
+  "asset": "Kerosene-0.13.1-alpha-larp.zip",
+  "sums": "Kerosene-0.13.1-alpha-SHA256SUMS.txt",
+  "sha256": "c52a9c74a5204abc10d77c9ac7b42534f9a026adea42d8bdcd27c3c6240cf1ba"
 }
