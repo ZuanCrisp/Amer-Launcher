@@ -5,11 +5,13 @@ name: Arak Bali
 #    set of files. A new VODKA release gets the newest patches/<tag>.patch ported to it (three-way
 #    merge + launcher UI tests, committed as patches/<new tag>.patch), or an issue if that fails.
 #    A new GTA VI Rich Presence release (michaelpopi1) updates rpc/pin.json and rebuilds the newest.
+#    A new Kerosene trainer release (ACDevkit) updates trainer/pin.json and rebuilds the newest.
 # 2. windows / linux: build each release like VODKA's own set of files, rebranded:
 #      Arak-Bali-Setup.exe, arak-bali-win64.zip, arak-bali-linux-x86_64.tar.gz (when VODKA has one).
 #    vodka.exe and shader-replace are the official files, unchanged; only the launcher is rebuilt
 #    ("Arak Bali.exe": name, icon, own updates, no donation links, Discord Rich Presence toggle), and
-#    the official, unmodified Rich Presence release pinned in rpc/pin.json is added under rpc/.
+#    the official, unmodified Rich Presence release pinned in rpc/pin.json is added under rpc/,
+#    and the official, unmodified Kerosene release pinned in trainer/pin.json under trainer/kerosene/.
 # 3. publish: release with the VODKA release description, newest as Latest; only the newest two
 #    releases are kept (publishing v0.7.8 deletes v0.7.6).
 on:
@@ -108,6 +110,41 @@ jobs:
           echo "changed=yes" >> "$GITHUB_OUTPUT"
           echo "version=$latest" >> "$GITHUB_OUTPUT"
 
+      - name: Newest Kerosene trainer release
+        id: trainer
+        run: |
+          repo=$(jq -r .repo trainer/pin.json)
+          pinned=$(jq -r .version trainer/pin.json)
+          # Kerosene tags its releases as alphas: take the newest published one with a larp zip.
+          gh api "repos/$repo/releases?per_page=20" --jq '[.[] | select(.draft | not)
+            | select(any(.assets[]; .name | test("^Kerosene-.+-larp\\.zip$")))][0]
+            | {tag: .tag_name, zip: ([.assets[].name | select(test("^Kerosene-.+-larp\\.zip$"))][0]),
+               sums: ([.assets[].name | select(test("SHA256SUMS\\.txt$"))][0] // "")}' > "$RUNNER_TEMP/kerosene.json"
+          latest=$(jq -r '.tag // empty' "$RUNNER_TEMP/kerosene.json")
+          echo "Kerosene pinned $pinned, latest ${latest:-none}"
+          if [ -z "$latest" ] || [ "$latest" = "$pinned" ]; then echo "changed=no" >> "$GITHUB_OUTPUT"; exit 0; fi
+          zip=$(jq -r .zip "$RUNNER_TEMP/kerosene.json"); sums=$(jq -r .sums "$RUNNER_TEMP/kerosene.json")
+          base="https://github.com/$repo/releases/download/$latest"
+          if [ -z "$sums" ] || ! curl -fsSL -o "$RUNNER_TEMP/kz" "$base/$zip" || ! curl -fsSL -o "$RUNNER_TEMP/ks" "$base/$sums"; then
+            echo "Kerosene $latest has no $zip / SHA-256 list yet; trying again next run."
+            echo "changed=no" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          sha=$(sha256sum "$RUNNER_TEMP/kz" | cut -d' ' -f1)
+          listed=$(awk -v n="$zip" '{ sub(/\r$/, ""); f=$2; sub(/^\*/, "", f) } f == n { print tolower($1) }' "$RUNNER_TEMP/ks")
+          if [ "$listed" != "$sha" ]; then
+            echo "Kerosene $latest: $zip does not match its own SHA-256 list; keeping $pinned."
+            echo "changed=no" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          # The launcher needs the same layout (xinput1_4.dll loader, ViceHook, Kerosene.asi).
+          for need in bin/xinput1_4.dll mods/ViceHook.dll mods/Kerosene.asi licenses/Kerosene-LICENSE.txt; do
+            unzip -Z1 "$RUNNER_TEMP/kz" | grep -qx "$need" || { echo "Kerosene $latest has no $need; keeping $pinned."; echo "changed=no" >> "$GITHUB_OUTPUT"; exit 0; }
+          done
+          jq --arg v "$latest" --arg a "$zip" --arg s "$sums" --arg h "$sha" \
+            '.version=$v | .asset=$a | .sums=$s | .sha256=$h' trainer/pin.json > "$RUNNER_TEMP/tpin.json"
+          mv "$RUNNER_TEMP/tpin.json" trainer/pin.json
+          echo "changed=yes" >> "$GITHUB_OUTPUT"
+          echo "version=$latest" >> "$GITHUB_OUTPUT"
+
       - name: Port the Arak Bali patch to new VODKA releases
         id: port
         env:
@@ -136,7 +173,7 @@ jobs:
 
       - name: Commit
         run: |
-          git add patches rpc/pin.json
+          git add patches rpc/pin.json trainer/pin.json
           if git diff --cached --quiet; then echo "Nothing to commit."; exit 0; fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
@@ -144,6 +181,7 @@ jobs:
           msg="Auto update:"
           [ -n "$added" ] && msg="$msg patch for VODKA $added"
           [ "${{ steps.rpc.outputs.changed }}" = "yes" ] && msg="$msg Rich Presence ${{ steps.rpc.outputs.version }}"
+          [ "${{ steps.trainer.outputs.changed }}" = "yes" ] && msg="$msg Kerosene ${{ steps.trainer.outputs.version }}"
           git commit -q -m "$msg"
           git push
 
@@ -154,8 +192,8 @@ jobs:
           NEWEST: ${{ steps.vodka.outputs.newest }}
         run: |
           build="$BUILD"
-          # A new Rich Presence release: rebuild the newest release too.
-          if [ "${{ steps.rpc.outputs.changed }}" = "yes" ] && [ -f "patches/$NEWEST.patch" ] && [[ " $build " != *" $NEWEST "* ]]; then
+          # A new Rich Presence or Kerosene release: rebuild the newest release too.
+          if { [ "${{ steps.rpc.outputs.changed }}" = "yes" ] || [ "${{ steps.trainer.outputs.changed }}" = "yes" ]; } && [ -f "patches/$NEWEST.patch" ] && [[ " $build " != *" $NEWEST "* ]]; then
             build="$build $NEWEST"
           fi
           matrix=$(for tag in $build; do echo "$tag"; done | sort -V | jq -R -s -c --arg n "$NEWEST" \
@@ -190,7 +228,7 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Source, official VODKA package and Rich Presence release
+      - name: Source, official VODKA package, Rich Presence and Kerosene releases
         run: |
           python -I arak/scripts/arak-bali/prepare.py --tag "${{ matrix.tag }}" --kind windows --repo arak --work .
           if ($LASTEXITCODE) { throw "prepare failed" }
@@ -232,6 +270,7 @@ jobs:
             --stage stage `
             --launcher upstream/launcher/src-tauri/target/release/larp-launcher.exe `
             --rpc-zip "dl/gta6-discord-rpc-windows-x64.zip" `
+            --kerosene-zip "dl/kerosene-larp.zip" `
             --readme arak/README.md `
             --out dist
           if ($LASTEXITCODE) { throw "packaging failed" }
@@ -291,7 +330,7 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Source, official VODKA package and Rich Presence release
+      - name: Source, official VODKA package, Rich Presence and Kerosene releases
         run: python -I arak/scripts/arak-bali/prepare.py --tag "${{ matrix.tag }}" --kind linux --repo arak --work .
 
       - uses: actions/setup-node@v4
@@ -328,6 +367,7 @@ jobs:
             --upstream dl/vodka-linux-x86_64.tar.gz \
             --launcher upstream/launcher/src-tauri/target/release/larp-launcher \
             --rpc-tar dl/gta6-discord-rpc-linux.tar.gz \
+            --kerosene-zip dl/kerosene-larp.zip \
             --readme arak/README.md \
             --out dist/arak-bali-linux-x86_64.tar.gz
 

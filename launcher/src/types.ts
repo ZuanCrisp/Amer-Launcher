@@ -64,6 +64,7 @@ export interface LaunchOptions {
   rainFix: boolean
   gpuCrashDiagnostics: boolean
   discordRpc: boolean
+  keroseneTrainer: boolean
   dsInput: 'auto' | 'native' | 'sdl'
   dsTriggers: boolean
   dsTriggerStrength: string

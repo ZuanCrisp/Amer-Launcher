@@ -119,6 +119,8 @@ pub struct LaunchOptions {
     pub mfg_unlocker: PathBuf,
     /// Arak Bali: start the bundled GTA VI Discord Rich Presence helper with the game.
     pub discord_rpc: bool,
+    /// Arak Bali: install the bundled Kerosene trainer beside the runner on Play.
+    pub kerosene_trainer: bool,
 }
 
 impl LaunchOptions {
@@ -136,6 +138,7 @@ impl LaunchOptions {
             auto_minimize: defaults.auto_minimize,
             gpu_crash_diagnostics: defaults.gpu_crash_diagnostics,
             discord_rpc: defaults.discord_rpc,
+            kerosene_trainer: defaults.kerosene_trainer,
             ..self.clone()
         }
     }
@@ -153,6 +156,7 @@ impl LaunchOptions {
             auto_minimize: local.auto_minimize,
             gpu_crash_diagnostics: local.gpu_crash_diagnostics,
             discord_rpc: local.discord_rpc,
+            kerosene_trainer: local.kerosene_trainer,
             ..self.clone()
         }
     }
@@ -197,6 +201,7 @@ impl Default for LaunchOptions {
             use_mfg_unlocker: true,
             mfg_unlocker: PathBuf::new(),
             discord_rpc: false,
+            kerosene_trainer: false,
         }
     }
 }

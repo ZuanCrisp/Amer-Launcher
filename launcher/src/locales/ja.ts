@@ -1585,5 +1585,7 @@ export default {
   "{0}/{1} runtimes verified": "{0}/{1} ランタイム検証済み",
   "Press F9 in game for the performance overlay.": "ゲーム中に F9 を押すとパフォーマンスオーバーレイを表示します。",
   "Discord Rich Presence (GTA VI)": "Discord リッチプレゼンス (GTA VI)",
-  "Shows what you are doing in the game on your Discord profile: region, vehicle, radio station and more. Starts with the game and stops when you quit. Discord, Vesktop or Equibop must be open.": "ゲーム内で何をしているかを Discord のプロフィールに表示します（地域、車両、ラジオ局など）。ゲームと一緒に起動し、終了すると停止します。Discord、Vesktop、Equibop のいずれかを開いておく必要があります。"
+  "Shows what you are doing in the game on your Discord profile: region, vehicle, radio station and more. Starts with the game and stops when you quit. Discord, Vesktop or Equibop must be open.": "ゲーム内で何をしているかを Discord のプロフィールに表示します（地域、車両、ラジオ局など）。ゲームと一緒に起動し、終了すると停止します。Discord、Vesktop、Equibop のいずれかを開いておく必要があります。",
+  "Kerosene trainer (mod menu)": "Kerosene トレーナー（MOD メニュー）",
+  "Adds Kerosene, an all-in-one story-mode mod menu: god mode, vehicles, weapons, outfits, teleport, weather and more. Press F4 (or RB + d-pad left) in the game to open it. Installed when you press Play, removed when you turn this off. Story mode only.": "ストーリーモード用のオールインワン MOD メニュー Kerosene を追加します：ゴッドモード、車両、武器、服装、テレポート、天候など。ゲーム中に F4（または RB + 十字キー左）で開きます。プレイを押すとインストールされ、この設定をオフにすると削除されます。ストーリーモード専用です。"
 } satisfies Record<string, string>

@@ -2,7 +2,8 @@
 
 The official vodka.exe, shader-replace and support files stay byte-for-byte
 as published. Only the launcher is swapped for "Arak Bali.exe" and the
-official GTA VI Discord Rich Presence release is added, unchanged, under rpc/.
+official GTA VI Discord Rich Presence release is added, unchanged, under rpc/,
+and the official Kerosene trainer release (larp/Vodka zip), unchanged, under trainer/kerosene/.
 """
 
 from __future__ import annotations
@@ -20,6 +21,28 @@ LAUNCHER = "Arak Bali.exe"
 RPC_FILES = {"gta6_rpc.exe", "config.json", "map_regions.json", "places.json", "radio_tracks.json",
              "vehicles.json", "LICENSE", "README.md", "install.cmd", "uninstall.cmd",
              "scripts/discord_rpc.luau"}
+# The Kerosene release goes in whole; the launcher installs these on Play when the toggle is on.
+TRAINER_DIR = "trainer/kerosene"
+TRAINER_REQUIRED = {"bin/xinput1_4.dll", "mods/ViceHook.dll", "mods/Kerosene.asi", "licenses/Kerosene-LICENSE.txt"}
+SAFE_NAME = re.compile(r"[A-Za-z0-9_.-]+")
+
+
+def add_trainer(zip_path: Path, dest: Path) -> int:
+    """Unpack the official Kerosene zip byte for byte into dest; returns the file count."""
+    with zipfile.ZipFile(zip_path) as z:
+        names = [n for n in z.namelist() if not n.endswith("/")]
+        for n in names:
+            parts = n.split("/")
+            if any(not SAFE_NAME.fullmatch(p) or p.startswith(".") or p.endswith(".") for p in parts):
+                sys.exit(f"unexpected Kerosene release entry: {n}")
+        missing = TRAINER_REQUIRED - set(names)
+        if missing:
+            sys.exit(f"unexpected Kerosene release layout, missing {sorted(missing)}")
+        for n in names:
+            out = dest / n
+            out.parent.mkdir(parents=True, exist_ok=True)
+            out.write_bytes(z.read(n))
+    return len(names)
 
 
 def main() -> int:
@@ -27,6 +50,7 @@ def main() -> int:
     ap.add_argument("--stage", type=Path, required=True, help="extracted official vodka-win64.zip")
     ap.add_argument("--launcher", type=Path, required=True)
     ap.add_argument("--rpc-zip", type=Path, required=True, help="official gta6-discord-rpc-windows-x64.zip")
+    ap.add_argument("--kerosene-zip", type=Path, required=True, help="official Kerosene-<version>-larp.zip")
     ap.add_argument("--readme", type=Path, required=True)
     ap.add_argument("--out", type=Path, required=True)
     a = ap.parse_args()
@@ -54,6 +78,9 @@ def main() -> int:
             dest.parent.mkdir(parents=True, exist_ok=True)
             dest.write_bytes(z.read(n))
 
+    count = add_trainer(a.kerosene_zip, stage / TRAINER_DIR)
+    print(f"Kerosene trainer: {count} files under {TRAINER_DIR}/")
+
     a.out.mkdir(parents=True, exist_ok=True)
     zpath = a.out / "arak-bali-win64.zip"
     files = sorted(p for p in stage.rglob("*") if p.is_file())
@@ -64,7 +91,8 @@ def main() -> int:
 
     with zipfile.ZipFile(zpath) as z:
         names = set(z.namelist())
-    for required in ["vodka.exe", LAUNCHER, "rpc/gta6_rpc.exe", "rpc/config.json"]:
+    for required in ["vodka.exe", LAUNCHER, "rpc/gta6_rpc.exe", "rpc/config.json",
+                     *(f"{TRAINER_DIR}/{n}" for n in sorted(TRAINER_REQUIRED))]:
         if required not in names:
             sys.exit(f"zip is missing {required}")
     if "vodka-launcher.exe" in names or any("\\" in n for n in names):
@@ -78,6 +106,10 @@ def main() -> int:
         lines.append('Delete "$INSTDIR\\' + n.replace("/", "\\") + '"')
     if "shader-replace/nvidia-od" in {n.rsplit("/", 1)[0] for n in names}:
         lines.append('RMDir "$INSTDIR\\shader-replace\\nvidia-od"')
+    # The trainer's folders, deepest first, then trainer\ itself (only when empty).
+    tdirs = {"/".join(n.split("/")[:i]) for n in names if n.startswith("trainer/") for i in range(1, n.count("/") + 1)}
+    for d in sorted(tdirs, key=lambda d: (-d.count("/"), d)):
+        lines.append('RMDir "$INSTDIR\\' + d.replace("/", "\\") + '"')
     (a.out / "uninstall-files.nsh").write_text("\n".join(lines) + "\n", encoding="ascii")
 
     digest = hashlib.sha256(zpath.read_bytes()).hexdigest()

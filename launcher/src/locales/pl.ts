@@ -1423,5 +1423,7 @@ export default {
   "{0} {1} + {0} FG 2×": "{0} {1} + generowanie klatek {0} 2×",
   "{0} · {1} video memory": "{0} · pamięć wideo: {1}",
   "Discord Rich Presence (GTA VI)": "Discord Rich Presence (GTA VI)",
-  "Shows what you are doing in the game on your Discord profile: region, vehicle, radio station and more. Starts with the game and stops when you quit. Discord, Vesktop or Equibop must be open.": "Pokazuje na profilu Discord, co robisz w grze: region, pojazd, stację radiową i więcej. Uruchamia się razem z grą i zatrzymuje po wyjściu. Discord, Vesktop lub Equibop musi być otwarty."
+  "Shows what you are doing in the game on your Discord profile: region, vehicle, radio station and more. Starts with the game and stops when you quit. Discord, Vesktop or Equibop must be open.": "Pokazuje na profilu Discord, co robisz w grze: region, pojazd, stację radiową i więcej. Uruchamia się razem z grą i zatrzymuje po wyjściu. Discord, Vesktop lub Equibop musi być otwarty.",
+  "Kerosene trainer (mod menu)": "Trainer Kerosene (menu modów)",
+  "Adds Kerosene, an all-in-one story-mode mod menu: god mode, vehicles, weapons, outfits, teleport, weather and more. Press F4 (or RB + d-pad left) in the game to open it. Installed when you press Play, removed when you turn this off. Story mode only.": "Dodaje Kerosene, wszechstronne menu modów do trybu fabularnego: tryb boga, pojazdy, broń, stroje, teleportacja, pogoda i więcej. Naciśnij F4 (lub RB + krzyżak w lewo) w grze, aby je otworzyć. Instalowane po naciśnięciu Graj, usuwane po wyłączeniu tej opcji. Tylko tryb fabularny."
 } satisfies Record<string, string>

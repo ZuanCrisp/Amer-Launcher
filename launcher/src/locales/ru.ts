@@ -1673,5 +1673,7 @@ export default {
   "{0} {1} + {0} FG 2×": "{0} «{1}» + генерация кадров {0} 2×",
   "{0} · {1} video memory": "{0} · видеопамять: {1}",
   "Discord Rich Presence (GTA VI)": "Discord Rich Presence (GTA VI)",
-  "Shows what you are doing in the game on your Discord profile: region, vehicle, radio station and more. Starts with the game and stops when you quit. Discord, Vesktop or Equibop must be open.": "Показывает в профиле Discord, чем вы заняты в игре: регион, транспорт, радиостанцию и многое другое. Запускается вместе с игрой и останавливается при выходе. Discord, Vesktop или Equibop должен быть открыт."
+  "Shows what you are doing in the game on your Discord profile: region, vehicle, radio station and more. Starts with the game and stops when you quit. Discord, Vesktop or Equibop must be open.": "Показывает в профиле Discord, чем вы заняты в игре: регион, транспорт, радиостанцию и многое другое. Запускается вместе с игрой и останавливается при выходе. Discord, Vesktop или Equibop должен быть открыт.",
+  "Kerosene trainer (mod menu)": "Трейнер Kerosene (меню модов)",
+  "Adds Kerosene, an all-in-one story-mode mod menu: god mode, vehicles, weapons, outfits, teleport, weather and more. Press F4 (or RB + d-pad left) in the game to open it. Installed when you press Play, removed when you turn this off. Story mode only.": "Добавляет Kerosene — универсальное меню модов для сюжетного режима: режим бога, транспорт, оружие, одежда, телепорт, погода и многое другое. Нажмите F4 (или RB + крестовина влево) в игре, чтобы открыть его. Устанавливается при нажатии «Играть» и удаляется, когда вы выключаете эту опцию. Только сюжетный режим."
 } satisfies Record<string, string>

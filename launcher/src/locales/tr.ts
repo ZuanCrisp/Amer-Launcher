@@ -1423,5 +1423,7 @@ export default {
   "{0} {1} + {0} FG 2×": "{0} {1} + {0} 2× kare oluşturma",
   "{0} · {1} video memory": "{0} · Ekran kartı belleği: {1}",
   "Discord Rich Presence (GTA VI)": "Discord Zengin Durum (GTA VI)",
-  "Shows what you are doing in the game on your Discord profile: region, vehicle, radio station and more. Starts with the game and stops when you quit. Discord, Vesktop or Equibop must be open.": "Oyunda ne yaptığını Discord profilinde gösterir: bölge, araç, radyo istasyonu ve daha fazlası. Oyunla birlikte başlar ve çıktığında durur. Discord, Vesktop veya Equibop açık olmalıdır."
+  "Shows what you are doing in the game on your Discord profile: region, vehicle, radio station and more. Starts with the game and stops when you quit. Discord, Vesktop or Equibop must be open.": "Oyunda ne yaptığını Discord profilinde gösterir: bölge, araç, radyo istasyonu ve daha fazlası. Oyunla birlikte başlar ve çıktığında durur. Discord, Vesktop veya Equibop açık olmalıdır.",
+  "Kerosene trainer (mod menu)": "Kerosene trainer (mod menüsü)",
+  "Adds Kerosene, an all-in-one story-mode mod menu: god mode, vehicles, weapons, outfits, teleport, weather and more. Press F4 (or RB + d-pad left) in the game to open it. Installed when you press Play, removed when you turn this off. Story mode only.": "Hikâye modu için hepsi bir arada mod menüsü Kerosene'i ekler: ölümsüzlük modu, araçlar, silahlar, kıyafetler, ışınlanma, hava durumu ve daha fazlası. Açmak için oyunda F4'e (veya RB + yön tuşu sol) basın. Oyna'ya bastığınızda kurulur, bunu kapattığınızda kaldırılır. Yalnızca hikâye modu."
 } satisfies Record<string, string>

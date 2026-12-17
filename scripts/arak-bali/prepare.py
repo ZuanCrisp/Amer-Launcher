@@ -7,9 +7,11 @@
 2. Download the official VODKA package for the platform and its SHA256SUMS.txt,
    check the hash and unpack it into <work>/stage (Windows ZIP) or keep the tarball (Linux).
 3. Download the official GTA VI Rich Presence package pinned in rpc/pin.json and check it.
+   Download the official Kerosene trainer release pinned in trainer/pin.json and check it
+   against the pin and Kerosene's own published SHA-256 list.
 4. Read the build ID from the official vodka.exe so the launcher can be paired with it.
 
-Writes TAG, SOURCE_COMMIT, VODKA_BUILD_ID and RPC_VERSION to $GITHUB_ENV when set.
+Writes TAG, SOURCE_COMMIT, VODKA_BUILD_ID, RPC_VERSION and TRAINER_VERSION to $GITHUB_ENV when set.
 """
 
 from __future__ import annotations
@@ -126,7 +128,19 @@ def main() -> int:
     if sha256(rpc_pkg) != rpc["sha256"].lower():
         sys.exit(f"{rpc['asset']} {pin['version']} SHA-256 does not match rpc/pin.json")
 
-    env = {"TAG": a.tag, "SOURCE_COMMIT": commit, "VODKA_BUILD_ID": build_id, "RPC_VERSION": pin["version"]}
+    # Official Kerosene trainer release (the zip Kerosene publishes for larp and Vodka).
+    trainer = json.loads((repo / "trainer" / "pin.json").read_text())
+    tbase = f"https://github.com/{trainer['repo']}/releases/download/{trainer['version']}"
+    tzip = download(f"{tbase}/{trainer['asset']}", dl / "kerosene-larp.zip")
+    tsums = download(f"{tbase}/{trainer['sums']}", dl / "kerosene-SHA256SUMS.txt").read_text()
+    tlisted = next((l.split()[0].lower() for l in tsums.splitlines()
+                    if len(l.split()) == 2 and l.split()[1].lstrip("*") == trainer["asset"]), None)
+    tsha = sha256(tzip)
+    if tsha != trainer["sha256"].lower() or tlisted != tsha:
+        sys.exit(f"{trainer['asset']} SHA-256 does not match trainer/pin.json and Kerosene's SHA-256 list")
+
+    env = {"TAG": a.tag, "SOURCE_COMMIT": commit, "VODKA_BUILD_ID": build_id, "RPC_VERSION": pin["version"],
+           "TRAINER_VERSION": trainer["version"]}
     if path := os.environ.get("GITHUB_ENV"):
         with open(path, "a", encoding="utf-8") as f:
             f.writelines(f"{k}={v}\n" for k, v in env.items())

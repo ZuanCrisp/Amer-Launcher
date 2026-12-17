@@ -2,7 +2,9 @@
 
 vodka.exe, shader-replace and the Linux scripts stay byte-for-byte as published.
 The native launcher is swapped for arak-bali-launcher and the official Linux
-release of GTA VI Rich Presence is added, unchanged, under rpc/.
+release of GTA VI Rich Presence is added, unchanged, under rpc/, and the official
+Kerosene trainer release (larp/Vodka zip, the same files Kerosene ships for Wine and
+Proton), unchanged, under trainer/kerosene/.
 """
 
 from __future__ import annotations
@@ -11,7 +13,10 @@ import argparse
 import gzip
 import io
 import sys
+import re
 import tarfile
+import time
+import zipfile
 from pathlib import Path
 
 TOP = "arak-bali"
@@ -19,6 +24,9 @@ LAUNCHER = "arak-bali-launcher"
 RPC_FILES = {"gta6_rpc.py", "config.json", "map_regions.json", "places.json", "radio_tracks.json",
              "vehicles.json", "LICENSE", "README.md", "install.sh", "uninstall.sh",
              "scripts/discord_rpc.luau"}
+TRAINER_DIR = "trainer/kerosene"
+TRAINER_REQUIRED = {"bin/xinput1_4.dll", "mods/ViceHook.dll", "mods/Kerosene.asi", "licenses/Kerosene-LICENSE.txt"}
+SAFE_NAME = re.compile(r"[A-Za-z0-9_.-]+")
 
 
 def add(out: tarfile.TarFile, name: str, data: bytes, mode: int, mtime: int) -> None:
@@ -32,6 +40,7 @@ def main() -> int:
     ap.add_argument("--upstream", type=Path, required=True, help="official vodka-linux-x86_64.tar.gz")
     ap.add_argument("--launcher", type=Path, required=True, help="native Arak Bali launcher")
     ap.add_argument("--rpc-tar", type=Path, required=True, help="official gta6-discord-rpc-linux.tar.gz")
+    ap.add_argument("--kerosene-zip", type=Path, required=True, help="official Kerosene-<version>-larp.zip")
     ap.add_argument("--readme", type=Path, required=True)
     ap.add_argument("--out", type=Path, required=True)
     a = ap.parse_args()
@@ -66,6 +75,18 @@ def main() -> int:
     if seen != RPC_FILES:
         sys.exit(f"unexpected Rich Presence release layout: {sorted(seen ^ RPC_FILES)}")
 
+    with zipfile.ZipFile(a.kerosene_zip) as z:
+        names = [i for i in z.infolist() if not i.is_dir()]
+        for info in names:
+            parts = info.filename.split("/")
+            if any(not SAFE_NAME.fullmatch(p) or p.startswith(".") or p.endswith(".") for p in parts):
+                sys.exit(f"unexpected Kerosene release entry: {info.filename}")
+            mode = 0o755 if info.filename.endswith(".sh") else 0o644
+            files[f"{TRAINER_DIR}/{info.filename}"] = (z.read(info), mode, int(time.mktime(info.date_time + (0, 0, -1))))
+        missing = TRAINER_REQUIRED - {i.filename for i in names}
+        if missing:
+            sys.exit(f"unexpected Kerosene release layout, missing {sorted(missing)}")
+
     a.out.parent.mkdir(parents=True, exist_ok=True)
     with open(a.out, "wb") as raw, gzip.GzipFile(fileobj=raw, mode="wb", mtime=0) as gz, \
             tarfile.open(fileobj=gz, mode="w", format=tarfile.USTAR_FORMAT) as out:
@@ -85,7 +106,8 @@ def main() -> int:
 
     with tarfile.open(a.out, "r:gz") as check:
         names = check.getnames()
-    for required in [f"{TOP}/vodka.exe", f"{TOP}/{LAUNCHER}", f"{TOP}/rpc/gta6_rpc.py", f"{TOP}/linux/run.sh"]:
+    for required in [f"{TOP}/vodka.exe", f"{TOP}/{LAUNCHER}", f"{TOP}/rpc/gta6_rpc.py", f"{TOP}/linux/run.sh",
+                     *(f"{TOP}/{TRAINER_DIR}/{n}" for n in sorted(TRAINER_REQUIRED))]:
         if required not in names:
             sys.exit(f"archive is missing {required}")
     print(f"{a.out} {a.out.stat().st_size} bytes, {len(names)} entries")

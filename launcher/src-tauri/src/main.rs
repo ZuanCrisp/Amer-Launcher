@@ -6,6 +6,7 @@ mod config;
 mod cpu;
 mod diagnostics;
 mod discord_rpc;
+mod kerosene;
 mod first_run;
 mod hardware;
 mod instance;

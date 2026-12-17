@@ -558,6 +558,18 @@ fn allowed_release_entry(raw: &str) -> Option<PathBuf> {
                 None
             }
         }
+        // Arak Bali: the official Kerosene trainer release, unchanged, under trainer/kerosene/.
+        // Plain ASCII names only, so no Win32 alias (trailing dot or space, stream) gets through.
+        ("trainer", Some(dir)) if dir.as_os_str() == "kerosene" => {
+            let rest: Vec<&str> = iter.map(|c| c.as_os_str().to_str()).collect::<Option<_>>()?;
+            let plain = |part: &&str| {
+                !part.is_empty()
+                    && !part.starts_with('.')
+                    && !part.ends_with('.')
+                    && part.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b, b'_' | b'-' | b'.'))
+            };
+            (!rest.is_empty() && rest.iter().all(plain)).then_some(clean)
+        }
         ("licenses", Some(file)) if iter.next().is_none() && matches!(
             file.as_os_str().to_str()?, "D3D12MA-LICENSE.txt" | "D3D12MA-NOTICES.txt" | "VI-Ultrawide-CREDITS.txt"
         ) => Some(clean),
@@ -987,6 +999,29 @@ mod tests {
         }
         for path in ["linux/build.sh", "linux/local.env", "linux/run.sh/extra", "linux/../run.sh"] {
             assert!(super::allowed_release_entry(path).is_none());
+        }
+    }
+
+    #[test]
+    fn release_allowlist_takes_the_kerosene_bundle_only() {
+        for path in [
+            "trainer/kerosene/bin/xinput1_4.dll",
+            "trainer/kerosene/mods/Kerosene.asi",
+            "trainer/kerosene/mods/Kerosene/xmas/star.png",
+            "trainer/kerosene/licenses/Kerosene-LICENSE.txt",
+        ] {
+            assert!(allowed_release_entry(path).is_some(), "{path}");
+        }
+        for path in [
+            "trainer/kerosene",
+            "trainer/other/x.dll",
+            "trainer/kerosene/mods/Kerosene.asi.",
+            "trainer/kerosene/mods/Kerosene.asi:stream",
+            "trainer/kerosene/mods/a b.dll",
+            "trainer/kerosene/../vodka.exe",
+            "trainer/kerosene/.hidden",
+        ] {
+            assert!(allowed_release_entry(path).is_none(), "{path}");
         }
     }
 

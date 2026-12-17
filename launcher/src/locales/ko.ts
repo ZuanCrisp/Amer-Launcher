@@ -1634,5 +1634,7 @@ export default {
   "{0} {1} + {0} FG 2×": "{0} {1} + {0} 2× 프레임 생성",
   "{0} · {1} video memory": "{0} · 비디오 메모리 {1}",
   "Discord Rich Presence (GTA VI)": "Discord 리치 프레즌스 (GTA VI)",
-  "Shows what you are doing in the game on your Discord profile: region, vehicle, radio station and more. Starts with the game and stops when you quit. Discord, Vesktop or Equibop must be open.": "게임에서 무엇을 하고 있는지 Discord 프로필에 표시합니다: 지역, 차량, 라디오 방송국 등. 게임과 함께 시작되고 종료하면 멈춥니다. Discord, Vesktop 또는 Equibop이 열려 있어야 합니다."
+  "Shows what you are doing in the game on your Discord profile: region, vehicle, radio station and more. Starts with the game and stops when you quit. Discord, Vesktop or Equibop must be open.": "게임에서 무엇을 하고 있는지 Discord 프로필에 표시합니다: 지역, 차량, 라디오 방송국 등. 게임과 함께 시작되고 종료하면 멈춥니다. Discord, Vesktop 또는 Equibop이 열려 있어야 합니다.",
+  "Kerosene trainer (mod menu)": "Kerosene 트레이너 (모드 메뉴)",
+  "Adds Kerosene, an all-in-one story-mode mod menu: god mode, vehicles, weapons, outfits, teleport, weather and more. Press F4 (or RB + d-pad left) in the game to open it. Installed when you press Play, removed when you turn this off. Story mode only.": "스토리 모드용 올인원 모드 메뉴 Kerosene을 추가합니다: 무적 모드, 차량, 무기, 의상, 순간이동, 날씨 등. 게임에서 F4(또는 RB + 방향 패드 왼쪽)를 눌러 엽니다. 플레이를 누르면 설치되고 이 옵션을 끄면 제거됩니다. 스토리 모드 전용."
 } satisfies Record<string, string>

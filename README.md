@@ -5,7 +5,8 @@
 **Maintainer: [ZuanCrisp](https://github.com/ZuanCrisp)**
 
 Arak Bali is a rebranded build of **[VODKA](https://github.com/skuza-oss/vodka)** by skuza
-(a Windows D3D12 Xbox Series compatibility layer and desktop launcher), with GTA VI Discord Rich Presence built in.
+(a Windows D3D12 Xbox Series compatibility layer and desktop launcher), with GTA VI Discord Rich Presence and the
+Kerosene trainer built in.
 **The game runs exactly as with VODKA**: `vodka.exe` and `shader-replace` are the official files of the
 matching VODKA release, unchanged. Only the launcher is rebuilt.
 
@@ -21,12 +22,19 @@ Supply your own copy of the title. Not affiliated with the game's developer or p
 | Updates | skuza-oss/vodka + mirror | this repository only |
 | Sidebar | Fluxer and Ko-fi buttons | removed |
 | Discord Rich Presence | – | **Settings → Game & Launcher → Discord Rich Presence (GTA VI)** |
+| Trainer / mod menu | – | **Settings → Game & Launcher → Kerosene trainer (mod menu)**, F4 in game |
 
 Discord Rich Presence is the official, unmodified release of
 [michaelpopi1/GTA-VI-Rich-Presence](https://github.com/michaelpopi1/GTA-VI-Rich-Presence)
 (radio Listening mode, 160 regions, 323 vehicles, JoySystem covers, runner button) with its own Discord
 application and art, so nothing needs uploading. The launcher only adds the on/off toggle and starts and stops it
 with the game. Details: [rpc/README.md](rpc/README.md).
+
+The trainer is the official, unmodified release of [ACDevkit/Kerosene](https://github.com/ACDevkit/Kerosene)
+(MIT), the all-in-one story-mode mod menu: god mode, 327 vehicles with a mod shop, every weapon, the whole wardrobe,
+model changer, teleport to 1,414 places, time and weather, spawner, Spooner and 24 sandbox toys, in 9 languages.
+Turn it on, press **Play**, then press **F4** (or **RB + d-pad left**) in the game. Story mode only.
+Details: [trainer/README.md](trainer/README.md).
 
 ## Downloads
 
@@ -52,6 +60,8 @@ Everything runs in one workflow, **Arak Bali** (`.github/workflows/arak-bali.yml
   launcher UI tests) and commits `patches/<new tag>.patch`. If the launcher changed too much for an automatic port,
   it opens an issue instead and the current release stays.
 - When Michael publishes a new Rich Presence release it updates `rpc/pin.json` and rebuilds the newest release.
+- When Kerosene publishes a new release (checked against Kerosene's own SHA-256 list) it updates `trainer/pin.json`
+  and rebuilds the newest release.
 - **Only two releases are kept**: publishing v0.7.8 as Latest deletes v0.7.6 (release and tag), leaving v0.7.7 and
   v0.7.8. Change `KEEP_RELEASES` in the workflow to keep more.
 - **Release descriptions** are the official VODKA release descriptions, unchanged; titles say Arak Bali instead of VODKA.
@@ -64,6 +74,7 @@ Everything runs in one workflow, **Arak Bali** (`.github/workflows/arak-bali.yml
 | everything from VODKA | VODKA v0.7.7 source with the Arak Bali launcher changes applied |
 | `patches/<tag>.patch` | the launcher changes for each upstream tag (what CI applies) |
 | `rpc/pin.json` | the pinned official Rich Presence release and its SHA-256 |
+| `trainer/pin.json` | the pinned official Kerosene release and its SHA-256 |
 | `scripts/arak-bali/` | prepare, port, brand, packaging, installer and release-notes scripts |
 | `.github/workflows-upstream-archive/` | VODKA's own workflows, disabled |
 
@@ -75,8 +86,10 @@ Everything runs in one workflow, **Arak Bali** (`.github/workflows/arak-bali.yml
 | Claude (Anthropic) | Launcher patches, release and auto-update workflows |
 | [skuza](https://github.com/skuza-oss/vodka) and VODKA contributors | VODKA, the runtime and launcher Arak Bali is built on |
 | [michaelpopi1](https://github.com/michaelpopi1/GTA-VI-Rich-Presence) | GTA VI Discord Rich Presence |
+| [ACDevkit and the Kerosene contributors](https://github.com/ACDevkit/Kerosene) | Kerosene trainer (built on [ViceHook](https://github.com/0x000NULL/vicehook)) |
 
 ## License
 
 GPL-3.0, like VODKA and GTA-VI-Rich-Presence. See [LICENSE](LICENSE); the Rich Presence license ships as
-`rpc/LICENSE` in every release. VODKA is a fork of larp by larpcity.
+`rpc/LICENSE` in every release. Kerosene is MIT-licensed; its license and third-party notices ship unchanged in
+`trainer/kerosene/licenses/`. VODKA is a fork of larp by larpcity.

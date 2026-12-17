@@ -290,6 +290,8 @@ impl Runner {
                 if config.launch.discord_rpc {
                     _rpc = Some(crate::discord_rpc::start(|line| output.note(line)));
                 }
+                // Arak Bali: install or remove the bundled Kerosene trainer before the game starts.
+                crate::kerosene::apply(config.launch.kerosene_trainer, root, |line| output.note(line));
             }
             Kind::Shaders => {
                 crate::pcsetup::repair_bundled_promoted_sidecars(config, root);

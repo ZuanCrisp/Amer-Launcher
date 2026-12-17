@@ -1423,5 +1423,7 @@ export default {
   "{0} {1} + {0} FG 2×": "{0} {1} + توليد الإطارات بتقنية {0} 2×",
   "{0} · {1} video memory": "{0} · ذاكرة الفيديو: {1}",
   "Discord Rich Presence (GTA VI)": "حالة Discord الغنية (GTA VI)",
-  "Shows what you are doing in the game on your Discord profile: region, vehicle, radio station and more. Starts with the game and stops when you quit. Discord, Vesktop or Equibop must be open.": "يعرض ما تفعله في اللعبة على ملفك في Discord: المنطقة والمركبة ومحطة الراديو والمزيد. يبدأ مع اللعبة ويتوقف عند الخروج. يجب أن يكون Discord أو Vesktop أو Equibop مفتوحًا."
+  "Shows what you are doing in the game on your Discord profile: region, vehicle, radio station and more. Starts with the game and stops when you quit. Discord, Vesktop or Equibop must be open.": "يعرض ما تفعله في اللعبة على ملفك في Discord: المنطقة والمركبة ومحطة الراديو والمزيد. يبدأ مع اللعبة ويتوقف عند الخروج. يجب أن يكون Discord أو Vesktop أو Equibop مفتوحًا.",
+  "Kerosene trainer (mod menu)": "مدرب Kerosene (قائمة التعديلات)",
+  "Adds Kerosene, an all-in-one story-mode mod menu: god mode, vehicles, weapons, outfits, teleport, weather and more. Press F4 (or RB + d-pad left) in the game to open it. Installed when you press Play, removed when you turn this off. Story mode only.": "يضيف Kerosene، قائمة تعديلات شاملة لوضع القصة: وضع الخلود والمركبات والأسلحة والملابس والانتقال الفوري والطقس والمزيد. اضغط F4 (أو RB + يسار لوحة الاتجاهات) داخل اللعبة لفتحها. يُثبَّت عند الضغط على «اللعب» ويُزال عند إيقاف هذا الخيار. لوضع القصة فقط."
 } satisfies Record<string, string>
