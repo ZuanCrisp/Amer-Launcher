@@ -1,9 +1,10 @@
 name: Auto update
 
 # Keeps Arak Bali in step with upstream without manual work:
-# - New VODKA release (skuza-oss/vodka): port the newest patches/<tag>.patch to it
-#   (three-way merge + launcher UI tests). If that works, commit patches/<new>.patch and start
-#   "Build Arak Bali release" for the new tag as Latest. If not, open an issue with the conflicts.
+# - Makes sure the newest two VODKA releases (skuza-oss/vodka) exist here with the current set of
+#   files; a missing or outdated one is built ("Build Arak Bali release"), the newest as Latest.
+# - New VODKA release: port the newest patches/<tag>.patch to it (three-way merge + launcher UI
+#   tests). If that works, commit patches/<new>.patch and build it. If not, open an issue.
 # - New GTA VI Rich Presence release (michaelpopi1): update rpc/pin.json and rebuild the
 #   current Latest release with it.
 on:
@@ -12,7 +13,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: "Upstream VODKA tag to build (empty = the latest VODKA release)"
+        description: "Build only this upstream VODKA tag (empty = the newest two VODKA releases)"
         required: false
         default: ""
 
@@ -42,25 +43,36 @@ jobs:
         with:
           version: 10
 
-      - name: Newest VODKA release
+      - name: Plan which VODKA releases to build
         id: vodka
         run: |
-          tag="${{ inputs.tag }}"
-          [ -n "$tag" ] || tag=$(gh api repos/skuza-oss/vodka/releases/latest --jq .tag_name)
-          [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "Unexpected VODKA tag '$tag'"; exit 1; }
-          echo "tag=$tag" >> "$GITHUB_OUTPUT"
-          if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            echo "built=yes" >> "$GITHUB_OUTPUT"; echo "Arak Bali $tag already exists."
-            exit 0
+          # Arak Bali keeps the newest $KEEP VODKA releases (same count as build-release.yml keeps).
+          # A release is (re)built when it is missing here or still has an old set of files.
+          KEEP=2
+          if [ -n "${{ inputs.tag }}" ]; then
+            targets="${{ inputs.tag }}"
+          else
+            gh api "repos/skuza-oss/vodka/releases?per_page=50" \
+              --jq '.[] | select(.draft | not) | select(.prerelease | not) | "\(.tag_name) \([.assets[].name] | join(","))"' > upstream.txt
+            targets=$(awk '$1 ~ /^v[0-9]+\.[0-9]+\.[0-9]+$/ && $2 ~ /(^|,)vodka-win64\.zip(,|$)/ && $2 ~ /(^|,)SHA256SUMS\.txt(,|$)/ { print $1 }' upstream.txt \
+              | sort -V | tail -n "$KEEP" | tr '\n' ' ')
           fi
-          echo "built=no" >> "$GITHUB_OUTPUT"
-          assets=" $(gh api "repos/skuza-oss/vodka/releases/tags/$tag" --jq '[.assets[].name] | join(" ")') "
-          ready=yes
-          for a in vodka-win64.zip SHA256SUMS.txt; do
-            [[ "$assets" == *" $a "* ]] || ready=no
+          for t in $targets; do [[ "$t" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "Unexpected tag '$t'"; exit 1; }; done
+          newest=$(echo $targets | tr ' ' '\n' | sort -V | tail -1)
+          build=""
+          for t in $targets; do
+            if assets=$(gh release view "$t" --repo "$GITHUB_REPOSITORY" --json assets --jq '[.assets[].name] | join(" ")' 2>/dev/null); then
+              if [[ " $assets " == *" Arak-Bali-Setup.exe "* ]]; then echo "$t: up to date"; continue; fi
+              echo "$t: old set of files, rebuild"
+            else
+              echo "$t: missing, build"
+            fi
+            build="$build $t"
           done
-          echo "ready=$ready" >> "$GITHUB_OUTPUT"
-          echo "VODKA $tag is new for Arak Bali (assets ready: $ready)."
+          echo "targets=$targets" >> "$GITHUB_OUTPUT"
+          echo "newest=$newest" >> "$GITHUB_OUTPUT"
+          echo "build=$build" >> "$GITHUB_OUTPUT"
+          echo "Targets: $targets | newest: $newest | to build:${build:- none}"
 
       - name: Newest GTA VI Rich Presence release
         id: rpc
@@ -83,28 +95,31 @@ jobs:
           echo "changed=yes" >> "$GITHUB_OUTPUT"
           echo "version=$latest" >> "$GITHUB_OUTPUT"
 
-      - name: Port the Arak Bali patch to the new VODKA release
+      - name: Port the Arak Bali patch to new VODKA releases
         id: port
-        if: steps.vodka.outputs.built == 'no' && steps.vodka.outputs.ready == 'yes'
         env:
-          TAG: ${{ steps.vodka.outputs.tag }}
+          BUILD: ${{ steps.vodka.outputs.build }}
         run: |
-          if [ -f "patches/$TAG.patch" ]; then echo "result=ok" >> "$GITHUB_OUTPUT"; exit 0; fi
-          set +e
-          bash scripts/arak-bali/port-patch.sh "$TAG" patches "$RUNNER_TEMP/port"
-          code=$?
-          set -e
-          if [ $code -eq 0 ]; then echo "result=ok" >> "$GITHUB_OUTPUT"; exit 0; fi
-          echo "result=failed" >> "$GITHUB_OUTPUT"
-          title="Auto update needs help: VODKA $TAG"
-          open=$(gh issue list --repo "$GITHUB_REPOSITORY" --state open --search "in:title \"$title\"" --json number --jq length)
-          if [ "$open" = "0" ]; then
-            report="$RUNNER_TEMP/port/report.md"
-            [ -f "$report" ] || echo "port-patch.sh stopped with exit code $code. See the workflow log." > "$report"
-            printf '\n\nLog: %s/%s/actions/runs/%s\n\nArak Bali stays on the current release until patches/%s.patch exists.\n' \
-              "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID" "$TAG" >> "$report"
-            gh issue create --repo "$GITHUB_REPOSITORY" --title "$title" --body-file "$report"
-          fi
+          ok=""
+          for TAG in $BUILD; do
+            if [ -f "patches/$TAG.patch" ]; then ok="$ok $TAG"; continue; fi
+            set +e
+            bash scripts/arak-bali/port-patch.sh "$TAG" patches "$RUNNER_TEMP/port-$TAG"
+            code=$?
+            set -e
+            if [ $code -eq 0 ]; then ok="$ok $TAG"; continue; fi
+            title="Auto update needs help: VODKA $TAG"
+            open=$(gh issue list --repo "$GITHUB_REPOSITORY" --state open --search "in:title \"$title\"" --json number --jq length)
+            if [ "$open" = "0" ]; then
+              report="$RUNNER_TEMP/port-$TAG/report.md"
+              [ -f "$report" ] || echo "port-patch.sh stopped with exit code $code. See the workflow log." > "$report"
+              printf '\n\nLog: %s/%s/actions/runs/%s\n\nArak Bali stays on the current release until patches/%s.patch exists.\n' \
+                "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID" "$TAG" >> "$report"
+              gh issue create --repo "$GITHUB_REPOSITORY" --title "$title" --body-file "$report"
+            fi
+          done
+          echo "build=$ok" >> "$GITHUB_OUTPUT"
+          echo "Ready to build:${ok:- none}"
 
       - name: Commit
         run: |
@@ -112,20 +127,26 @@ jobs:
           if git diff --cached --quiet; then echo "Nothing to commit."; exit 0; fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          added=$(git diff --cached --name-only --diff-filter=A -- patches | sed -n 's|^patches/\(.*\)\.patch$|\1|p' | tr '\n' ' ')
           msg="Auto update:"
-          [ "${{ steps.port.outputs.result }}" = "ok" ] && [ -f "patches/${{ steps.vodka.outputs.tag }}.patch" ] && msg="$msg patch for VODKA ${{ steps.vodka.outputs.tag }}"
+          [ -n "$added" ] && msg="$msg patch for VODKA $added"
           [ "${{ steps.rpc.outputs.changed }}" = "yes" ] && msg="$msg Rich Presence ${{ steps.rpc.outputs.version }}"
           git commit -q -m "$msg"
           git push
 
-      - name: Start the release build
+      - name: Start the release builds
+        env:
+          BUILD: ${{ steps.port.outputs.build }}
+          NEWEST: ${{ steps.vodka.outputs.newest }}
         run: |
-          if [ "${{ steps.port.outputs.result }}" = "ok" ]; then
-            tag="${{ steps.vodka.outputs.tag }}"
-          elif [ "${{ steps.rpc.outputs.changed }}" = "yes" ]; then
-            tag=$(gh release view --repo "$GITHUB_REPOSITORY" --json tagName --jq .tagName)
-          else
-            echo "Nothing to build."; exit 0
+          build="$BUILD"
+          # A new Rich Presence release: rebuild the newest release too.
+          if [ "${{ steps.rpc.outputs.changed }}" = "yes" ] && [ -f "patches/$NEWEST.patch" ] && [[ " $build " != *" $NEWEST "* ]]; then
+            build="$build $NEWEST"
           fi
-          echo "Building Arak Bali $tag"
-          gh workflow run build-release.yml --repo "$GITHUB_REPOSITORY" --ref main -f tag="$tag" -f make_latest=true
+          if [ -z "${build// }" ]; then echo "Nothing to build."; exit 0; fi
+          for tag in $(echo $build | tr ' ' '\n' | sort -V); do
+            latest=false; [ "$tag" = "$NEWEST" ] && latest=true
+            echo "Building Arak Bali $tag (Latest: $latest)"
+            gh workflow run build-release.yml --repo "$GITHUB_REPOSITORY" --ref main -f tag="$tag" -f make_latest="$latest"
+          done

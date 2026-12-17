@@ -43,11 +43,13 @@ Requirements and game setup are the same as VODKA: see [README-VODKA.md](README-
 
 ## Automatic updates
 
-- **`auto-update.yml`** runs every 6 hours. When skuza publishes a new VODKA release it ports the newest
-  `patches/<tag>.patch` to it (three-way merge + launcher UI tests), commits `patches/<new tag>.patch` and starts
-  the release build, so the new Arak Bali release appears by itself and launchers offer the update.
-  If the launcher changed too much for an automatic port, it opens an issue instead and the current release stays.
-  When Michael publishes a new Rich Presence release it updates `rpc/pin.json` and rebuilds the latest release.
+- **`auto-update.yml`** runs every 6 hours (or Actions → Auto update → Run workflow). It makes sure the newest two
+  VODKA releases exist here with the current set of files and builds any that are missing or outdated, the newest
+  as Latest. When skuza publishes a new VODKA release it first ports the newest `patches/<tag>.patch` to it
+  (three-way merge + launcher UI tests) and commits `patches/<new tag>.patch`; if the launcher changed too much for an
+  automatic port, it opens an issue instead and the current release stays. When Michael publishes a new Rich
+  Presence release it updates `rpc/pin.json` and rebuilds the newest release.
+- **Release descriptions** are the official VODKA release descriptions, unchanged; titles say Arak Bali instead of VODKA.
 - **Only two releases are kept**: the newest and the one before it. Publishing v0.7.8 as Latest deletes v0.7.6
   (release and tag), leaving v0.7.7 and v0.7.8. Change `KEEP_RELEASES` in `build-release.yml` to keep more.
 - **`build-release.yml`** builds and publishes one tag (Actions → Run workflow → tag). A push to `main` builds

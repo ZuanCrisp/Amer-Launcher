@@ -125,9 +125,13 @@ jobs:
           if ((Get-Item $out).Length -lt 1MB) { throw "Installer is unexpectedly small" }
           Remove-Item dist/uninstall-files.nsh
 
-      - name: Release notes
+      - name: Release notes (the VODKA release description)
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
+          # Fallback first, then the official VODKA description and title replace it when readable.
           python -I arak/scripts/arak-bali/notes.py --tag $env:TAG --changelog upstream/CHANGELOG.md --out dist/notes.md --rpc-version $env:RPC_VERSION
+          python -I arak/scripts/arak-bali/upstream_notes.py --tag $env:TAG --out dist
 
       - uses: actions/upload-artifact@v4
         with:
@@ -233,12 +237,17 @@ jobs:
         run: |
           latest=${{ inputs.make_latest && 'true' || 'false' }}
           assets="$ASSETS"
+          title=$(cat title.txt 2>/dev/null || echo "Arak Bali $TAG")
           if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            # Rebuild: replace the files and drop any asset that is no longer part of the set.
             gh release upload "$TAG" $assets --repo "$GITHUB_REPOSITORY" --clobber
-            gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --notes-file notes.md --latest="$latest"
+            for old in $(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name'); do
+              case " $assets " in *" $old "*) ;; *) gh release delete-asset "$TAG" "$old" --repo "$GITHUB_REPOSITORY" --yes ;; esac
+            done
+            gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --title "$title" --notes-file notes.md --latest="$latest"
           else
             gh release create "$TAG" $assets --repo "$GITHUB_REPOSITORY" \
-              --title "Arak Bali $TAG" --notes-file notes.md --latest="$latest"
+              --title "$title" --notes-file notes.md --latest="$latest"
           fi
 
 
