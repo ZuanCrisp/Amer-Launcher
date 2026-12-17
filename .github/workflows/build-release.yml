@@ -18,20 +18,32 @@ on:
         description: "Mark this release as Latest"
         type: boolean
         default: true
+  # A push to main builds both supported tags as a check (artifacts only, no release).
+  push:
+    branches: [main]
+    paths:
+      - patches/**
+      - rpc/**
+      - scripts/arak-bali/**
+      - .github/workflows/build-release.yml
 
 permissions:
   contents: write
 
 concurrency:
-  group: release-${{ inputs.tag }}
+  group: arak-${{ github.event_name }}-${{ inputs.tag || github.sha }}
   cancel-in-progress: false
 
 jobs:
   build:
     runs-on: windows-latest
     timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        tag: ${{ fromJSON(github.event_name == 'workflow_dispatch' && format('["{0}"]', inputs.tag) || '["v0.7.6","v0.7.7"]') }}
     env:
-      TAG: ${{ inputs.tag }}
+      TAG: ${{ matrix.tag }}
       UPSTREAM: skuza-oss/vodka
     steps:
       - name: Keep line endings as committed
@@ -83,7 +95,7 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: upstream/launcher/src-tauri -> target
-          key: ${{ inputs.tag }}
+          key: ${{ matrix.tag }}
 
       - name: Test and build the launcher UI
         working-directory: upstream/launcher
@@ -148,10 +160,11 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: arak-bali-${{ inputs.tag }}
+          name: arak-bali-${{ matrix.tag }}
           path: dist/
 
       - name: Publish release
+        if: github.event_name == 'workflow_dispatch'
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}

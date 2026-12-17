@@ -40,7 +40,7 @@ Optional: turn on **Discord Rich Presence (GTA VI)** in **Settings → Game & La
 | `rpc/` | Discord Rich Presence helper source, data and `config.json` |
 | `scripts/arak-bali/` | packaging and release-notes scripts |
 | `.github/workflows/build-release.yml` | builds and publishes a release (Actions → Run workflow → tag) |
-| `.github/workflows/cleanup-old-releases.yml` | one-time removal of the old Larp mirror releases and tags (`larp-nvidia-v*`, `vodka-v*`) |
+| `.github/workflows/cleanup-old-releases.yml` | one-time removal of the old Larp mirror releases, tags and branches |
 | `.github/workflows-upstream-archive/` | VODKA's own workflows, disabled |
 
 ## Build a release

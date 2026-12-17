@@ -1,7 +1,8 @@
 name: Cleanup old Larp releases
 
 # One-time cleanup after the move from the Larp mirror to Arak Bali.
-# Deletes every release and tag left from the old mirror (larp-nvidia-v*, larp-amd-v*, vodka-v*).
+# Deletes every release and tag left from the old mirror (larp-nvidia-v*, larp-amd-v*, vodka-v*)
+# and the old branches vodka / larp-nvidia (once main is the default branch).
 # Arak Bali releases (plain v1.2.3 tags) are never touched.
 on:
   workflow_dispatch:
@@ -41,6 +42,17 @@ jobs:
               gh api -X DELETE "repos/$REPO/git/refs/tags/$tag" && echo "deleted tag $tag"
             fi
           done < tags.txt
+
+      - name: Delete old branches (vodka, larp-nvidia)
+        run: |
+          default=$(gh api "repos/$REPO" --jq .default_branch)
+          for b in vodka larp-nvidia larp-amd; do
+            if [ "$b" = "$default" ]; then
+              echo "::warning::$b is still the default branch. Set main as default in Settings, then run this again."
+            elif gh api "repos/$REPO/branches/$b" >/dev/null 2>&1; then
+              gh api -X DELETE "repos/$REPO/git/refs/heads/$b" && echo "deleted branch $b"
+            fi
+          done
 
       - name: Summary
         run: |
