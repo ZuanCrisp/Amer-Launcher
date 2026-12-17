@@ -539,8 +539,8 @@ fn allowed_release_entry(raw: &str) -> Option<PathBuf> {
             Some(clean)
         }
         ("scripts", Some(file)) if file.as_os_str() == "get-runtimes.ps1" && iter.next().is_none() => Some(clean),
-        // Arak Bali: the GTA VI Discord Rich Presence helper. rpc/config.json is
-        // the player's own settings, so an update never overwrites it.
+        // Arak Bali: the official GTA VI Discord Rich Presence release. rpc/config.json
+        // holds the player's own settings, so an update never overwrites it.
         ("rpc", Some(file)) => {
             let name = file.as_os_str().to_str()?;
             if name == "scripts" {
@@ -549,8 +549,8 @@ fn allowed_release_entry(raw: &str) -> Option<PathBuf> {
             } else if iter.next().is_none()
                 && matches!(
                     name,
-                    "arak-rpc.exe" | "gta6_rpc.py" | "map_regions.json" | "places.json"
-                        | "radio_tracks.json" | "vehicles.json" | "LICENSE" | "README.md"
+                    "gta6_rpc.exe" | "map_regions.json" | "places.json" | "radio_tracks.json"
+                        | "vehicles.json" | "LICENSE" | "README.md" | "install.cmd" | "uninstall.cmd"
                 )
             {
                 Some(clean)

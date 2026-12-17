@@ -1,4 +1,4 @@
-<p align="center"><img src="rpc/discord-assets/runner_arakbali.png" width="128" alt="Arak Bali Launcher"></p>
+<p align="center"><img src="docs/arak-bali-logo.png" width="128" alt="Arak Bali Launcher"></p>
 
 # Arak Bali Launcher
 
@@ -18,9 +18,11 @@ Supply your own copy of the title. Not affiliated with the game's developer or p
 | Sidebar | Fluxer and Ko-fi buttons | removed |
 | Discord Rich Presence | – | **Settings → Game & Launcher → Discord Rich Presence (GTA VI)** |
 
-Discord Rich Presence comes from [michaelpopi1/GTA-VI-Rich-Presence](https://github.com/michaelpopi1/GTA-VI-Rich-Presence)
-(radio Listening mode, 160 regions, 323 vehicles, JoySystem covers, runner button). The "Get GTA VI RPC Mod"
-button is removed and the runner button opens this repository. Details and the Discord asset list: [rpc/README.md](rpc/README.md).
+Discord Rich Presence is the official, unmodified release of
+[michaelpopi1/GTA-VI-Rich-Presence](https://github.com/michaelpopi1/GTA-VI-Rich-Presence) v1.1.0
+(radio Listening mode, 160 regions, 323 vehicles, JoySystem covers, runner button) with its own Discord
+application and art, so nothing needs uploading. The launcher only adds the on/off toggle and starts and stops it
+with the game. Details: [rpc/README.md](rpc/README.md).
 
 ## Install (Windows 10/11 x64)
 
@@ -37,7 +39,7 @@ Optional: turn on **Discord Rich Presence (GTA VI)** in **Settings → Game & La
 | --- | --- |
 | everything from VODKA | VODKA v0.7.7 source with the Arak Bali launcher changes applied |
 | `patches/<tag>.patch` | the launcher changes for each upstream tag (what CI applies) |
-| `rpc/` | Discord Rich Presence helper source, data and `config.json` |
+| `rpc/` | notes on the bundled Rich Presence release (downloaded by CI, SHA-256 pinned) |
 | `scripts/arak-bali/` | packaging and release-notes scripts |
 | `.github/workflows/build-release.yml` | builds and publishes a release (Actions → Run workflow → tag) |
 | `.github/workflows/cleanup-old-releases.yml` | one-time removal of the old Larp mirror releases, tags and branches |
@@ -47,11 +49,11 @@ Optional: turn on **Discord Rich Presence (GTA VI)** in **Settings → Game & La
 
 Actions → **Build Arak Bali release** → Run workflow → enter the upstream tag (for example `v0.7.7`).
 The workflow clones skuza-oss/vodka at that tag, applies `patches/<tag>.patch`, downloads the official
-`vodka-win64.zip` (SHA-256 checked), builds only the launcher (paired with the official `vodka.exe` build ID)
-and `rpc/arak-rpc.exe`, then publishes `arak-bali-win64.zip` and `SHA256SUMS.txt`.
+`vodka-win64.zip` (SHA-256 checked), builds only the launcher (paired with the official `vodka.exe` build ID),
+adds the official Rich Presence release under `rpc/`, then publishes `arak-bali-win64.zip` and `SHA256SUMS.txt`.
 A new upstream tag needs its own `patches/<tag>.patch` first.
 
 ## License
 
-GPL-3.0, like VODKA and GTA-VI-Rich-Presence. See [LICENSE](LICENSE) and [rpc/LICENSE](rpc/LICENSE).
+GPL-3.0, like VODKA and GTA-VI-Rich-Presence. See [LICENSE](LICENSE); the Rich Presence license ships as `rpc/LICENSE` in the release ZIP.
 Credits: VODKA by skuza and contributors, larp by larpcity, GTA VI Rich Presence by michaelpopi1.

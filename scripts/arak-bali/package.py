@@ -2,7 +2,7 @@
 
 The official vodka.exe, shader-replace and support files stay byte-for-byte
 as published. Only the launcher is swapped for arak-bali-launcher.exe and the
-GTA VI Discord Rich Presence helper is added under rpc/.
+official GTA VI Discord Rich Presence release is added, unchanged, under rpc/.
 """
 
 from __future__ import annotations
@@ -14,16 +14,17 @@ import sys
 import zipfile
 from pathlib import Path
 
-RPC_FILES = ["gta6_rpc.py", "config.json", "map_regions.json", "places.json",
-             "radio_tracks.json", "vehicles.json", "LICENSE", "README.md"]
+# Files of the official michaelpopi1/GTA-VI-Rich-Presence Windows release (v1.1.0).
+RPC_FILES = {"gta6_rpc.exe", "config.json", "map_regions.json", "places.json", "radio_tracks.json",
+             "vehicles.json", "LICENSE", "README.md", "install.cmd", "uninstall.cmd",
+             "scripts/discord_rpc.luau"}
 
 
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--stage", type=Path, required=True, help="extracted official vodka-win64.zip")
     ap.add_argument("--launcher", type=Path, required=True)
-    ap.add_argument("--rpc-exe", type=Path, required=True)
-    ap.add_argument("--rpc-src", type=Path, required=True)
+    ap.add_argument("--rpc-zip", type=Path, required=True, help="official gta6-discord-rpc-windows-x64.zip")
     ap.add_argument("--readme", type=Path, required=True)
     ap.add_argument("--out", type=Path, required=True)
     a = ap.parse_args()
@@ -40,12 +41,16 @@ def main() -> int:
         shutil.move(stage / "README.md", stage / "README-VODKA.md")
     shutil.copy2(a.readme, stage / "README.md")
 
+    # The Rich Presence release goes in unchanged, byte for byte.
     rpc = stage / "rpc"
-    (rpc / "scripts").mkdir(parents=True, exist_ok=True)
-    shutil.copy2(a.rpc_exe, rpc / "arak-rpc.exe")
-    for name in RPC_FILES:
-        shutil.copy2(a.rpc_src / name, rpc / name)
-    shutil.copy2(a.rpc_src / "scripts" / "discord_rpc.luau", rpc / "scripts" / "discord_rpc.luau")
+    with zipfile.ZipFile(a.rpc_zip) as z:
+        names = {n for n in z.namelist() if not n.endswith("/")}
+        if names != RPC_FILES:
+            sys.exit(f"unexpected Rich Presence release layout: {sorted(names ^ RPC_FILES)}")
+        for n in sorted(names):
+            dest = rpc / n
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            dest.write_bytes(z.read(n))
 
     a.out.mkdir(parents=True, exist_ok=True)
     zpath = a.out / "arak-bali-win64.zip"
@@ -57,7 +62,7 @@ def main() -> int:
 
     with zipfile.ZipFile(zpath) as z:
         names = set(z.namelist())
-    for required in ["vodka.exe", "arak-bali-launcher.exe", "rpc/arak-rpc.exe", "rpc/config.json"]:
+    for required in ["vodka.exe", "arak-bali-launcher.exe", "rpc/gta6_rpc.exe", "rpc/config.json"]:
         if required not in names:
             sys.exit(f"zip is missing {required}")
     if "vodka-launcher.exe" in names or any("\\" in n for n in names):

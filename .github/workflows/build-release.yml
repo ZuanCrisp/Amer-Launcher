@@ -4,8 +4,8 @@ name: Build Arak Bali release
 #   1. Clone skuza-oss/vodka at the tag and apply patches/<tag>.patch
 #      (rebrand, own update channel, no donation links, Discord Rich Presence toggle).
 #   2. Download that tag's official vodka-win64.zip and check its SHA-256.
-#   3. Build only the launcher (paired with the official vodka.exe build ID)
-#      and the GTA VI Discord Rich Presence helper (rpc/arak-rpc.exe).
+#   3. Build only the launcher (paired with the official vodka.exe build ID) and add the
+#      official, unmodified michaelpopi1/GTA-VI-Rich-Presence Windows release under rpc/.
 #   4. Repackage as arak-bali-win64.zip + SHA256SUMS.txt and publish release <tag>.
 on:
   workflow_dispatch:
@@ -23,7 +23,6 @@ on:
     branches: [main]
     paths:
       - patches/**
-      - rpc/**
       - scripts/arak-bali/**
       - .github/workflows/build-release.yml
 
@@ -45,6 +44,9 @@ jobs:
     env:
       TAG: ${{ matrix.tag }}
       UPSTREAM: skuza-oss/vodka
+      # Pinned official Rich Presence release (bump both together).
+      RPC_VERSION: v1.1.0
+      RPC_SHA256: b5357048a6bff3a9be2572b208023bd971f409d5e1bf5175db5695dde99009d4
     steps:
       - name: Keep line endings as committed
         run: git config --global core.autocrlf false
@@ -121,24 +123,19 @@ jobs:
           $text = [Text.Encoding]::ASCII.GetString([IO.File]::ReadAllBytes($exe))
           if (-not $text.Contains("VODKA-BUILD-ID:$($env:VODKA_BUILD_ID);")) { throw "Launcher is not paired with vodka.exe" }
 
+      - name: Download the official GTA VI Rich Presence release
+        shell: pwsh
+        run: |
+          # michaelpopi1/GTA-VI-Rich-Presence, used 100% unchanged (its own Discord app and art).
+          $url = "https://github.com/michaelpopi1/GTA-VI-Rich-Presence/releases/download/$env:RPC_VERSION/gta6-discord-rpc-windows-x64.zip"
+          New-Item -ItemType Directory -Force dl | Out-Null
+          Invoke-WebRequest $url -OutFile dl/rpc.zip
+          $got = (Get-FileHash dl/rpc.zip -Algorithm SHA256).Hash
+          if ($got -ine $env:RPC_SHA256) { throw "Rich Presence release SHA-256 mismatch ($got)" }
+
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-
-      - name: Build the Discord Rich Presence helper
-        shell: pwsh
-        run: |
-          python -m pip install --disable-pip-version-check "pyinstaller==6.*"
-          $icon = Join-Path $PWD "upstream/launcher/src-tauri/icons/icon.ico"
-          python -m PyInstaller --noconfirm --onefile --console --name arak-rpc --icon $icon `
-            --distpath build/rpc --workpath build/pyi --specpath build arak/rpc/gta6_rpc.py
-          if ($LASTEXITCODE) { throw "PyInstaller failed" }
-          Copy-Item arak/rpc/config.json build/rpc/config.json
-          Push-Location build/rpc
-          try {
-            ./arak-rpc.exe --version
-            if ($LASTEXITCODE) { throw "arak-rpc.exe --version failed" }
-          } finally { Pop-Location }
 
       - name: Package arak-bali-win64.zip
         shell: pwsh
@@ -146,8 +143,7 @@ jobs:
           python -I arak/scripts/arak-bali/package.py `
             --stage stage `
             --launcher upstream/launcher/src-tauri/target/release/larp-launcher.exe `
-            --rpc-exe build/rpc/arak-rpc.exe `
-            --rpc-src arak/rpc `
+            --rpc-zip dl/rpc.zip `
             --readme arak/README.md `
             --out dist
           if ($LASTEXITCODE) { throw "packaging failed" }

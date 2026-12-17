@@ -271,6 +271,8 @@ impl Runner {
                 "TrueKeys files detected. Selected game-window mouse input for this launch (LARP_MOUSE_RAW_THREAD=0).",
             );
         }
+        // Arak Bali: the Discord Rich Presence helper lives until this play session returns.
+        let mut _rpc: Option<crate::discord_rpc::Session> = None;
         match kind {
             Kind::Play => {
                 let bindings = &config.paths.bindings;
@@ -286,7 +288,7 @@ impl Runner {
                     ensure_nvprofile(&config.paths.larp_exe, root, output);
                 }
                 if config.launch.discord_rpc {
-                    crate::discord_rpc::start(|line| output.note(line));
+                    _rpc = Some(crate::discord_rpc::start(|line| output.note(line)));
                 }
             }
             Kind::Shaders => {

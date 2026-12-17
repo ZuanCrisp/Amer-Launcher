@@ -1,18 +1,33 @@
 //! Arak Bali Launcher: optional GTA VI Discord Rich Presence.
 //!
-//! The helper is `rpc/arak-rpc.exe` beside the launcher, built from
-//! michaelpopi1/GTA-VI-Rich-Presence (GPL-3.0) with its data files and
-//! `rpc/config.json`. The launcher only starts it when the player turns on
-//! **Discord Rich Presence (GTA VI)** and plays. The helper finds the game
-//! process on its own, clears the presence when the game closes and then
-//! exits (`--exit-with-game`), so nothing keeps running after a session.
+//! `rpc/` beside the launcher holds the official, unmodified release of
+//! michaelpopi1/GTA-VI-Rich-Presence (GPL-3.0): `gta6_rpc.exe`, its data
+//! files and its own `config.json` (its Discord application, buttons and
+//! assets). The launcher only starts it when the player turns on
+//! **Discord Rich Presence (GTA VI)** and plays, and stops it when the game
+//! exits, so nothing keeps running after a session.
 
 use std::path::PathBuf;
+use std::process::Child;
 
 /// Folder beside the launcher that holds the helper and its data.
 pub(crate) const HELPER_DIR: &str = "rpc";
-/// Helper executable inside [`HELPER_DIR`].
-pub(crate) const HELPER_EXE: &str = "arak-rpc.exe";
+/// The helper's official executable inside [`HELPER_DIR`].
+pub(crate) const HELPER_EXE: &str = "gta6_rpc.exe";
+
+/// The helper for one play session. Dropping it stops the helper; Discord
+/// clears the presence when the helper's connection closes.
+pub(crate) struct Session(Option<Child>);
+
+impl Drop for Session {
+    fn drop(&mut self) {
+        if let Some(mut child) = self.0.take() {
+            // Already gone (closed by hand, or exited) is fine.
+            let _ = child.kill();
+            let _ = child.wait();
+        }
+    }
+}
 
 fn helper_dir() -> Option<PathBuf> {
     let exe = std::env::current_exe().ok()?;
@@ -21,10 +36,10 @@ fn helper_dir() -> Option<PathBuf> {
 
 /// Starts the presence helper for one play session. Every outcome is
 /// reported through `note` (the launcher log); a failure never blocks play.
-pub(crate) fn start(mut note: impl FnMut(String)) {
+pub(crate) fn start(mut note: impl FnMut(String)) -> Session {
     let Some(dir) = helper_dir() else {
         note("Discord Rich Presence: cannot locate the launcher folder; skipped.".to_owned());
-        return;
+        return Session(None);
     };
     let exe = dir.join(HELPER_EXE);
     if !exe.is_file() {
@@ -32,19 +47,18 @@ pub(crate) fn start(mut note: impl FnMut(String)) {
             "Discord Rich Presence is on, but {} is missing. Reinstall Arak Bali Launcher from its release ZIP.",
             exe.display()
         ));
-        return;
+        return Session(None);
     }
-    spawn(exe, dir, note);
+    Session(spawn(exe, dir, note))
 }
 
 #[cfg(windows)]
-fn spawn(exe: PathBuf, dir: PathBuf, mut note: impl FnMut(String)) {
+fn spawn(exe: PathBuf, dir: PathBuf, mut note: impl FnMut(String)) -> Option<Child> {
     use std::os::windows::process::CommandExt;
     use std::process::{Command, Stdio};
     // No console window for the helper.
     const CREATE_NO_WINDOW: u32 = 0x0800_0000;
     let result = Command::new(&exe)
-        .arg("--exit-with-game")
         .arg("--config-file")
         .arg(dir.join("config.json"))
         .current_dir(&dir)
@@ -54,16 +68,22 @@ fn spawn(exe: PathBuf, dir: PathBuf, mut note: impl FnMut(String)) {
         .creation_flags(CREATE_NO_WINDOW)
         .spawn();
     match result {
-        // The helper exits by itself after the game closes; do not wait on it.
-        Ok(child) => note(format!("Discord Rich Presence (GTA VI) started (pid {})", child.id())),
-        Err(error) => note(format!("Discord Rich Presence could not start {}: {error}", exe.display())),
+        Ok(child) => {
+            note(format!("Discord Rich Presence (GTA VI) started (pid {})", child.id()));
+            Some(child)
+        }
+        Err(error) => {
+            note(format!("Discord Rich Presence could not start {}: {error}", exe.display()));
+            None
+        }
     }
 }
 
 #[cfg(not(windows))]
-fn spawn(_exe: PathBuf, _dir: PathBuf, mut note: impl FnMut(String)) {
+fn spawn(_exe: PathBuf, _dir: PathBuf, mut note: impl FnMut(String)) -> Option<Child> {
     note(
-        "Discord Rich Presence helper is bundled for Windows only. On Linux run rpc/gta6_rpc.py with python3 instead."
+        "Discord Rich Presence helper is bundled for Windows only. On Linux use the official gta6-discord-rpc-linux release."
             .to_owned(),
     );
+    None
 }
