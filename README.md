@@ -20,6 +20,7 @@ Supply your own copy of the title. Not affiliated with the game's developer or p
 | Launcher | `vodka-launcher.exe` | `Arak Bali.exe` (Linux: `arak-bali-launcher`), new name and icon |
 | Runtime (`vodka.exe`, `shader-replace`) | official | **the same official files, unchanged** |
 | Updates | skuza-oss/vodka + mirror | this repository only |
+| Data folder (saves, `settings.ini`, shader cache, launcher settings) | `%APPDATA%\app.skuza.vodka` | **the same folder**: switching from VODKA keeps everything |
 | Sidebar | Fluxer and Ko-fi buttons | removed |
 | Discord Rich Presence | – | **Settings → Game & Launcher → Discord Rich Presence (GTA VI)** |
 | Trainer / mod menu | – | **Settings → Game & Launcher → Kerosene trainer (mod menu)**, F4 in game |

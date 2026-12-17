@@ -1,7 +1,7 @@
 # Kerosene trainer in Arak Bali Launcher
 
 Arak Bali ships the **official, unmodified** release of [ACDevkit/Kerosene](https://github.com/ACDevkit/Kerosene)
-(MIT, copyright ACDevkit and the Kerosene contributors; the version pinned in `trainer/pin.json`, now v0.13.0-alpha)
+(MIT, copyright ACDevkit and the Kerosene contributors; the version pinned in `trainer/pin.json`)
 in the `trainer/kerosene/` folder of every release: the `Kerosene-<version>-larp.zip` that Kerosene publishes for
 larp and its forks, Vodka included. The release workflow checks its SHA-256 against `trainer/pin.json` and against
 Kerosene's own published SHA-256 list before packaging.
@@ -32,8 +32,8 @@ Only files the launcher installed and that are still unchanged are replaced or r
 - a file you turned off in **Mods** (`.off` / `.disabled`);
 - `ViceHook.dll` and `xinput1_4.dll` while other ViceHook plugins (`.asi`) are in `mods`.
 
-Known limit: Kerosene's **Vehicle Pictures** finds the game folder through VODKA's own launcher settings. With Arak
-Bali, set `game_folder=` in `mods\Kerosene\settings.ini` if the menu says the picture store was not found.
+Kerosene's **Vehicle Pictures** finds the game folder through the launcher's settings in
+`%APPDATA%\app.skuza.vodka`, which Arak Bali shares with VODKA, so it works without setup.
 
 ## Updating to a newer Kerosene release
 
