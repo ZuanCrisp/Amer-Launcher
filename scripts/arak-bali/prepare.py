@@ -91,7 +91,7 @@ def main() -> int:
     # 1. Source with the Arak Bali patch.
     patch = repo / "patches" / f"{a.tag}.patch"
     if not patch.is_file():
-        sys.exit(f"No patches/{a.tag}.patch. auto-update.yml ports the newest patch to new tags.")
+        sys.exit(f"No patches/{a.tag}.patch. The Arak Bali workflow ports the newest patch to new tags.")
     upstream = work / "upstream"
     run("git", "-c", "advice.detachedHead=false", "clone", "--depth", "1", "--branch", a.tag,
         f"https://github.com/{UPSTREAM}.git", str(upstream))

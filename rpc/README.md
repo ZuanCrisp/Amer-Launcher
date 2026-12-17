@@ -26,5 +26,5 @@ to the Discord Developer Portal.
 
 ## Updating to a newer Rich Presence release
 
-Automatic: `auto-update.yml` updates `rpc/pin.json`. By hand: change `version` and `sha256` in `rpc/pin.json`
+Automatic: the Arak Bali workflow updates `rpc/pin.json`. By hand: change `version` and `sha256` in `rpc/pin.json`
 (`Get-FileHash -Algorithm SHA256 gta6-discord-rpc-windows-x64.zip`) and run the release workflow.
