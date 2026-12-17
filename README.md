@@ -46,6 +46,8 @@ Requirements and game setup are the same as VODKA: see [README-VODKA.md](README-
   the release build, so the new Arak Bali release appears by itself and launchers offer the update.
   If the launcher changed too much for an automatic port, it opens an issue instead and the current release stays.
   When Michael publishes a new Rich Presence release it updates `rpc/pin.json` and rebuilds the latest release.
+- **Only two releases are kept**: the newest and the one before it. Publishing v0.7.8 as Latest deletes v0.7.6
+  (release and tag), leaving v0.7.7 and v0.7.8. Change `KEEP_RELEASES` in `build-release.yml` to keep more.
 - **`build-release.yml`** builds and publishes one tag (Actions → Run workflow → tag). A push to `main` builds
   v0.7.6 and v0.7.7 as a check without publishing.
 
