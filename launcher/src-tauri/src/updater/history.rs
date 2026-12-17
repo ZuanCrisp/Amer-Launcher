@@ -150,7 +150,7 @@ fn eligible(source: Source, releases: Vec<GitHubRelease>) -> Vec<UpdateInfo> {
 fn list(source: Source) -> Result<Vec<UpdateInfo>> {
     let suffix = match source {
         Source::GitHub => "?per_page=100",
-        Source::Mirror => "?limit=100",
+        Source::Mirror => "?per_page=100",
     };
     Ok(eligible(source, fetch(source, suffix)?))
 }
@@ -292,10 +292,9 @@ mod tests {
         assert!(info(mirror, fixture(mirror, tag), Some(tag)).is_ok());
         assert!(info(mirror, fixture(mirror, tag), Some("v0.5.1")).is_err());
         let mut bad = fixture(mirror, tag);
-        bad.assets[1].browser_download_url = fixture(Source::GitHub, tag)
-            .assets
-            .remove(1)
-            .browser_download_url;
+        // Arak Bali: both sources are GitHub, so a foreign repository stands in.
+        bad.assets[1].browser_download_url =
+            format!("https://github.com/skuza-oss/vodka/releases/download/{tag}/SHA256SUMS.txt");
         assert!(info(mirror, bad, Some(tag)).is_err());
         let mut dup = fixture(mirror, tag);
         dup.assets.push(fixture(mirror, tag).assets.remove(0));
@@ -324,7 +323,7 @@ mod tests {
         for nullable in [false, true] {
             let mut json = serde_json::json!({
                 "tag_name":"v0.5.0", "draft":false, "prerelease":false,
-                "html_url":"https://github.com/skuza-oss/vodka/releases/tag/v0.5.0"
+                "html_url":"https://github.com/ZuanCrisp/Arak-Bali/releases/tag/v0.5.0"
             });
             if nullable {
                 json["name"] = serde_json::Value::Null;

@@ -285,6 +285,9 @@ impl Runner {
                 if nvidia {
                     ensure_nvprofile(&config.paths.larp_exe, root, output);
                 }
+                if config.launch.discord_rpc {
+                    crate::discord_rpc::start(|line| output.note(line));
+                }
             }
             Kind::Shaders => {
                 crate::pcsetup::repair_bundled_promoted_sidecars(config, root);

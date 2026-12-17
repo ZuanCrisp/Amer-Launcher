@@ -117,6 +117,8 @@ pub struct LaunchOptions {
     pub dstorage_cache_gb: Option<u64>,
     pub use_mfg_unlocker: bool,
     pub mfg_unlocker: PathBuf,
+    /// Arak Bali: start the bundled GTA VI Discord Rich Presence helper with the game.
+    pub discord_rpc: bool,
 }
 
 impl LaunchOptions {
@@ -133,6 +135,7 @@ impl LaunchOptions {
             disable_native_mods: defaults.disable_native_mods,
             auto_minimize: defaults.auto_minimize,
             gpu_crash_diagnostics: defaults.gpu_crash_diagnostics,
+            discord_rpc: defaults.discord_rpc,
             ..self.clone()
         }
     }
@@ -149,6 +152,7 @@ impl LaunchOptions {
             disable_native_mods: local.disable_native_mods,
             auto_minimize: local.auto_minimize,
             gpu_crash_diagnostics: local.gpu_crash_diagnostics,
+            discord_rpc: local.discord_rpc,
             ..self.clone()
         }
     }
@@ -192,6 +196,7 @@ impl Default for LaunchOptions {
             dstorage_cache_gb: None,
             use_mfg_unlocker: true,
             mfg_unlocker: PathBuf::new(),
+            discord_rpc: false,
         }
     }
 }
@@ -514,7 +519,8 @@ fn check_runner_names(path: &Path, resolved: Option<&Path>) -> Result<()> {
                 "Check the VODKA core in Settings → Folders."
             );
             ensure!(
-                !name.eq_ignore_ascii_case("vodka-launcher.exe")
+                !name.eq_ignore_ascii_case("arak-bali-launcher.exe")
+                    && !name.eq_ignore_ascii_case("vodka-launcher.exe")
                     && !name.eq_ignore_ascii_case("larp-launcher.exe"),
                 LAUNCHER
             );
@@ -621,6 +627,7 @@ mod tests {
         assert!(check_runner_names(game, Some(alias)).is_err());
         assert!(check_runner_names(alias, Some(launcher)).is_err());
         assert!(check_runner_names(launcher, None).is_err());
+        assert!(check_runner_names(Path::new("Arak-Bali-Launcher.exe"), None).is_err());
         assert!(check_runner_names(alias, Some(Path::new("vodka.exe"))).is_ok());
     }
 

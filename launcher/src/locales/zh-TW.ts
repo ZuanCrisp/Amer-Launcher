@@ -1656,5 +1656,7 @@ export default {
   "You're up to date": "已是最新版本",
   "Your settings, saves and shader cache are kept.": "設定、存檔和著色器快取都會保留。",
   "{0} {1} + {0} FG 2×": "{0} {1}模式 + {0} 2× 影格生成",
-  "{0} · {1} video memory": "{0} · {1} 顯示記憶體"
+  "{0} · {1} video memory": "{0} · {1} 顯示記憶體",
+  "Discord Rich Presence (GTA VI)": "Discord 豐富狀態 (GTA VI)",
+  "Shows what you are doing in the game on your Discord profile: region, vehicle, radio station and more. Starts with the game and stops when you quit. Discord, Vesktop or Equibop must be open.": "在你的 Discord 個人檔案上顯示你在遊戲中的動態：區域、載具、電台等。隨遊戲啟動，離開遊戲時停止。需要開啟 Discord、Vesktop 或 Equibop。"
 } satisfies Record<string, string>

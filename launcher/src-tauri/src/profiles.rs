@@ -82,6 +82,7 @@ fn portable_launch<'de, D: serde::Deserializer<'de>>(input: D) -> Result<LaunchO
         "disableNativeMods",
         "autoMinimize",
         "gpuCrashDiagnostics",
+        "discordRpc",
     ] {
         fields.remove(local_key);
     }

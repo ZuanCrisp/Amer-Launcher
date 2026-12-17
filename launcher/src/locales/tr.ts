@@ -1421,5 +1421,7 @@ export default {
   "You're up to date": "En son sürümü kullanıyorsunuz",
   "Your settings, saves and shader cache are kept.": "Ayarlarınız, oyun kayıtlarınız ve shader önbelleği korunur.",
   "{0} {1} + {0} FG 2×": "{0} {1} + {0} 2× kare oluşturma",
-  "{0} · {1} video memory": "{0} · Ekran kartı belleği: {1}"
+  "{0} · {1} video memory": "{0} · Ekran kartı belleği: {1}",
+  "Discord Rich Presence (GTA VI)": "Discord Zengin Durum (GTA VI)",
+  "Shows what you are doing in the game on your Discord profile: region, vehicle, radio station and more. Starts with the game and stops when you quit. Discord, Vesktop or Equibop must be open.": "Oyunda ne yaptığını Discord profilinde gösterir: bölge, araç, radyo istasyonu ve daha fazlası. Oyunla birlikte başlar ve çıktığında durur. Discord, Vesktop veya Equibop açık olmalıdır."
 } satisfies Record<string, string>

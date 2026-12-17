@@ -1421,5 +1421,7 @@ export default {
   "You're up to date": "Masz najnowszą wersję",
   "Your settings, saves and shader cache are kept.": "Ustawienia, zapisy gry i pamięć podręczna shaderów zostaną zachowane.",
   "{0} {1} + {0} FG 2×": "{0} {1} + generowanie klatek {0} 2×",
-  "{0} · {1} video memory": "{0} · pamięć wideo: {1}"
+  "{0} · {1} video memory": "{0} · pamięć wideo: {1}",
+  "Discord Rich Presence (GTA VI)": "Discord Rich Presence (GTA VI)",
+  "Shows what you are doing in the game on your Discord profile: region, vehicle, radio station and more. Starts with the game and stops when you quit. Discord, Vesktop or Equibop must be open.": "Pokazuje na profilu Discord, co robisz w grze: region, pojazd, stację radiową i więcej. Uruchamia się razem z grą i zatrzymuje po wyjściu. Discord, Vesktop lub Equibop musi być otwarty."
 } satisfies Record<string, string>

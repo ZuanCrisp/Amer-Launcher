@@ -1,0 +1,170 @@
+name: Build Arak Bali release
+
+# Builds Arak Bali Launcher for one upstream VODKA release and publishes it here.
+#   1. Clone skuza-oss/vodka at the tag and apply patches/<tag>.patch
+#      (rebrand, own update channel, no donation links, Discord Rich Presence toggle).
+#   2. Download that tag's official vodka-win64.zip and check its SHA-256.
+#   3. Build only the launcher (paired with the official vodka.exe build ID)
+#      and the GTA VI Discord Rich Presence helper (rpc/arak-rpc.exe).
+#   4. Repackage as arak-bali-win64.zip + SHA256SUMS.txt and publish release <tag>.
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Upstream VODKA tag (needs patches/<tag>.patch)"
+        required: true
+        default: v0.7.7
+      make_latest:
+        description: "Mark this release as Latest"
+        type: boolean
+        default: true
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ inputs.tag }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 120
+    env:
+      TAG: ${{ inputs.tag }}
+      UPSTREAM: skuza-oss/vodka
+    steps:
+      - name: Keep line endings as committed
+        run: git config --global core.autocrlf false
+
+      - uses: actions/checkout@v4
+        with:
+          path: arak
+
+      - name: Fetch upstream source and apply the Arak Bali patch
+        shell: pwsh
+        run: |
+          if ($env:TAG -notmatch '^v\d+\.\d+\.\d+$') { throw "Tag must look like v1.2.3" }
+          $patch = Join-Path $PWD "arak/patches/$env:TAG.patch"
+          if (-not (Test-Path $patch)) { throw "No patches/$env:TAG.patch. Add one before building this tag." }
+          git clone --depth 1 --branch $env:TAG "https://github.com/$env:UPSTREAM.git" upstream
+          if ($LASTEXITCODE) { throw "clone failed" }
+          git -C upstream apply --whitespace=nowarn $patch
+          if ($LASTEXITCODE) { throw "patches/$env:TAG.patch does not apply to upstream $env:TAG" }
+          "SOURCE_COMMIT=$(git -C upstream rev-parse HEAD)" >> $env:GITHUB_ENV
+
+      - name: Download and verify the official release
+        shell: pwsh
+        run: |
+          $base = "https://github.com/$env:UPSTREAM/releases/download/$env:TAG"
+          New-Item -ItemType Directory -Force dl | Out-Null
+          Invoke-WebRequest "$base/vodka-win64.zip" -OutFile dl/vodka-win64.zip
+          Invoke-WebRequest "$base/SHA256SUMS.txt" -OutFile dl/SHA256SUMS.txt
+          $line = Select-String -Path dl/SHA256SUMS.txt -Pattern '^([0-9a-fA-F]{64})\s+\*?vodka-win64\.zip\s*$'
+          if (-not $line) { throw "SHA256SUMS.txt has no vodka-win64.zip line" }
+          $want = $line.Matches[0].Groups[1].Value
+          $got = (Get-FileHash dl/vodka-win64.zip -Algorithm SHA256).Hash
+          if ($want -ine $got) { throw "vodka-win64.zip SHA-256 mismatch ($got, expected $want)" }
+          Expand-Archive dl/vodka-win64.zip -DestinationPath stage
+          $text = [Text.Encoding]::ASCII.GetString([IO.File]::ReadAllBytes("stage/vodka.exe"))
+          $ids = @([regex]::Matches($text, 'VODKA-BUILD-ID:([0-9A-Za-z._-]+);') | ForEach-Object { $_.Groups[1].Value } | Sort-Object -Unique)
+          if ($ids.Count -ne 1) { throw "Expected one build ID in vodka.exe, found: $($ids -join ', ')" }
+          Write-Host "Official vodka.exe build ID: $($ids[0])"
+          "VODKA_BUILD_ID=$($ids[0])" >> $env:GITHUB_ENV
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: upstream/launcher/src-tauri -> target
+          key: ${{ inputs.tag }}
+
+      - name: Test and build the launcher UI
+        working-directory: upstream/launcher
+        shell: pwsh
+        env:
+          COREPACK_ENABLE_AUTO_PIN: "0"
+        run: |
+          pnpm install --frozen-lockfile
+          if ($LASTEXITCODE) { throw "pnpm install failed" }
+          pnpm test
+          if ($LASTEXITCODE) { throw "launcher UI tests failed" }
+          pnpm run build
+          if ($LASTEXITCODE) { throw "launcher UI build failed" }
+
+      - name: Build arak-bali-launcher.exe
+        working-directory: upstream/launcher/src-tauri
+        shell: pwsh
+        run: |
+          $env:VODKA_SOURCE_COMMIT = $env:SOURCE_COMMIT
+          cargo build --release --locked
+          if ($LASTEXITCODE) { throw "cargo build failed" }
+          $exe = "target/release/larp-launcher.exe"
+          $text = [Text.Encoding]::ASCII.GetString([IO.File]::ReadAllBytes($exe))
+          if (-not $text.Contains("VODKA-BUILD-ID:$($env:VODKA_BUILD_ID);")) { throw "Launcher is not paired with vodka.exe" }
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Build the Discord Rich Presence helper
+        shell: pwsh
+        run: |
+          python -m pip install --disable-pip-version-check "pyinstaller==6.*"
+          $icon = Join-Path $PWD "upstream/launcher/src-tauri/icons/icon.ico"
+          python -m PyInstaller --noconfirm --onefile --console --name arak-rpc --icon $icon `
+            --distpath build/rpc --workpath build/pyi --specpath build arak/rpc/gta6_rpc.py
+          if ($LASTEXITCODE) { throw "PyInstaller failed" }
+          Copy-Item arak/rpc/config.json build/rpc/config.json
+          Push-Location build/rpc
+          try {
+            ./arak-rpc.exe --version
+            if ($LASTEXITCODE) { throw "arak-rpc.exe --version failed" }
+          } finally { Pop-Location }
+
+      - name: Package arak-bali-win64.zip
+        shell: pwsh
+        run: |
+          python -I arak/scripts/arak-bali/package.py `
+            --stage stage `
+            --launcher upstream/launcher/src-tauri/target/release/larp-launcher.exe `
+            --rpc-exe build/rpc/arak-rpc.exe `
+            --rpc-src arak/rpc `
+            --readme arak/README.md `
+            --out dist
+          if ($LASTEXITCODE) { throw "packaging failed" }
+          Get-Content dist/SHA256SUMS.txt
+
+      - name: Release notes
+        shell: pwsh
+        run: |
+          python -I arak/scripts/arak-bali/notes.py --tag $env:TAG --changelog upstream/CHANGELOG.md --out dist/notes.md
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: arak-bali-${{ inputs.tag }}
+          path: dist/
+
+      - name: Publish release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MAKE_LATEST: ${{ inputs.make_latest }}
+        run: |
+          $repo = $env:GITHUB_REPOSITORY
+          $latest = if ($env:MAKE_LATEST -eq 'true') { 'true' } else { 'false' }
+          gh release view $env:TAG --repo $repo *> $null
+          if ($LASTEXITCODE -eq 0) {
+            gh release upload $env:TAG dist/arak-bali-win64.zip dist/SHA256SUMS.txt --repo $repo --clobber
+            gh release edit $env:TAG --repo $repo --notes-file dist/notes.md --latest=$latest
+          } else {
+            gh release create $env:TAG dist/arak-bali-win64.zip dist/SHA256SUMS.txt --repo $repo `
+              --title "Arak Bali Launcher $env:TAG" --notes-file dist/notes.md --latest=$latest
+          }
+          if ($LASTEXITCODE) { throw "publishing failed" }

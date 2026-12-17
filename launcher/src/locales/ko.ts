@@ -1632,5 +1632,7 @@ export default {
   "You're up to date": "최신 버전입니다",
   "Your settings, saves and shader cache are kept.": "설정, 저장 데이터, 셰이더 캐시는 유지됩니다.",
   "{0} {1} + {0} FG 2×": "{0} {1} + {0} 2× 프레임 생성",
-  "{0} · {1} video memory": "{0} · 비디오 메모리 {1}"
+  "{0} · {1} video memory": "{0} · 비디오 메모리 {1}",
+  "Discord Rich Presence (GTA VI)": "Discord 리치 프레즌스 (GTA VI)",
+  "Shows what you are doing in the game on your Discord profile: region, vehicle, radio station and more. Starts with the game and stops when you quit. Discord, Vesktop or Equibop must be open.": "게임에서 무엇을 하고 있는지 Discord 프로필에 표시합니다: 지역, 차량, 라디오 방송국 등. 게임과 함께 시작되고 종료하면 멈춥니다. Discord, Vesktop 또는 Equibop이 열려 있어야 합니다."
 } satisfies Record<string, string>

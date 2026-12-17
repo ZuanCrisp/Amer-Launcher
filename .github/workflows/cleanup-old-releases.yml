@@ -1,0 +1,48 @@
+name: Cleanup old Larp releases
+
+# One-time cleanup after the move from the Larp mirror to Arak Bali.
+# Deletes every release and tag left from the old mirror (larp-nvidia-v*, larp-amd-v*, vodka-v*).
+# Arak Bali releases (plain v1.2.3 tags) are never touched.
+on:
+  workflow_dispatch:
+    inputs:
+      confirm:
+        description: 'Type DELETE to permanently remove the old releases and tags'
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  cleanup:
+    runs-on: ubuntu-latest
+    if: ${{ inputs.confirm == 'DELETE' }}
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+      OLD: '^(larp-nvidia|larp-amd|vodka)-v'
+    steps:
+      - name: Delete old releases
+        run: |
+          gh api --paginate "repos/$REPO/releases?per_page=100" --jq '.[] | "\(.id) \(.tag_name)"' > releases.txt
+          echo "Releases before: $(wc -l < releases.txt)"
+          while read -r id tag; do
+            if [[ "$tag" =~ $OLD ]]; then
+              gh api -X DELETE "repos/$REPO/releases/$id" && echo "deleted release $tag"
+            fi
+          done < releases.txt
+
+      - name: Delete old tags
+        run: |
+          gh api --paginate "repos/$REPO/tags?per_page=100" --jq '.[].name' > tags.txt
+          echo "Tags before: $(wc -l < tags.txt)"
+          while read -r tag; do
+            if [[ "$tag" =~ $OLD ]]; then
+              gh api -X DELETE "repos/$REPO/git/refs/tags/$tag" && echo "deleted tag $tag"
+            fi
+          done < tags.txt
+
+      - name: Summary
+        run: |
+          echo "Releases now: $(gh api --paginate "repos/$REPO/releases?per_page=100" --jq '.[].tag_name' | wc -l)"
+          echo "Tags now: $(gh api --paginate "repos/$REPO/tags?per_page=100" --jq '.[].name' | wc -l)"

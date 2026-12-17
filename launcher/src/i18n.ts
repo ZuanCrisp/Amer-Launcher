@@ -76,8 +76,21 @@ export function getLanguage(): Locale {
   return language
 }
 
+// Arak Bali Launcher: show the product name in every language without
+// touching the translation keys (which still say VODKA upstream).
+export const BRAND = 'Arak Bali'
+// Only the product word: never a folder name inside a path (\\VODKA\\), an
+// environment variable (VODKA_...) or a build stamp (VODKA-BUILD-ID).
+const BRAND_WORD = /(?<![\\/\w-])VODKA(?![\\/\w-])/g
+export const rebrand = (text: string): string => text.replace(BRAND_WORD, BRAND)
+
+/** A catalog lookup without the brand swap, for callers that match English patterns afterwards. */
+export function tRaw(source: string): string {
+  return Object.hasOwn(messages, source) ? messages[source] : source
+}
+
 export function t(source: string, ...args: (string | number)[]): string {
-  const text = Object.hasOwn(messages, source) ? messages[source] : source
+  const text = rebrand(Object.hasOwn(messages, source) ? messages[source] : source)
   if (!args.length) return text
   // Keep the two operands together in an RTL sentence. The inner isolates
   // still protect each operand (including Arabic digits and localized units).
