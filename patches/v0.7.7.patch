@@ -1421,7 +1421,7 @@ zr#9{Q=5R>k098HowX?m}95@p#h`2HT{r~hQ;oq+ZY4oA+FZ^Ab>5DPt00006x+XWi
 IYCjDBe~ob)>Hq)$
 
 diff --git a/launcher/src-tauri/src/config.rs b/launcher/src-tauri/src/config.rs
-index 4aeac93..d689b3b 100644
+index 4aeac93..a8ea934 100644
 --- a/launcher/src-tauri/src/config.rs
 +++ b/launcher/src-tauri/src/config.rs
 @@ -117,6 +117,8 @@ pub struct LaunchOptions {
@@ -1457,21 +1457,22 @@ index 4aeac93..d689b3b 100644
          }
      }
  }
-@@ -514,7 +519,8 @@ fn check_runner_names(path: &Path, resolved: Option<&Path>) -> Result<()> {
+@@ -514,7 +519,9 @@ fn check_runner_names(path: &Path, resolved: Option<&Path>) -> Result<()> {
                  "Check the VODKA core in Settings → Folders."
              );
              ensure!(
 -                !name.eq_ignore_ascii_case("vodka-launcher.exe")
-+                !name.eq_ignore_ascii_case("arak-bali-launcher.exe")
++                !name.eq_ignore_ascii_case("Arak Bali.exe")
++                    && !name.eq_ignore_ascii_case("arak-bali-launcher.exe")
 +                    && !name.eq_ignore_ascii_case("vodka-launcher.exe")
                      && !name.eq_ignore_ascii_case("larp-launcher.exe"),
                  LAUNCHER
              );
-@@ -621,6 +627,7 @@ mod tests {
+@@ -621,6 +628,7 @@ mod tests {
          assert!(check_runner_names(game, Some(alias)).is_err());
          assert!(check_runner_names(alias, Some(launcher)).is_err());
          assert!(check_runner_names(launcher, None).is_err());
-+        assert!(check_runner_names(Path::new("Arak-Bali-Launcher.exe"), None).is_err());
++        assert!(check_runner_names(Path::new("ARAK BALI.exe"), None).is_err());
          assert!(check_runner_names(alias, Some(Path::new("vodka.exe"))).is_ok());
      }
  
@@ -1503,10 +1504,10 @@ index 536a642..2ebd1d5 100644
      assert_eq!(fields["template"], "bug_report.yml");
 diff --git a/launcher/src-tauri/src/discord_rpc.rs b/launcher/src-tauri/src/discord_rpc.rs
 new file mode 100644
-index 0000000..f3d64cd
+index 0000000..ac9d5f8
 --- /dev/null
 +++ b/launcher/src-tauri/src/discord_rpc.rs
-@@ -0,0 +1,89 @@
+@@ -0,0 +1,110 @@
 +//! Arak Bali Launcher: optional GTA VI Discord Rich Presence.
 +//!
 +//! `rpc/` beside the launcher holds the official, unmodified release of
@@ -1521,8 +1522,12 @@ index 0000000..f3d64cd
 +
 +/// Folder beside the launcher that holds the helper and its data.
 +pub(crate) const HELPER_DIR: &str = "rpc";
-+/// The helper's official executable inside [`HELPER_DIR`].
++/// The helper's official entry point inside [`HELPER_DIR`]: the Windows
++/// release ships `gta6_rpc.exe`, the Linux release `gta6_rpc.py`.
++#[cfg(windows)]
 +pub(crate) const HELPER_EXE: &str = "gta6_rpc.exe";
++#[cfg(not(windows))]
++pub(crate) const HELPER_EXE: &str = "gta6_rpc.py";
 +
 +/// The helper for one play session. Dropping it stops the helper; Discord
 +/// clears the presence when the helper's connection closes.
@@ -1589,12 +1594,29 @@ index 0000000..f3d64cd
 +}
 +
 +#[cfg(not(windows))]
-+fn spawn(_exe: PathBuf, _dir: PathBuf, mut note: impl FnMut(String)) -> Option<Child> {
-+    note(
-+        "Discord Rich Presence helper is bundled for Windows only. On Linux use the official gta6-discord-rpc-linux release."
-+            .to_owned(),
-+    );
-+    None
++fn spawn(_exe: PathBuf, dir: PathBuf, mut note: impl FnMut(String)) -> Option<Child> {
++    // The Linux release is the official gta6_rpc.py, run with the system python3.
++    use std::process::{Command, Stdio};
++    let script = dir.join("gta6_rpc.py");
++    let result = Command::new("python3")
++        .arg(&script)
++        .arg("--config-file")
++        .arg(dir.join("config.json"))
++        .current_dir(&dir)
++        .stdin(Stdio::null())
++        .stdout(Stdio::null())
++        .stderr(Stdio::null())
++        .spawn();
++    match result {
++        Ok(child) => {
++            note(format!("Discord Rich Presence (GTA VI) started (pid {})", child.id()));
++            Some(child)
++        }
++        Err(error) => {
++            note(format!("Discord Rich Presence needs python3 to run {}: {error}", script.display()));
++            None
++        }
++    }
 +}
 diff --git a/launcher/src-tauri/src/main.rs b/launcher/src-tauri/src/main.rs
 index ba7343f..349460d 100644
@@ -1621,7 +1643,7 @@ index ba7343f..349460d 100644
      ("nvidia-driver", "https://www.nvidia.com/en-us/geforce/drivers/"),
  ];
 diff --git a/launcher/src-tauri/src/pcsetup/tests_contract.rs b/launcher/src-tauri/src/pcsetup/tests_contract.rs
-index 38259ef..39da132 100644
+index 38259ef..ad5c0c9 100644
 --- a/launcher/src-tauri/src/pcsetup/tests_contract.rs
 +++ b/launcher/src-tauri/src/pcsetup/tests_contract.rs
 @@ -109,7 +109,7 @@ fn only_system_fix_ids_are_authorized_and_only_two_require_a_runner() {
@@ -1629,10 +1651,36 @@ index 38259ef..39da132 100644
      for name in [
          crate::config::GAME_EXE,
 -        "vodka-launcher.exe",
-+        "arak-bali-launcher.exe",
++        "Arak Bali.exe",
          "larp-launcher.exe",
          "custom.dll",
          "missing.exe",
+diff --git a/launcher/src-tauri/src/platform/linux/desktop.rs b/launcher/src-tauri/src/platform/linux/desktop.rs
+index 3f4d1d3..a71b80f 100644
+--- a/launcher/src-tauri/src/platform/linux/desktop.rs
++++ b/launcher/src-tauri/src/platform/linux/desktop.rs
+@@ -21,7 +21,7 @@ pub(crate) fn check_desktop() -> Result<()> {
+     };
+     ensure!(
+         display || default_wayland(),
+-        "VODKA needs a graphical desktop session. Open vodka-launcher from your desktop or use bash linux/run.sh --help for command-line options."
++        "VODKA needs a graphical desktop session. Open arak-bali-launcher from your desktop or use bash linux/run.sh --help for command-line options."
+     );
+     Ok(())
+ }
+diff --git a/launcher/src-tauri/src/platform/linux/mod.rs b/launcher/src-tauri/src/platform/linux/mod.rs
+index 65f9b80..664f351 100644
+--- a/launcher/src-tauri/src/platform/linux/mod.rs
++++ b/launcher/src-tauri/src/platform/linux/mod.rs
+@@ -32,7 +32,7 @@ pub(crate) fn host_facts(
+     mut f: super::Capabilities,
+ ) -> super::Capabilities {
+     f.update_mode = "manual";
+-    f.archive = "vodka-linux-x86_64.tar.gz";
++    f.archive = "arak-bali-linux-x86_64.tar.gz";
+     f.profile = false;
+     f.agility = false;
+     f.actions = vec![
 diff --git a/launcher/src-tauri/src/platform/mod.rs b/launcher/src-tauri/src/platform/mod.rs
 index d46cd59..e8e3da2 100644
 --- a/launcher/src-tauri/src/platform/mod.rs
@@ -1669,15 +1717,28 @@ index 97d942e..bb7d297 100644
          );
      }
 diff --git a/launcher/src-tauri/src/platform/windows/shortcut.rs b/launcher/src-tauri/src/platform/windows/shortcut.rs
-index f6b8678..a83f12b 100644
+index f6b8678..3925cf4 100644
 --- a/launcher/src-tauri/src/platform/windows/shortcut.rs
 +++ b/launcher/src-tauri/src/platform/windows/shortcut.rs
+@@ -31,9 +31,9 @@ use ::windows::{
+ };
+ use anyhow::{Context, Result, ensure};
+ 
+-pub(crate) const NAME: &str = "VODKA.lnk";
+-pub(crate) const ALTERNATE: Option<&str> = Some("VODKA (quick play).lnk");
+-const PLAY: &str = "Play VODKA";
++pub(crate) const NAME: &str = "Arak Bali.lnk";
++pub(crate) const ALTERNATE: Option<&str> = Some("Arak Bali (quick play).lnk");
++const PLAY: &str = "Play Arak Bali";
+ 
+ fn with_link<T>(action: impl FnOnce(&IShellLinkW, &IPersistFile) -> Result<T>) -> Result<T> {
+     struct Apartment;
 @@ -187,7 +187,7 @@ pub(crate) fn customize(path: &Path) -> Result<()> {
  #[test]
  fn shell_link_has_the_launcher_icon_and_working_directory() {
      let dir = tempfile::tempdir().unwrap();
 -    let exe = dir.path().join("vodka-launcher.exe");
-+    let exe = dir.path().join("arak-bali-launcher.exe");
++    let exe = dir.path().join("Arak Bali.exe");
      std::fs::write(&exe, b"fixture").unwrap();
      let path = dir.path().join(NAME);
      write(&path, &exe, Entry::QuickPlay).unwrap();
@@ -1717,7 +1778,7 @@ index ebc65a7..82569d6 100644
          fields.remove(local_key);
      }
 diff --git a/launcher/src-tauri/src/shortcut.rs b/launcher/src-tauri/src/shortcut.rs
-index 4251a4c..8a1a845 100644
+index 4251a4c..38469c0 100644
 --- a/launcher/src-tauri/src/shortcut.rs
 +++ b/launcher/src-tauri/src/shortcut.rs
 @@ -137,7 +137,7 @@ mod tests {
@@ -1725,12 +1786,12 @@ index 4251a4c..8a1a845 100644
              .path()
              .join("Portable VODKA 日本語")
 -            .join("vodka-launcher.exe");
-+            .join("arak-bali-launcher.exe");
++            .join("Arak Bali.exe");
          fs::create_dir(exe.parent().unwrap()).unwrap();
          fs::write(&exe, b"fixture").unwrap();
          (desktop, exe)
 diff --git a/launcher/src-tauri/src/tests_contract.rs b/launcher/src-tauri/src/tests_contract.rs
-index f9bb1cc..ebee3f5 100644
+index f9bb1cc..9fb2bb7 100644
 --- a/launcher/src-tauri/src/tests_contract.rs
 +++ b/launcher/src-tauri/src/tests_contract.rs
 @@ -90,7 +90,7 @@ fn empty_config_has_the_windows_wire_defaults() {
@@ -1747,7 +1808,7 @@ index f9bb1cc..ebee3f5 100644
          "custom.EXE",
          "larp-launcher.exe",
 -        "vodka-launcher.exe",
-+        "arak-bali-launcher.exe",
++        "Arak Bali.exe",
          "file.INI",
          "file.DLL",
      ] {
@@ -1756,12 +1817,12 @@ index f9bb1cc..ebee3f5 100644
      for name in [
          "larp-launcher.exe",
 -        "vodka-launcher.exe",
-+        "arak-bali-launcher.exe",
++        "Arak Bali.exe",
          "file.INI",
          "missing.exe",
      ] {
 diff --git a/launcher/src-tauri/src/updater.rs b/launcher/src-tauri/src/updater.rs
-index d7ed2a7..7724ad9 100644
+index d7ed2a7..927df74 100644
 --- a/launcher/src-tauri/src/updater.rs
 +++ b/launcher/src-tauri/src/updater.rs
 @@ -21,7 +21,7 @@ mod history;
@@ -1873,7 +1934,7 @@ index d7ed2a7..7724ad9 100644
      match (first, second) {
          (
 -            "vodka.exe" | "larp.exe" | "vodka-launcher.exe" | "LICENSE" | "README.md"
-+            "vodka.exe" | "larp.exe" | "arak-bali-launcher.exe" | "LICENSE" | "README.md"
++            "vodka.exe" | "larp.exe" | "Arak Bali.exe" | "LICENSE" | "README.md"
              | "CHANGELOG.md",
              None,
          ) => Some(clean),
@@ -1908,7 +1969,7 @@ index d7ed2a7..7724ad9 100644
      fn cleanup_leaves_unrelated_backups_and_runners_untouched() {
          let folder = tempfile::tempdir().unwrap();
 -        let old = folder.path().join("vodka-launcher.exe.old");
-+        let old = folder.path().join("arak-bali-launcher.exe.old");
++        let old = folder.path().join("Arak Bali.exe.old");
          let runner = b"MZ...VODKA-BUILD-ID:123456789abc-20261212000000;";
          for data in [b"manual backup".as_slice(), runner.as_slice()] {
              fs::write(&old, data).unwrap();
@@ -1917,7 +1978,7 @@ index d7ed2a7..7724ad9 100644
          for path in [
              "vodka.exe.",
 -            "vodka-launcher.exe ",
-+            "arak-bali-launcher.exe ",
++            "Arak Bali.exe ",
              "scripts/get-runtimes.ps1:stream",
              "scripts./get-runtimes.ps1",
              "scripts/get-runtimes.ps1.",
@@ -1926,7 +1987,7 @@ index d7ed2a7..7724ad9 100644
      fn update_package() -> install::Package {
          let mut zip = zip::ZipWriter::new(tempfile::tempfile().unwrap());
 -        for name in ["vodka.exe", "vodka-launcher.exe"] {
-+        for name in ["vodka.exe", "arak-bali-launcher.exe"] {
++        for name in ["vodka.exe", "Arak Bali.exe"] {
              zip.start_file(name, SimpleFileOptions::default()).unwrap();
              zip.write_all(b"replacement").unwrap();
          }
@@ -1935,7 +1996,7 @@ index d7ed2a7..7724ad9 100644
          assert!(target.root().is_err());
          assert_eq!(fs::read(&current).unwrap(), b"launcher");
 -        assert!(!base.join("vodka-launcher.exe").exists());
-+        assert!(!base.join("arak-bali-launcher.exe").exists());
++        assert!(!base.join("Arak Bali.exe").exists());
      }
  
      #[test]
@@ -1944,7 +2005,7 @@ index d7ed2a7..7724ad9 100644
              }).unwrap();
              assert_eq!(fs::read(base.join("vodka.exe")).unwrap(), b"replacement");
 -            assert_eq!(fs::read(base.join("vodka-launcher.exe")).unwrap(), b"replacement");
-+            assert_eq!(fs::read(base.join("arak-bali-launcher.exe")).unwrap(), b"replacement");
++            assert_eq!(fs::read(base.join("Arak Bali.exe")).unwrap(), b"replacement");
              assert!(!base.join("launcher-config.json").exists());
          }
      }
@@ -1953,7 +2014,7 @@ index d7ed2a7..7724ad9 100644
              let runner = base.join("separate/larp.exe");
              let core = runner.with_file_name("vodka.exe");
 -            let launcher = runner.with_file_name("vodka-launcher.exe");
-+            let launcher = runner.with_file_name("arak-bali-launcher.exe");
++            let launcher = runner.with_file_name("Arak Bali.exe");
              fs::create_dir(base.join("separate")).unwrap();
              fs::write(&runner, b"legacy").unwrap();
              fs::write(&current, b"portable").unwrap();
@@ -1977,7 +2038,7 @@ index d7ed2a7..7724ad9 100644
              writer.write_all(b"update").unwrap();
              if let Some(bytes) = launcher {
 -                writer.start_file("vodka-launcher.exe", options).unwrap();
-+                writer.start_file("arak-bali-launcher.exe", options).unwrap();
++                writer.start_file("Arak Bali.exe", options).unwrap();
                  writer.write_all(bytes.as_bytes()).unwrap();
              }
              if let Some(bytes) = core {
@@ -1986,7 +2047,7 @@ index d7ed2a7..7724ad9 100644
          for name in [
              "vodka.exe",
 -            "vodka-launcher.exe",
-+            "arak-bali-launcher.exe",
++            "Arak Bali.exe",
              "scripts/get-runtimes.ps1",
          ] {
              writer.start_file(name, options).unwrap();
@@ -1995,14 +2056,14 @@ index d7ed2a7..7724ad9 100644
          let temp = tempfile::tempdir().unwrap();
          let root = temp.path();
 -        let current = root.join("vodka-launcher.exe");
-+        let current = root.join("arak-bali-launcher.exe");
++        let current = root.join("Arak Bali.exe");
          fs::write(&current, b"launcher").unwrap();
          let shader = "shader-replace/0123456789abcdef.compute.dxil";
          let sidecar = "shader-replace/0123456789abcdef.compute.meta";
          let apply = |include: bool, fail: bool| {
              let mut zip = zip::ZipWriter::new(tempfile::tempfile().unwrap());
 -            for name in ["vodka-launcher.exe", "vodka.exe", shader]
-+            for name in ["arak-bali-launcher.exe", "vodka.exe", shader]
++            for name in ["Arak Bali.exe", "vodka.exe", shader]
                  .into_iter()
                  .chain(include.then_some(sidecar))
              {
@@ -2011,7 +2072,7 @@ index d7ed2a7..7724ad9 100644
              ".shader-pack-version",
          ];
 -        let current = root.join("vodka-launcher.exe");
-+        let current = root.join("arak-bali-launcher.exe");
++        let current = root.join("Arak Bali.exe");
          let new = "2dc364df5d3278b8.compute.dxil";
          for name in stale.into_iter().chain([new, "custom.dxil", "notes.txt"]) {
              fs::write(dir.join(name), name).unwrap();
@@ -2020,7 +2081,7 @@ index d7ed2a7..7724ad9 100644
          let attempt = |fail: bool| {
              let mut zip = zip::ZipWriter::new(tempfile::tempfile().unwrap());
 -            for name in ["vodka-launcher.exe", "vodka.exe", &format!("shader-replace/{new}")] {
-+            for name in ["arak-bali-launcher.exe", "vodka.exe", &format!("shader-replace/{new}")] {
++            for name in ["Arak Bali.exe", "vodka.exe", &format!("shader-replace/{new}")] {
                  zip.start_file(name, SimpleFileOptions::default()).unwrap();
                  zip.write_all(b"new").unwrap();
              }
@@ -2029,7 +2090,7 @@ index d7ed2a7..7724ad9 100644
              };
              add("vodka.exe");
 -            add("vodka-launcher.exe");
-+            add("arak-bali-launcher.exe");
++            add("Arak Bali.exe");
              add(&format!("{stem}.dxil"));
              if promoted {
                  for name in &sidecars {
@@ -2038,7 +2099,7 @@ index d7ed2a7..7724ad9 100644
              assert_eq!(fs::read(root.join(name)).unwrap(), name.as_bytes());
          }
 -        let current = root.join("vodka-launcher.exe");
-+        let current = root.join("arak-bali-launcher.exe");
++        let current = root.join("Arak Bali.exe");
          fs::write(&current, b"running launcher").unwrap();
          let failed = install::apply(package(false), root, Some(&current), |_| {
              assert!(sidecars.iter().all(|name| !root.join(name).exists()));
@@ -2047,7 +2108,7 @@ index d7ed2a7..7724ad9 100644
              zw.start_file("vodka.exe", opts).unwrap();
              zw.write_all(b"NEW-VODKA-CORE").unwrap();
 -            zw.start_file("vodka-launcher.exe", opts).unwrap();
-+            zw.start_file("arak-bali-launcher.exe", opts).unwrap();
++            zw.start_file("Arak Bali.exe", opts).unwrap();
              zw.write_all(b"NEW-LAUNCHER").unwrap();
              zw.start_file("shader-replace/0123456789abcdef.pixel.dxil", opts)
                  .unwrap();
@@ -2119,7 +2180,7 @@ index 3b3da4d..b54c675 100644
              if nullable {
                  json["name"] = serde_json::Value::Null;
 diff --git a/launcher/src-tauri/src/updater/install.rs b/launcher/src-tauri/src/updater/install.rs
-index 2a8f8c3..b1c0a53 100644
+index 2a8f8c3..2ff38b0 100644
 --- a/launcher/src-tauri/src/updater/install.rs
 +++ b/launcher/src-tauri/src/updater/install.rs
 @@ -48,7 +48,7 @@ pub(super) fn unpack(archive_file: File, rollback: Option<&str>) -> Result<Packa
@@ -2127,7 +2188,7 @@ index 2a8f8c3..b1c0a53 100644
          if rel == Path::new("vodka.exe")
              || rel == Path::new("larp.exe")
 -            || rel == Path::new("vodka-launcher.exe")
-+            || rel == Path::new("arak-bali-launcher.exe")
++            || rel == Path::new("Arak Bali.exe")
          {
              ensure!(
                  !bytes.is_empty(),
@@ -2136,7 +2197,7 @@ index 2a8f8c3..b1c0a53 100644
              );
          }
 -        if rel == Path::new("vodka-launcher.exe") {
-+        if rel == Path::new("arak-bali-launcher.exe") {
++        if rel == Path::new("Arak Bali.exe") {
              launcher_bytes = Some(bytes);
          } else {
              if rel == Path::new("vodka.exe") {
@@ -2145,7 +2206,7 @@ index 2a8f8c3..b1c0a53 100644
      ensure!(
          !installed_vodka_exe || launcher_bytes.is_some(),
 -        "Downloaded VODKA release is missing vodka-launcher.exe"
-+        "Downloaded VODKA release is missing arak-bali-launcher.exe"
++        "Downloaded VODKA release is missing Arak Bali.exe"
      );
  
      // Replace vodka.exe first so if an external game process holds a lock we abort cleanly
@@ -2154,7 +2215,7 @@ index 2a8f8c3..b1c0a53 100644
              staged.push((stage(&dest, bytes)?, dest, bytes));
          }
 -        let canonical = root.join("vodka-launcher.exe");
-+        let canonical = root.join("arak-bali-launcher.exe");
++        let canonical = root.join("Arak Bali.exe");
          let mut launchers = Vec::new();
          let mut target = current;
          if let (Some(current), Some(bytes)) = (current, &package.launcher) {
@@ -2163,7 +2224,7 @@ index 2a8f8c3..b1c0a53 100644
          let dir = tempfile::tempdir().unwrap();
          let base = dir.path();
 -        let current = base.join("vodka-launcher.exe");
-+        let current = base.join("arak-bali-launcher.exe");
++        let current = base.join("Arak Bali.exe");
          let sibling = base.join("vodka.exe");
          let chosen = base.join("separate/vodka.exe");
          let other = base.join("game.exe");
@@ -2172,7 +2233,7 @@ index 2a8f8c3..b1c0a53 100644
          let root = dir.path();
          let current = root.join("portable.exe");
 -        let canonical = root.join("vodka-launcher.exe");
-+        let canonical = root.join("arak-bali-launcher.exe");
++        let canonical = root.join("Arak Bali.exe");
          let core = root.join("vodka.exe");
          let shaders = root.join("shader-replace");
          fs::write(&current, b"portable").unwrap();
@@ -2181,7 +2242,7 @@ index 2a8f8c3..b1c0a53 100644
          for _ in 0..2 {
              let err = attempt().unwrap_err();
 -            assert!(err.to_string().contains("vodka-launcher.exe"));
-+            assert!(err.to_string().contains("arak-bali-launcher.exe"));
++            assert!(err.to_string().contains("Arak Bali.exe"));
              assert_eq!(fs::read(&core).unwrap(), b"original");
              assert_eq!(fs::read(&canonical).unwrap(), b"installed");
              assert_eq!(fs::read(&current).unwrap(), b"portable");
@@ -2190,7 +2251,7 @@ index 2a8f8c3..b1c0a53 100644
          let dir = tempfile::tempdir().unwrap();
          let root = dir.path();
 -        let current = root.join("vodka-launcher.exe");
-+        let current = root.join("arak-bali-launcher.exe");
++        let current = root.join("Arak Bali.exe");
          let script = root.join("scripts/get-runtimes.ps1");
          let shader = root.join("shader-replace/0123456789abcdef.pixel.dxil");
          fs::write(&current, b"original launcher").unwrap();
@@ -2199,7 +2260,7 @@ index 2a8f8c3..b1c0a53 100644
          let dir = tempfile::tempdir().unwrap();
          let root = dir.path();
 -        let current = root.join("vodka-launcher.exe");
-+        let current = root.join("arak-bali-launcher.exe");
++        let current = root.join("Arak Bali.exe");
          fs::write(&current, b"old").unwrap();
          let err = apply(package(), root, Some(&current), |_| {
              fs::remove_file(root.join("vodka.exe"))?;
@@ -2208,7 +2269,7 @@ index 2a8f8c3..b1c0a53 100644
          let portable = tempfile::tempdir().unwrap();
          let launcher_dir = if separate { portable.path() } else { root };
 -        let current = launcher_dir.join("vodka-launcher.exe");
-+        let current = launcher_dir.join("arak-bali-launcher.exe");
++        let current = launcher_dir.join("Arak Bali.exe");
          let previous = b"MZ...VODKA-BUILD-ID:123456789abc-20261212000000;launcher-config.json";
          fs::write(&current, previous).unwrap();
          fs::write(&core, b"original").unwrap();
@@ -2217,7 +2278,7 @@ index 2a8f8c3..b1c0a53 100644
                  "vodka.exe",
                  "renamed.exe",
 -                "vodka-launcher.exe",
-+                "arak-bali-launcher.exe",
++                "Arak Bali.exe",
                  "shader-replace/adc5c689b0552cc2.mesh.dxil",
                  "mods/sample.dll",
                  "cache/file",
@@ -2226,7 +2287,7 @@ index 2a8f8c3..b1c0a53 100644
          let dir = tempfile::tempdir().unwrap();
          let root = dir.path();
 -        let current = root.join("vodka-launcher.exe");
-+        let current = root.join("arak-bali-launcher.exe");
++        let current = root.join("Arak Bali.exe");
          fs::write(&current, b"old launcher").unwrap();
          let custom = [
              "shader-replace/1111222233334444.pixel.dxil",
@@ -2235,34 +2296,10 @@ index 2a8f8c3..b1c0a53 100644
          let dir = tempfile::tempdir().unwrap();
          let root = dir.path();
 -        let current = root.join("vodka-launcher.exe");
-+        let current = root.join("arak-bali-launcher.exe");
++        let current = root.join("Arak Bali.exe");
          let core = root.join("vodka.exe");
          fs::write(&current, b"previous launcher").unwrap();
          fs::write(&core, b"previous runtime").unwrap();
-diff --git a/launcher/src-tauri/tauri.conf.json b/launcher/src-tauri/tauri.conf.json
-index e483b49..d661d9e 100644
---- a/launcher/src-tauri/tauri.conf.json
-+++ b/launcher/src-tauri/tauri.conf.json
-@@ -1,8 +1,8 @@
- {
-   "$schema": "https://schema.tauri.app/config/2",
--  "productName": "VODKA",
-+  "productName": "Arak Bali Launcher",
-   "version": "0.7.7",
--  "identifier": "app.skuza.vodka",
-+  "identifier": "id.zuancrisp.arakbali",
-   "build": {
-     "beforeDevCommand": "pnpm dev",
-     "devUrl": "http://127.0.0.1:1420",
-@@ -13,7 +13,7 @@
-     "windows": [{
-       "label": "main",
-       "create": false,
--      "title": "VODKA",
-+      "title": "Arak Bali Launcher",
-       "decorations": false,
-       "width": 1040,
-       "height": 700,
 diff --git a/launcher/src/backend-text.ts b/launcher/src/backend-text.ts
 index 4189de5..bbb4aa9 100644
 --- a/launcher/src/backend-text.ts

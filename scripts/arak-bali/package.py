@@ -1,7 +1,7 @@
 """Repackage an official VODKA release folder as arak-bali-win64.zip.
 
 The official vodka.exe, shader-replace and support files stay byte-for-byte
-as published. Only the launcher is swapped for arak-bali-launcher.exe and the
+as published. Only the launcher is swapped for "Arak Bali.exe" and the
 official GTA VI Discord Rich Presence release is added, unchanged, under rpc/.
 """
 
@@ -9,12 +9,14 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import re
 import shutil
 import sys
 import zipfile
 from pathlib import Path
 
 # Files of the official michaelpopi1/GTA-VI-Rich-Presence Windows release (v1.1.0).
+LAUNCHER = "Arak Bali.exe"
 RPC_FILES = {"gta6_rpc.exe", "config.json", "map_regions.json", "places.json", "radio_tracks.json",
              "vehicles.json", "LICENSE", "README.md", "install.cmd", "uninstall.cmd",
              "scripts/discord_rpc.luau"}
@@ -35,7 +37,7 @@ def main() -> int:
     old = stage / "vodka-launcher.exe"
     if old.exists():
         old.unlink()
-    shutil.copy2(a.launcher, stage / "arak-bali-launcher.exe")
+    shutil.copy2(a.launcher, stage / LAUNCHER)
 
     if (stage / "README.md").exists():
         shutil.move(stage / "README.md", stage / "README-VODKA.md")
@@ -62,14 +64,23 @@ def main() -> int:
 
     with zipfile.ZipFile(zpath) as z:
         names = set(z.namelist())
-    for required in ["vodka.exe", "arak-bali-launcher.exe", "rpc/gta6_rpc.exe", "rpc/config.json"]:
+    for required in ["vodka.exe", LAUNCHER, "rpc/gta6_rpc.exe", "rpc/config.json"]:
         if required not in names:
             sys.exit(f"zip is missing {required}")
     if "vodka-launcher.exe" in names or any("\\" in n for n in names):
         sys.exit("zip layout is wrong")
 
+    # The installer's uninstaller removes exactly the files this package installs.
+    lines = []
+    for n in sorted(names):
+        if not re.fullmatch(r"[A-Za-z0-9_. /-]+", n) or ".." in n:
+            sys.exit(f"unexpected package name: {n}")
+        lines.append('Delete "$INSTDIR\\' + n.replace("/", "\\") + '"')
+    if "shader-replace/nvidia-od" in {n.rsplit("/", 1)[0] for n in names}:
+        lines.append('RMDir "$INSTDIR\\shader-replace\\nvidia-od"')
+    (a.out / "uninstall-files.nsh").write_text("\n".join(lines) + "\n", encoding="ascii")
+
     digest = hashlib.sha256(zpath.read_bytes()).hexdigest()
-    (a.out / "SHA256SUMS.txt").write_text(f"{digest}  arak-bali-win64.zip\n", encoding="ascii", newline="\n")
     print(f"{zpath} {zpath.stat().st_size} bytes, {len(names)} files, sha256 {digest}")
     return 0
 

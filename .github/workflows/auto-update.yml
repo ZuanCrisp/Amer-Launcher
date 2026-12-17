@@ -1,0 +1,131 @@
+name: Auto update
+
+# Keeps Arak Bali in step with upstream without manual work:
+# - New VODKA release (skuza-oss/vodka): port the newest patches/<tag>.patch to it
+#   (three-way merge + launcher UI tests). If that works, commit patches/<new>.patch and start
+#   "Build Arak Bali release" for the new tag as Latest. If not, open an issue with the conflicts.
+# - New GTA VI Rich Presence release (michaelpopi1): update rpc/pin.json and rebuild the
+#   current Latest release with it.
+on:
+  schedule:
+    - cron: "41 */6 * * *"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Upstream VODKA tag to build (empty = the latest VODKA release)"
+        required: false
+        default: ""
+
+permissions:
+  contents: write
+  issues: write
+  actions: write
+
+concurrency:
+  group: auto-update
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+
+      - name: Newest VODKA release
+        id: vodka
+        run: |
+          tag="${{ inputs.tag }}"
+          [ -n "$tag" ] || tag=$(gh api repos/skuza-oss/vodka/releases/latest --jq .tag_name)
+          [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "Unexpected VODKA tag '$tag'"; exit 1; }
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "built=yes" >> "$GITHUB_OUTPUT"; echo "Arak Bali $tag already exists."
+            exit 0
+          fi
+          echo "built=no" >> "$GITHUB_OUTPUT"
+          assets=" $(gh api "repos/skuza-oss/vodka/releases/tags/$tag" --jq '[.assets[].name] | join(" ")') "
+          ready=yes
+          for a in vodka-win64.zip vodka-linux-x86_64.tar.gz SHA256SUMS.txt; do
+            [[ "$assets" == *" $a "* ]] || ready=no
+          done
+          echo "ready=$ready" >> "$GITHUB_OUTPUT"
+          echo "VODKA $tag is new for Arak Bali (assets ready: $ready)."
+
+      - name: Newest GTA VI Rich Presence release
+        id: rpc
+        run: |
+          repo=$(jq -r .repo rpc/pin.json)
+          pinned=$(jq -r .version rpc/pin.json)
+          latest=$(gh api "repos/$repo/releases/latest" --jq .tag_name)
+          echo "Rich Presence pinned $pinned, latest $latest"
+          if [ "$latest" = "$pinned" ]; then echo "changed=no" >> "$GITHUB_OUTPUT"; exit 0; fi
+          win=$(jq -r .windows.asset rpc/pin.json); lin=$(jq -r .linux.asset rpc/pin.json)
+          base="https://github.com/$repo/releases/download/$latest"
+          if ! curl -fsSL -o "$RUNNER_TEMP/win" "$base/$win" || ! curl -fsSL -o "$RUNNER_TEMP/lin" "$base/$lin"; then
+            echo "Rich Presence $latest has no $win / $lin yet; trying again next run."
+            echo "changed=no" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          ws=$(sha256sum "$RUNNER_TEMP/win" | cut -d' ' -f1); ls=$(sha256sum "$RUNNER_TEMP/lin" | cut -d' ' -f1)
+          jq --arg v "$latest" --arg w "$ws" --arg l "$ls" \
+            '.version=$v | .windows.sha256=$w | .linux.sha256=$l' rpc/pin.json > "$RUNNER_TEMP/pin.json"
+          mv "$RUNNER_TEMP/pin.json" rpc/pin.json
+          echo "changed=yes" >> "$GITHUB_OUTPUT"
+          echo "version=$latest" >> "$GITHUB_OUTPUT"
+
+      - name: Port the Arak Bali patch to the new VODKA release
+        id: port
+        if: steps.vodka.outputs.built == 'no' && steps.vodka.outputs.ready == 'yes'
+        env:
+          TAG: ${{ steps.vodka.outputs.tag }}
+        run: |
+          if [ -f "patches/$TAG.patch" ]; then echo "result=ok" >> "$GITHUB_OUTPUT"; exit 0; fi
+          set +e
+          bash scripts/arak-bali/port-patch.sh "$TAG" patches "$RUNNER_TEMP/port"
+          code=$?
+          set -e
+          if [ $code -eq 0 ]; then echo "result=ok" >> "$GITHUB_OUTPUT"; exit 0; fi
+          echo "result=failed" >> "$GITHUB_OUTPUT"
+          title="Auto update needs help: VODKA $TAG"
+          open=$(gh issue list --repo "$GITHUB_REPOSITORY" --state open --search "in:title \"$title\"" --json number --jq length)
+          if [ "$open" = "0" ]; then
+            report="$RUNNER_TEMP/port/report.md"
+            [ -f "$report" ] || echo "port-patch.sh stopped with exit code $code. See the workflow log." > "$report"
+            printf '\n\nLog: %s/%s/actions/runs/%s\n\nArak Bali stays on the current release until patches/%s.patch exists.\n' \
+              "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID" "$TAG" >> "$report"
+            gh issue create --repo "$GITHUB_REPOSITORY" --title "$title" --body-file "$report"
+          fi
+
+      - name: Commit
+        run: |
+          git add patches rpc/pin.json
+          if git diff --cached --quiet; then echo "Nothing to commit."; exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          msg="Auto update:"
+          [ "${{ steps.port.outputs.result }}" = "ok" ] && [ -f "patches/${{ steps.vodka.outputs.tag }}.patch" ] && msg="$msg patch for VODKA ${{ steps.vodka.outputs.tag }}"
+          [ "${{ steps.rpc.outputs.changed }}" = "yes" ] && msg="$msg Rich Presence ${{ steps.rpc.outputs.version }}"
+          git commit -q -m "$msg"
+          git push
+
+      - name: Start the release build
+        run: |
+          if [ "${{ steps.port.outputs.result }}" = "ok" ]; then
+            tag="${{ steps.vodka.outputs.tag }}"
+          elif [ "${{ steps.rpc.outputs.changed }}" = "yes" ]; then
+            tag=$(gh release view --repo "$GITHUB_REPOSITORY" --json tagName --jq .tagName)
+          else
+            echo "Nothing to build."; exit 0
+          fi
+          echo "Building Arak Bali $tag"
+          gh workflow run build-release.yml --repo "$GITHUB_REPOSITORY" --ref main -f tag="$tag" -f make_latest=true

@@ -528,7 +528,7 @@ fn allowed_release_entry(raw: &str) -> Option<PathBuf> {
     let second = iter.next();
     match (first, second) {
         (
-            "vodka.exe" | "larp.exe" | "arak-bali-launcher.exe" | "LICENSE" | "README.md"
+            "vodka.exe" | "larp.exe" | "Arak Bali.exe" | "LICENSE" | "README.md"
             | "CHANGELOG.md",
             None,
         ) => Some(clean),
@@ -947,7 +947,7 @@ mod tests {
     #[test]
     fn cleanup_leaves_unrelated_backups_and_runners_untouched() {
         let folder = tempfile::tempdir().unwrap();
-        let old = folder.path().join("arak-bali-launcher.exe.old");
+        let old = folder.path().join("Arak Bali.exe.old");
         let runner = b"MZ...VODKA-BUILD-ID:123456789abc-20261212000000;";
         for data in [b"manual backup".as_slice(), runner.as_slice()] {
             fs::write(&old, data).unwrap();
@@ -994,7 +994,7 @@ mod tests {
     fn release_allowlist_excludes_win32_aliases() {
         for path in [
             "vodka.exe.",
-            "arak-bali-launcher.exe ",
+            "Arak Bali.exe ",
             "scripts/get-runtimes.ps1:stream",
             "scripts./get-runtimes.ps1",
             "scripts/get-runtimes.ps1.",
@@ -1017,7 +1017,7 @@ mod tests {
 
     fn update_package() -> install::Package {
         let mut zip = zip::ZipWriter::new(tempfile::tempfile().unwrap());
-        for name in ["vodka.exe", "arak-bali-launcher.exe"] {
+        for name in ["vodka.exe", "Arak Bali.exe"] {
             zip.start_file(name, SimpleFileOptions::default()).unwrap();
             zip.write_all(b"replacement").unwrap();
         }
@@ -1068,7 +1068,7 @@ mod tests {
         fs::create_dir(&runner).unwrap();
         assert!(target.root().is_err());
         assert_eq!(fs::read(&current).unwrap(), b"launcher");
-        assert!(!base.join("arak-bali-launcher.exe").exists());
+        assert!(!base.join("Arak Bali.exe").exists());
     }
 
     #[test]
@@ -1117,7 +1117,7 @@ mod tests {
                 Ok(())
             }).unwrap();
             assert_eq!(fs::read(base.join("vodka.exe")).unwrap(), b"replacement");
-            assert_eq!(fs::read(base.join("arak-bali-launcher.exe")).unwrap(), b"replacement");
+            assert_eq!(fs::read(base.join("Arak Bali.exe")).unwrap(), b"replacement");
             assert!(!base.join("launcher-config.json").exists());
         }
     }
@@ -1131,7 +1131,7 @@ mod tests {
             let config = base.join("launcher-config.json");
             let runner = base.join("separate/larp.exe");
             let core = runner.with_file_name("vodka.exe");
-            let launcher = runner.with_file_name("arak-bali-launcher.exe");
+            let launcher = runner.with_file_name("Arak Bali.exe");
             fs::create_dir(base.join("separate")).unwrap();
             fs::write(&runner, b"legacy").unwrap();
             fs::write(&current, b"portable").unwrap();
@@ -1266,7 +1266,7 @@ mod tests {
             writer.start_file("README.md", options).unwrap();
             writer.write_all(b"update").unwrap();
             if let Some(bytes) = launcher {
-                writer.start_file("arak-bali-launcher.exe", options).unwrap();
+                writer.start_file("Arak Bali.exe", options).unwrap();
                 writer.write_all(bytes.as_bytes()).unwrap();
             }
             if let Some(bytes) = core {
@@ -1289,7 +1289,7 @@ mod tests {
             SimpleFileOptions::default().compression_method(zip::CompressionMethod::Stored);
         for name in [
             "vodka.exe",
-            "arak-bali-launcher.exe",
+            "Arak Bali.exe",
             "scripts/get-runtimes.ps1",
         ] {
             writer.start_file(name, options).unwrap();
@@ -1366,13 +1366,13 @@ mod tests {
     fn future_sidecars_install_roll_back_and_retire_with_the_incoming_pack() {
         let temp = tempfile::tempdir().unwrap();
         let root = temp.path();
-        let current = root.join("arak-bali-launcher.exe");
+        let current = root.join("Arak Bali.exe");
         fs::write(&current, b"launcher").unwrap();
         let shader = "shader-replace/0123456789abcdef.compute.dxil";
         let sidecar = "shader-replace/0123456789abcdef.compute.meta";
         let apply = |include: bool, fail: bool| {
             let mut zip = zip::ZipWriter::new(tempfile::tempfile().unwrap());
-            for name in ["arak-bali-launcher.exe", "vodka.exe", shader]
+            for name in ["Arak Bali.exe", "vodka.exe", shader]
                 .into_iter()
                 .chain(include.then_some(sidecar))
             {
@@ -1415,7 +1415,7 @@ mod tests {
             crate::pcsetup::SHADOW_OD,
             ".shader-pack-version",
         ];
-        let current = root.join("arak-bali-launcher.exe");
+        let current = root.join("Arak Bali.exe");
         let new = "2dc364df5d3278b8.compute.dxil";
         for name in stale.into_iter().chain([new, "custom.dxil", "notes.txt"]) {
             fs::write(dir.join(name), name).unwrap();
@@ -1424,7 +1424,7 @@ mod tests {
         fs::write(root.join("vodka.exe"), b"original core").unwrap();
         let attempt = |fail: bool| {
             let mut zip = zip::ZipWriter::new(tempfile::tempfile().unwrap());
-            for name in ["arak-bali-launcher.exe", "vodka.exe", &format!("shader-replace/{new}")] {
+            for name in ["Arak Bali.exe", "vodka.exe", &format!("shader-replace/{new}")] {
                 zip.start_file(name, SimpleFileOptions::default()).unwrap();
                 zip.write_all(b"new").unwrap();
             }
@@ -1469,7 +1469,7 @@ mod tests {
                 zip.write_all(name.as_bytes()).unwrap();
             };
             add("vodka.exe");
-            add("arak-bali-launcher.exe");
+            add("Arak Bali.exe");
             add(&format!("{stem}.dxil"));
             if promoted {
                 for name in &sidecars {
@@ -1484,7 +1484,7 @@ mod tests {
         for name in &sidecars {
             assert_eq!(fs::read(root.join(name)).unwrap(), name.as_bytes());
         }
-        let current = root.join("arak-bali-launcher.exe");
+        let current = root.join("Arak Bali.exe");
         fs::write(&current, b"running launcher").unwrap();
         let failed = install::apply(package(false), root, Some(&current), |_| {
             assert!(sidecars.iter().all(|name| !root.join(name).exists()));
@@ -1521,7 +1521,7 @@ mod tests {
             let opts = SimpleFileOptions::default();
             zw.start_file("vodka.exe", opts).unwrap();
             zw.write_all(b"NEW-VODKA-CORE").unwrap();
-            zw.start_file("arak-bali-launcher.exe", opts).unwrap();
+            zw.start_file("Arak Bali.exe", opts).unwrap();
             zw.write_all(b"NEW-LAUNCHER").unwrap();
             zw.start_file("shader-replace/0123456789abcdef.pixel.dxil", opts)
                 .unwrap();

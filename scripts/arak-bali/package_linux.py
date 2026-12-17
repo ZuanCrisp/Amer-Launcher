@@ -1,0 +1,96 @@
+"""Repackage the official vodka-linux-x86_64.tar.gz as arak-bali-linux-x86_64.tar.gz.
+
+vodka.exe, shader-replace and the Linux scripts stay byte-for-byte as published.
+The native launcher is swapped for arak-bali-launcher and the official Linux
+release of GTA VI Rich Presence is added, unchanged, under rpc/.
+"""
+
+from __future__ import annotations
+
+import argparse
+import gzip
+import io
+import sys
+import tarfile
+from pathlib import Path
+
+TOP = "arak-bali"
+LAUNCHER = "arak-bali-launcher"
+RPC_FILES = {"gta6_rpc.py", "config.json", "map_regions.json", "places.json", "radio_tracks.json",
+             "vehicles.json", "LICENSE", "README.md", "install.sh", "uninstall.sh",
+             "scripts/discord_rpc.luau"}
+
+
+def add(out: tarfile.TarFile, name: str, data: bytes, mode: int, mtime: int) -> None:
+    info = tarfile.TarInfo(f"{TOP}/{name}")
+    info.size, info.mode, info.mtime = len(data), mode, mtime
+    out.addfile(info, io.BytesIO(data))
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--upstream", type=Path, required=True, help="official vodka-linux-x86_64.tar.gz")
+    ap.add_argument("--launcher", type=Path, required=True, help="native Arak Bali launcher")
+    ap.add_argument("--rpc-tar", type=Path, required=True, help="official gta6-discord-rpc-linux.tar.gz")
+    ap.add_argument("--readme", type=Path, required=True)
+    ap.add_argument("--out", type=Path, required=True)
+    a = ap.parse_args()
+
+    files: dict[str, tuple[bytes, int, int]] = {}
+    with tarfile.open(a.upstream, "r:gz") as src:
+        for m in src.getmembers():
+            if not m.isfile():
+                continue
+            top, _, rel = m.name.partition("/")
+            if top != "vodka" or not rel or ".." in rel.split("/"):
+                sys.exit(f"unexpected upstream entry {m.name}")
+            data = src.extractfile(m).read()
+            files[rel] = (data, m.mode, m.mtime)
+    if "vodka.exe" not in files or "vodka-launcher" not in files:
+        sys.exit("upstream archive is missing vodka.exe or vodka-launcher")
+    old_mtime = files["vodka-launcher"][2]
+    del files["vodka-launcher"]
+    if "README.md" in files:
+        files["README-VODKA.md"] = files.pop("README.md")
+    files["README.md"] = (a.readme.read_bytes(), 0o644, old_mtime)
+    files[LAUNCHER] = (a.launcher.read_bytes(), 0o755, old_mtime)
+
+    seen = set()
+    with tarfile.open(a.rpc_tar, "r:gz") as rpc:
+        for m in rpc.getmembers():
+            if not m.isfile():
+                continue
+            rel = m.name[2:] if m.name.startswith("./") else m.name
+            seen.add(rel)
+            files[f"rpc/{rel}"] = (rpc.extractfile(m).read(), m.mode, m.mtime)
+    if seen != RPC_FILES:
+        sys.exit(f"unexpected Rich Presence release layout: {sorted(seen ^ RPC_FILES)}")
+
+    a.out.parent.mkdir(parents=True, exist_ok=True)
+    with open(a.out, "wb") as raw, gzip.GzipFile(fileobj=raw, mode="wb", mtime=0) as gz, \
+            tarfile.open(fileobj=gz, mode="w", format=tarfile.USTAR_FORMAT) as out:
+        dirs = sorted({str(Path(n).parent) for n in files if "/" in n})
+        root = tarfile.TarInfo(TOP); root.type = tarfile.DIRTYPE; root.mode = 0o755
+        out.addfile(root)
+        for d in dirs:
+            for i in range(1, d.count("/") + 2):
+                part = "/".join(d.split("/")[:i])
+                if part in out.getnames() or f"{TOP}/{part}" in out.getnames():
+                    continue
+                info = tarfile.TarInfo(f"{TOP}/{part}"); info.type = tarfile.DIRTYPE; info.mode = 0o755
+                out.addfile(info)
+        for name in sorted(files):
+            data, mode, mtime = files[name]
+            add(out, name, data, mode, mtime)
+
+    with tarfile.open(a.out, "r:gz") as check:
+        names = check.getnames()
+    for required in [f"{TOP}/vodka.exe", f"{TOP}/{LAUNCHER}", f"{TOP}/rpc/gta6_rpc.py", f"{TOP}/linux/run.sh"]:
+        if required not in names:
+            sys.exit(f"archive is missing {required}")
+    print(f"{a.out} {a.out.stat().st_size} bytes, {len(names)} entries")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

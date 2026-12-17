@@ -12,26 +12,30 @@ def main() -> int:
     ap.add_argument("--tag", required=True)
     ap.add_argument("--changelog", type=Path, required=True)
     ap.add_argument("--out", type=Path, required=True)
+    ap.add_argument("--rpc-version", default="v1.1.0")
     a = ap.parse_args()
     version = a.tag.lstrip("v")
     text = a.changelog.read_text(encoding="utf-8")
     m = re.search(rf"^## {re.escape(version)}\b.*?(?=^## |\Z)", text, re.S | re.M)
     upstream = m.group(0).strip() if m else f"See the upstream {a.tag} release."
-    notes = f"""# Arak Bali Launcher {a.tag}
+    notes = f"""# Arak Bali {a.tag}
 
 Based on the official VODKA {a.tag} release by skuza ([skuza-oss/vodka](https://github.com/skuza-oss/vodka/releases/tag/{a.tag})).
 `vodka.exe` and `shader-replace` are the official files, unchanged. Only the launcher is rebuilt.
 
 **Arak Bali changes**
-- Launcher renamed to **Arak Bali Launcher** (`arak-bali-launcher.exe`), new icon.
+- Launcher renamed to **Arak Bali** (`Arak Bali.exe`, Linux: `arak-bali-launcher`), new icon.
 - Updates come from this repository (ZuanCrisp/Arak-Bali).
 - Donation and community buttons removed from the sidebar.
 - New toggle **Settings → Game & Launcher → Discord Rich Presence (GTA VI)** (off by default). It starts the bundled,
-  unmodified [michaelpopi1/GTA-VI-Rich-Presence](https://github.com/michaelpopi1/GTA-VI-Rich-Presence) v1.1.0
-  (`rpc/gta6_rpc.exe`) with the game and stops it when the game exits.
+  unmodified [michaelpopi1/GTA-VI-Rich-Presence](https://github.com/michaelpopi1/GTA-VI-Rich-Presence) {a.rpc_version}
+  (`rpc/`) with the game and stops it when the game exits.
 
-**Install**: download `arak-bali-win64.zip` and `SHA256SUMS.txt`, check the hash with
-`Get-FileHash -Algorithm SHA256 .\\arak-bali-win64.zip`, extract to a writable folder and run `arak-bali-launcher.exe`.
+**Downloads**
+- `Arak-Bali-Setup.exe`: per-user Windows installer (no administrator rights), installs to `%LOCALAPPDATA%\\Arak Bali`.
+- `arak-bali-win64.zip`: portable Windows build. Extract to a writable folder and run `Arak Bali.exe`.
+- `arak-bali-linux-x86_64.tar.gz`: Linux build (see `linux/README.md` inside).
+- Check any download against `SHA256SUMS.txt`, for example `Get-FileHash -Algorithm SHA256 .\\arak-bali-win64.zip`.
 
 ---
 

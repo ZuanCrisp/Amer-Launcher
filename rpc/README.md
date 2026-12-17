@@ -1,9 +1,10 @@
 # GTA VI Discord Rich Presence in Arak Bali Launcher
 
-Arak Bali Launcher ships the **official, unmodified** Windows release of
+Arak Bali ships the **official, unmodified** Windows and Linux releases of
 [michaelpopi1/GTA-VI-Rich-Presence](https://github.com/michaelpopi1/GTA-VI-Rich-Presence)
-(v1.1.0, GPL-3.0) in the `rpc/` folder of `arak-bali-win64.zip`. The release workflow downloads
-`gta6-discord-rpc-windows-x64.zip` and checks its pinned SHA-256 before packaging.
+(GPL-3.0; the version pinned in `rpc/pin.json`, now v1.1.0) in the `rpc/` folder of every release. The release workflow downloads
+`gta6-discord-rpc-windows-x64.zip` (Windows ZIP and installer) and `gta6-discord-rpc-linux.tar.gz`
+(Linux, run with the system `python3`) and checks the SHA-256 pinned in `rpc/pin.json` before packaging.
 
 Because nothing is changed, the presence uses Michael's own Discord application
 (`1581823566062686361`) with all of its art (logos, region postcards, 25 radio station logos,
@@ -25,5 +26,5 @@ to the Discord Developer Portal.
 
 ## Updating to a newer Rich Presence release
 
-Change `RPC_VERSION` and `RPC_SHA256` in `.github/workflows/build-release.yml`
+Automatic: `auto-update.yml` updates `rpc/pin.json`. By hand: change `version` and `sha256` in `rpc/pin.json`
 (`Get-FileHash -Algorithm SHA256 gta6-discord-rpc-windows-x64.zip`) and run the release workflow.

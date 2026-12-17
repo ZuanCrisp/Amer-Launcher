@@ -137,7 +137,7 @@ mod tests {
         let exe = desktop
             .path()
             .join("Portable VODKA 日本語")
-            .join("arak-bali-launcher.exe");
+            .join("Arak Bali.exe");
         fs::create_dir(exe.parent().unwrap()).unwrap();
         fs::write(&exe, b"fixture").unwrap();
         (desktop, exe)

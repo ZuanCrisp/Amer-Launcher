@@ -12,8 +12,12 @@ use std::process::Child;
 
 /// Folder beside the launcher that holds the helper and its data.
 pub(crate) const HELPER_DIR: &str = "rpc";
-/// The helper's official executable inside [`HELPER_DIR`].
+/// The helper's official entry point inside [`HELPER_DIR`]: the Windows
+/// release ships `gta6_rpc.exe`, the Linux release `gta6_rpc.py`.
+#[cfg(windows)]
 pub(crate) const HELPER_EXE: &str = "gta6_rpc.exe";
+#[cfg(not(windows))]
+pub(crate) const HELPER_EXE: &str = "gta6_rpc.py";
 
 /// The helper for one play session. Dropping it stops the helper; Discord
 /// clears the presence when the helper's connection closes.
@@ -80,10 +84,27 @@ fn spawn(exe: PathBuf, dir: PathBuf, mut note: impl FnMut(String)) -> Option<Chi
 }
 
 #[cfg(not(windows))]
-fn spawn(_exe: PathBuf, _dir: PathBuf, mut note: impl FnMut(String)) -> Option<Child> {
-    note(
-        "Discord Rich Presence helper is bundled for Windows only. On Linux use the official gta6-discord-rpc-linux release."
-            .to_owned(),
-    );
-    None
+fn spawn(_exe: PathBuf, dir: PathBuf, mut note: impl FnMut(String)) -> Option<Child> {
+    // The Linux release is the official gta6_rpc.py, run with the system python3.
+    use std::process::{Command, Stdio};
+    let script = dir.join("gta6_rpc.py");
+    let result = Command::new("python3")
+        .arg(&script)
+        .arg("--config-file")
+        .arg(dir.join("config.json"))
+        .current_dir(&dir)
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn();
+    match result {
+        Ok(child) => {
+            note(format!("Discord Rich Presence (GTA VI) started (pid {})", child.id()));
+            Some(child)
+        }
+        Err(error) => {
+            note(format!("Discord Rich Presence needs python3 to run {}: {error}", script.display()));
+            None
+        }
+    }
 }

@@ -1,0 +1,122 @@
+"""Prepare one Arak Bali build on a CI runner (Windows or Linux).
+
+  python prepare.py --tag v0.7.7 --kind windows|linux --repo <arak checkout> --work <dir>
+
+1. Clone skuza-oss/vodka at the tag into <work>/upstream, apply
+   patches/<tag>.patch (without tauri.conf.json) and brand tauri.conf.json.
+2. Download the official VODKA package for the platform and its SHA256SUMS.txt,
+   check the hash and unpack it into <work>/stage (Windows ZIP) or keep the tarball (Linux).
+3. Download the official GTA VI Rich Presence package pinned in rpc/pin.json and check it.
+4. Read the build ID from the official vodka.exe so the launcher can be paired with it.
+
+Writes TAG, SOURCE_COMMIT, VODKA_BUILD_ID and RPC_VERSION to $GITHUB_ENV when set.
+"""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import os
+import re
+import subprocess
+import sys
+import tarfile
+import urllib.request
+import zipfile
+from pathlib import Path
+
+UPSTREAM = "skuza-oss/vodka"
+OFFICIAL = {"windows": "vodka-win64.zip", "linux": "vodka-linux-x86_64.tar.gz"}
+
+
+def run(*cmd: str, cwd: Path | None = None) -> str:
+    print("+", " ".join(cmd), flush=True)
+    return subprocess.run(cmd, cwd=cwd, check=True, text=True, capture_output=True).stdout.strip()
+
+
+def download(url: str, dest: Path) -> Path:
+    print(f"download {url}", flush=True)
+    req = urllib.request.Request(url, headers={"User-Agent": "arak-bali-ci"})
+    with urllib.request.urlopen(req, timeout=300) as resp, open(dest, "wb") as out:
+        while chunk := resp.read(1 << 20):
+            out.write(chunk)
+    return dest
+
+
+def sha256(path: Path) -> str:
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        while chunk := f.read(1 << 20):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def build_ids(data: bytes) -> set[str]:
+    return {m.decode() for m in re.findall(rb"VODKA-BUILD-ID:([0-9A-Za-z._-]+);", data)}
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--tag", required=True)
+    ap.add_argument("--kind", choices=sorted(OFFICIAL), required=True)
+    ap.add_argument("--repo", type=Path, required=True)
+    ap.add_argument("--work", type=Path, required=True)
+    a = ap.parse_args()
+    if not re.fullmatch(r"v\d+\.\d+\.\d+", a.tag):
+        sys.exit("tag must look like v1.2.3")
+    repo, work = a.repo.resolve(), a.work.resolve()
+    work.mkdir(parents=True, exist_ok=True)
+    dl = work / "dl"
+    dl.mkdir(exist_ok=True)
+
+    # 1. Source with the Arak Bali patch.
+    patch = repo / "patches" / f"{a.tag}.patch"
+    if not patch.is_file():
+        sys.exit(f"No patches/{a.tag}.patch. auto-update.yml ports the newest patch to new tags.")
+    upstream = work / "upstream"
+    run("git", "-c", "advice.detachedHead=false", "clone", "--depth", "1", "--branch", a.tag,
+        f"https://github.com/{UPSTREAM}.git", str(upstream))
+    run("git", "apply", "--whitespace=nowarn", "--exclude=launcher/src-tauri/tauri.conf.json", str(patch), cwd=upstream)
+    run(sys.executable, "-I", str(repo / "scripts" / "arak-bali" / "brand.py"), str(upstream))
+    commit = run("git", "rev-parse", "HEAD", cwd=upstream)
+
+    # 2. Official VODKA package.
+    base = f"https://github.com/{UPSTREAM}/releases/download/{a.tag}"
+    name = OFFICIAL[a.kind]
+    pkg = download(f"{base}/{name}", dl / name)
+    sums = download(f"{base}/SHA256SUMS.txt", dl / "SHA256SUMS.txt").read_text()
+    want = next((l.split()[0] for l in sums.splitlines() if l.strip().endswith(name)), None)
+    if not want or want.lower() != sha256(pkg):
+        sys.exit(f"{name} SHA-256 does not match the official SHA256SUMS.txt")
+    if a.kind == "windows":
+        with zipfile.ZipFile(pkg) as z:
+            z.extractall(work / "stage")
+        core = (work / "stage" / "vodka.exe").read_bytes()
+    else:
+        with tarfile.open(pkg, "r:gz") as t:
+            core = t.extractfile("vodka/vodka.exe").read()
+    ids = build_ids(core)
+    if len(ids) != 1:
+        sys.exit(f"expected one build ID in vodka.exe, found {sorted(ids)}")
+    build_id = ids.pop()
+    print(f"official vodka.exe build ID {build_id}")
+
+    # 3. Official GTA VI Rich Presence package.
+    pin = json.loads((repo / "rpc" / "pin.json").read_text())
+    rpc = pin[a.kind]
+    rpc_pkg = download(f"https://github.com/{pin['repo']}/releases/download/{pin['version']}/{rpc['asset']}",
+                       dl / rpc["asset"])
+    if sha256(rpc_pkg) != rpc["sha256"].lower():
+        sys.exit(f"{rpc['asset']} {pin['version']} SHA-256 does not match rpc/pin.json")
+
+    env = {"TAG": a.tag, "SOURCE_COMMIT": commit, "VODKA_BUILD_ID": build_id, "RPC_VERSION": pin["version"]}
+    if path := os.environ.get("GITHUB_ENV"):
+        with open(path, "a", encoding="utf-8") as f:
+            f.writelines(f"{k}={v}\n" for k, v in env.items())
+    print(json.dumps(env))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

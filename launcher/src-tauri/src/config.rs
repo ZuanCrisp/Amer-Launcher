@@ -519,7 +519,8 @@ fn check_runner_names(path: &Path, resolved: Option<&Path>) -> Result<()> {
                 "Check the VODKA core in Settings → Folders."
             );
             ensure!(
-                !name.eq_ignore_ascii_case("arak-bali-launcher.exe")
+                !name.eq_ignore_ascii_case("Arak Bali.exe")
+                    && !name.eq_ignore_ascii_case("arak-bali-launcher.exe")
                     && !name.eq_ignore_ascii_case("vodka-launcher.exe")
                     && !name.eq_ignore_ascii_case("larp-launcher.exe"),
                 LAUNCHER
@@ -627,7 +628,7 @@ mod tests {
         assert!(check_runner_names(game, Some(alias)).is_err());
         assert!(check_runner_names(alias, Some(launcher)).is_err());
         assert!(check_runner_names(launcher, None).is_err());
-        assert!(check_runner_names(Path::new("Arak-Bali-Launcher.exe"), None).is_err());
+        assert!(check_runner_names(Path::new("ARAK BALI.exe"), None).is_err());
         assert!(check_runner_names(alias, Some(Path::new("vodka.exe"))).is_ok());
     }
 

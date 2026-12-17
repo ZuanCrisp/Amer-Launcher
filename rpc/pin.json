@@ -1,0 +1,12 @@
+{
+  "repo": "michaelpopi1/GTA-VI-Rich-Presence",
+  "version": "v1.1.0",
+  "windows": {
+    "asset": "gta6-discord-rpc-windows-x64.zip",
+    "sha256": "b5357048a6bff3a9be2572b208023bd971f409d5e1bf5175db5695dde99009d4"
+  },
+  "linux": {
+    "asset": "gta6-discord-rpc-linux.tar.gz",
+    "sha256": "590e1866ee26d0fcdab436a4ac68012ae4619a0a50f0d747785798aea67102af"
+  }
+}
