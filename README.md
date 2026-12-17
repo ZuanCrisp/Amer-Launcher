@@ -2,6 +2,8 @@
 
 # Arak Bali
 
+**Maintainer: [ZuanCrisp](https://github.com/ZuanCrisp)**
+
 Arak Bali is a rebranded build of **[VODKA](https://github.com/skuza-oss/vodka)** by skuza
 (a Windows D3D12 Xbox Series compatibility layer and desktop launcher), with GTA VI Discord Rich Presence built in.
 **The game runs exactly as with VODKA**: `vodka.exe` and `shader-replace` are the official files of the
@@ -61,8 +63,16 @@ Requirements and game setup are the same as VODKA: see [README-VODKA.md](README-
 | `scripts/arak-bali/` | prepare, port, brand, packaging, installer and release-notes scripts |
 | `.github/workflows-upstream-archive/` | VODKA's own workflows, disabled |
 
+## Contributors
+
+| | Role |
+| --- | --- |
+| [ZuanCrisp](https://github.com/ZuanCrisp) | Maintainer: Arak Bali concept, branding and releases |
+| Claude (Anthropic) | Launcher patches, release and auto-update workflows |
+| [skuza](https://github.com/skuza-oss/vodka) and VODKA contributors | VODKA, the runtime and launcher Arak Bali is built on |
+| [michaelpopi1](https://github.com/michaelpopi1/GTA-VI-Rich-Presence) | GTA VI Discord Rich Presence |
+
 ## License
 
 GPL-3.0, like VODKA and GTA-VI-Rich-Presence. See [LICENSE](LICENSE); the Rich Presence license ships as
-`rpc/LICENSE` in every release. Credits: VODKA by skuza and contributors, larp by larpcity,
-GTA VI Rich Presence by michaelpopi1.
+`rpc/LICENSE` in every release. VODKA is a fork of larp by larpcity.

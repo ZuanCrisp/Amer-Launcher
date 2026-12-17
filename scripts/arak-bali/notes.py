@@ -22,6 +22,7 @@ def main() -> int:
 
 Based on the official VODKA {a.tag} release by skuza ([skuza-oss/vodka](https://github.com/skuza-oss/vodka/releases/tag/{a.tag})).
 `vodka.exe` and `shader-replace` are the official files, unchanged. Only the launcher is rebuilt.
+Maintained by [ZuanCrisp](https://github.com/ZuanCrisp).
 
 **Arak Bali changes**
 - Launcher renamed to **Arak Bali** (`Arak Bali.exe`, Linux: `arak-bali-launcher`), new icon.
