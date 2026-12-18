@@ -44,7 +44,6 @@ function saveConfig(flashLabel?: string, edit?: ConfigEdit, retryEdit?: () => Pr
     'gpuCrashDiagnostics',
     'discordRpc',
     'keroseneTrainer',
-    'apexForceOn',
   ])
   if (state.config.activeProfile === 'Default' && Object.keys(state.boot.defaultLaunch)
     .some(key => !localLaunchKeys.has(key) && isLaunchModified(key as keyof LaunchOptions))) forkDefaultProfile()

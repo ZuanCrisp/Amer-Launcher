@@ -65,7 +65,6 @@ export interface LaunchOptions {
   gpuCrashDiagnostics: boolean
   discordRpc: boolean
   keroseneTrainer: boolean
-  apexForceOn: boolean
   dsInput: 'auto' | 'native' | 'sdl'
   dsTriggers: boolean
   dsTriggerStrength: string

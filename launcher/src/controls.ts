@@ -218,12 +218,6 @@ export const launchFields: LaunchFieldMeta[] = [
     control: 'toggle',
   },
   {
-    key: 'apexForceOn',
-    label: 'ApexSenseBridge: Force continuous activation',
-    description: 'For Flydigi APEX controllers used as a DualSense. When you press Play, starts your installed ApexSenseBridge with Force continuous activation on, so the game sees the controller from the start. ApexSenseBridge must be installed and not already running. It stays open after the game: exit it from its tray icon.',
-    control: 'toggle',
-  },
-  {
     key: 'skipIntro',
     label: 'Skip Intro Movies',
     description: '',
@@ -551,7 +545,7 @@ export const upscalingTabFields: string[] = [
 ]
 
 /** Game & everyday paths tab (launch preference + core user directories). */
-export const gameTabLaunchFields: string[] = ['gameLanguage', 'autoMinimize', 'discordRpc', 'keroseneTrainer', 'apexForceOn', 'skipIntro', 'weatherFix', 'rainFix', 'rain_fix']
+export const gameTabLaunchFields: string[] = ['gameLanguage', 'autoMinimize', 'discordRpc', 'keroseneTrainer', 'skipIntro', 'weatherFix', 'rainFix', 'rain_fix']
 export const gameTabPathKeys: (keyof Paths)[] = ['gameDir', 'larpExe', 'dataDir', 'cacheDir', 'bindings']
 
 /** Advanced tuning fields moved cleanly out of everyday tabs. */

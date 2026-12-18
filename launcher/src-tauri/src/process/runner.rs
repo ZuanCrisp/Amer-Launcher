@@ -292,10 +292,6 @@ impl Runner {
                 }
                 // Arak Bali: install or remove the bundled Kerosene trainer before the game starts.
                 crate::kerosene::apply(config.launch.kerosene_trainer, root, |line| output.note(line));
-                // Arak Bali: ApexSenseBridge's virtual DualSense must be plugged in before the game starts.
-                if config.launch.apex_force_on {
-                    crate::apex_bridge::start(|line| output.note(line));
-                }
             }
             Kind::Shaders => {
                 crate::pcsetup::repair_bundled_promoted_sidecars(config, root);

@@ -1620,7 +1620,5 @@ export default {
   "Discord Rich Presence (GTA VI)": "Discord 丰富状态 (GTA VI)",
   "Shows what you are doing in the game on your Discord profile: region, vehicle, radio station and more. Starts with the game and stops when you quit. Discord, Vesktop or Equibop must be open.": "在你的 Discord 个人资料上显示你在游戏中的动态：区域、载具、电台等。随游戏启动，退出游戏时停止。需要打开 Discord、Vesktop 或 Equibop。",
   "Kerosene trainer (mod menu)": "Kerosene 修改器（模组菜单）",
-  "Adds Kerosene, an all-in-one story-mode mod menu: god mode, vehicles, weapons, outfits, teleport, weather and more. Press F4 (or RB + d-pad left) in the game to open it. Installed when you press Play, removed when you turn this off. Story mode only.": "添加 Kerosene，一个全能的故事模式模组菜单：无敌模式、载具、武器、服装、传送、天气等。在游戏中按 F4（或 RB + 方向键左）打开。按下“开始游戏”时安装，关闭此选项时移除。仅限故事模式。",
-  "ApexSenseBridge: Force continuous activation": "ApexSenseBridge：Force continuous activation",
-  "For Flydigi APEX controllers used as a DualSense. When you press Play, starts your installed ApexSenseBridge with Force continuous activation on, so the game sees the controller from the start. ApexSenseBridge must be installed and not already running. It stays open after the game: exit it from its tray icon.": "适用于作为 DualSense 使用的飞智 Flydigi APEX 手柄。按下“开始游戏”时，以开启 Force continuous activation 的方式启动你已安装的 ApexSenseBridge，让游戏从一开始就识别手柄。ApexSenseBridge 必须已安装且尚未运行。游戏结束后它仍保持打开：请从托盘图标退出。"
+  "Adds Kerosene, an all-in-one story-mode mod menu: god mode, vehicles, weapons, outfits, teleport, weather and more. Press F4 (or RB + d-pad left) in the game to open it. Installed when you press Play, removed when you turn this off. Story mode only.": "添加 Kerosene，一个全能的故事模式模组菜单：无敌模式、载具、武器、服装、传送、天气等。在游戏中按 F4（或 RB + 方向键左）打开。按下“开始游戏”时安装，关闭此选项时移除。仅限故事模式。"
 } satisfies Record<string, string>

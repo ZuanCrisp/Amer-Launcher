@@ -1420,147 +1420,11 @@ zVQt~MQ}5q7Uk$F15|Urt#<<_a{_yP2<)lvIzSmWZ+Pq}Q2>Lt%+Ce=1PtNOT=)oYF
 zr#9{Q=5R>k098HowX?m}95@p#h`2HT{r~hQ;oq+ZY4oA+FZ^Ab>5DPt00006x+XWi
 IYCjDBe~ob)>Hq)$
 
-diff --git a/launcher/src-tauri/src/apex_bridge.rs b/launcher/src-tauri/src/apex_bridge.rs
-new file mode 100644
-index 0000000..1e7c632
---- /dev/null
-+++ b/launcher/src-tauri/src/apex_bridge.rs
-@@ -0,0 +1,130 @@
-+//! Arak Bali Launcher: optional ApexSenseBridge "Force continuous activation".
-+//!
-+//! ApexSenseBridge (ReynArts/ApexSenseBridge) presents a Flydigi APEX
-+//! controller as a virtual DualSense. It needs its own installer (drivers,
-+//! one-time administrator rights), so Arak Bali does not ship it: when the
-+//! player turns on **ApexSenseBridge: Force continuous activation** and plays,
-+//! the launcher starts the installed Tray as
-+//! `ApexSenseBridgeTray.exe --force-always-on`, the documented start option
-+//! that turns on Force continuous activation for that run only (it is never
-+//! written to ApexSenseBridge's settings). The game then finds the virtual
-+//! DualSense already plugged in.
-+//!
-+//! A Tray that is already running ignores the option (ApexSenseBridge's own
-+//! rule), so the launcher then only says so in the log. The Tray it starts
-+//! keeps running after the game, like one started by hand: exit it from its
-+//! tray icon, which unhides the physical controller cleanly. Every outcome
-+//! goes to the launcher log; nothing blocks play.
-+
-+/// The Tray program inside an ApexSenseBridge installation.
-+#[cfg_attr(not(windows), allow(dead_code))]
-+pub(crate) const TRAY_EXE: &str = "ApexSenseBridgeTray.exe";
-+/// ApexSenseBridge's start option for Force continuous activation.
-+#[cfg_attr(not(windows), allow(dead_code))]
-+pub(crate) const FORCE_ON: &str = "--force-always-on";
-+/// The folder its installer uses under Program Files.
-+#[cfg_attr(not(windows), allow(dead_code))]
-+const INSTALL_DIR: &str = "ApexSenseBridge";
-+
-+/// Where the installer puts the Tray, from Program Files variables.
-+#[cfg_attr(not(windows), allow(dead_code))]
-+fn candidates(vars: &[Option<std::ffi::OsString>]) -> Vec<std::path::PathBuf> {
-+    let mut out: Vec<std::path::PathBuf> = Vec::new();
-+    for dir in vars.iter().flatten() {
-+        let path = std::path::Path::new(dir).join(INSTALL_DIR).join(TRAY_EXE);
-+        if !out.contains(&path) {
-+            out.push(path);
-+        }
-+    }
-+    out
-+}
-+
-+/// True when the lower-case process list already has a Tray.
-+#[cfg_attr(not(windows), allow(dead_code))]
-+fn tray_running(processes: &[String]) -> bool {
-+    let name = TRAY_EXE.to_ascii_lowercase();
-+    processes.iter().any(|p| *p == name)
-+}
-+
-+/// Starts ApexSenseBridge with Force continuous activation before the game.
-+#[cfg(windows)]
-+pub(crate) fn start(mut note: impl FnMut(String)) {
-+    use std::os::windows::process::CommandExt;
-+    use std::process::{Command, Stdio};
-+
-+    let vars = ["ProgramW6432", "ProgramFiles", "ProgramFiles(x86)"].map(std::env::var_os);
-+    let paths = candidates(&vars);
-+    let Some(tray) = paths.iter().find(|p| p.is_file()).cloned() else {
-+        note(format!(
-+            "ApexSenseBridge: {TRAY_EXE} was not found ({}). Install ApexSenseBridge with its Setup, or turn this option off.",
-+            paths.iter().map(|p| p.display().to_string()).collect::<Vec<_>>().join(", ")
-+        ));
-+        return;
-+    };
-+    if tray_running(&crate::platform::checks::processes()) {
-+        note(
-+            "ApexSenseBridge is already running, so it ignores the start option. Turn on Force continuous activation in its window, or exit it from its tray icon before Play.".to_owned(),
-+        );
-+        return;
-+    }
-+    // A detached GUI process of its own: it outlives this play session.
-+    const DETACHED_PROCESS: u32 = 0x0000_0008;
-+    const CREATE_NEW_PROCESS_GROUP: u32 = 0x0000_0200;
-+    let result = Command::new(&tray)
-+        .arg(FORCE_ON)
-+        .current_dir(tray.parent().unwrap_or(std::path::Path::new(".")))
-+        .stdin(Stdio::null())
-+        .stdout(Stdio::null())
-+        .stderr(Stdio::null())
-+        .creation_flags(DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP)
-+        .spawn();
-+    match result {
-+        Ok(child) => {
-+            note(format!(
-+                "ApexSenseBridge started with Force continuous activation (pid {}). It keeps running after the game: exit it from its tray icon when you finish.",
-+                child.id()
-+            ));
-+            // ApexSenseBridge asks for 1 to 2 seconds before the game starts,
-+            // so the virtual DualSense is plugged in from the first frame.
-+            std::thread::sleep(std::time::Duration::from_secs(3));
-+        }
-+        Err(error) => note(format!("ApexSenseBridge could not start {}: {error}", tray.display())),
-+    }
-+}
-+
-+#[cfg(not(windows))]
-+pub(crate) fn start(mut note: impl FnMut(String)) {
-+    note("ApexSenseBridge runs on Windows only; the option is skipped.".to_owned());
-+}
-+
-+#[cfg(test)]
-+mod tests {
-+    use super::*;
-+    use std::ffi::OsString;
-+
-+    #[test]
-+    fn looks_in_program_files_once_each() {
-+        let vars = [
-+            Some(OsString::from("C:\\Program Files")),
-+            Some(OsString::from("C:\\Program Files")),
-+            None,
-+            Some(OsString::from("C:\\Program Files (x86)")),
-+        ];
-+        let found = candidates(&vars);
-+        assert_eq!(found.len(), 2);
-+        assert!(found[0].ends_with(std::path::Path::new("ApexSenseBridge").join(TRAY_EXE)));
-+    }
-+
-+    #[test]
-+    fn sees_a_running_tray_by_its_image_name() {
-+        let list = |names: &[&str]| names.iter().map(|n| n.to_ascii_lowercase()).collect::<Vec<_>>();
-+        assert!(tray_running(&list(&["explorer.exe", "ApexSenseBridgeTray.exe"])));
-+        assert!(!tray_running(&list(&["apexsensebridge.exe", "vodka.exe"])));
-+    }
-+
-+    #[test]
-+    fn uses_the_documented_start_option() {
-+        assert_eq!(FORCE_ON, "--force-always-on");
-+        assert_eq!(TRAY_EXE, "ApexSenseBridgeTray.exe");
-+    }
-+}
 diff --git a/launcher/src-tauri/src/config.rs b/launcher/src-tauri/src/config.rs
-index 4bc563f..5c7cd44 100644
+index 4bc563f..76a956d 100644
 --- a/launcher/src-tauri/src/config.rs
 +++ b/launcher/src-tauri/src/config.rs
-@@ -116,6 +116,12 @@ pub struct LaunchOptions {
+@@ -116,6 +116,10 @@ pub struct LaunchOptions {
      pub dstorage_cache_gb: Option<u64>,
      pub use_mfg_unlocker: bool,
      pub mfg_unlocker: PathBuf,
@@ -1568,22 +1432,19 @@ index 4bc563f..5c7cd44 100644
 +    pub discord_rpc: bool,
 +    /// Arak Bali: install the bundled Kerosene trainer beside the runner on Play.
 +    pub kerosene_trainer: bool,
-+    /// Arak Bali: start the installed ApexSenseBridge with Force continuous activation on Play.
-+    pub apex_force_on: bool,
  }
  
  impl Default for LaunchOptions {
-@@ -156,6 +162,9 @@ impl Default for LaunchOptions {
+@@ -156,6 +160,8 @@ impl Default for LaunchOptions {
              dstorage_cache_gb: None,
              use_mfg_unlocker: true,
              mfg_unlocker: PathBuf::new(),
 +            discord_rpc: false,
 +            kerosene_trainer: false,
-+            apex_force_on: false,
          }
      }
  }
-@@ -439,7 +448,9 @@ fn check_runner_names(path: &Path, resolved: Option<&Path>) -> Result<()> {
+@@ -439,7 +445,9 @@ fn check_runner_names(path: &Path, resolved: Option<&Path>) -> Result<()> {
                  "Check the VODKA core in Settings → Folders."
              );
              ensure!(
@@ -1594,7 +1455,7 @@ index 4bc563f..5c7cd44 100644
                      && !name.eq_ignore_ascii_case("larp-launcher.exe"),
                  LAUNCHER
              );
-@@ -546,6 +557,7 @@ mod tests {
+@@ -546,6 +554,7 @@ mod tests {
          assert!(check_runner_names(game, Some(alias)).is_err());
          assert!(check_runner_names(alias, Some(launcher)).is_err());
          assert!(check_runner_names(launcher, None).is_err());
@@ -2150,20 +2011,19 @@ index 0000000..08f08ea
 +    }
 +}
 diff --git a/launcher/src-tauri/src/main.rs b/launcher/src-tauri/src/main.rs
-index 7905a11..63976ca 100644
+index 7905a11..b38d2a9 100644
 --- a/launcher/src-tauri/src/main.rs
 +++ b/launcher/src-tauri/src/main.rs
-@@ -5,6 +5,9 @@ mod budget;
+@@ -5,6 +5,8 @@ mod budget;
  mod config;
  mod cpu;
  mod diagnostics;
 +mod discord_rpc;
 +mod kerosene;
-+mod apex_bridge;
  mod first_run;
  mod hardware;
  mod instance;
-@@ -499,10 +502,8 @@ async fn install_update(
+@@ -499,10 +501,8 @@ async fn install_update(
  /// Community links the launcher may open. Only these fixed URLs are accepted.
  const COMMUNITY_LINKS: &[(&str, &str)] = &[
      ("sdk-license", "https://learn.microsoft.com/legal/windows-sdk/license"),
@@ -2276,7 +2136,7 @@ index f6b8678..3925cf4 100644
      let path = dir.path().join(NAME);
      write(&path, &exe, Entry::QuickPlay).unwrap();
 diff --git a/launcher/src-tauri/src/process/runner.rs b/launcher/src-tauri/src/process/runner.rs
-index 902bf09..8151ad9 100644
+index 902bf09..c3893e1 100644
 --- a/launcher/src-tauri/src/process/runner.rs
 +++ b/launcher/src-tauri/src/process/runner.rs
 @@ -267,6 +267,8 @@ impl Runner {
@@ -2288,7 +2148,7 @@ index 902bf09..8151ad9 100644
          match kind {
              Kind::Play => {
                  let bindings = &config.paths.bindings;
-@@ -281,6 +283,15 @@ impl Runner {
+@@ -281,6 +283,11 @@ impl Runner {
                  if nvidia {
                      ensure_nvprofile(&config.paths.larp_exe, root, output);
                  }
@@ -2297,10 +2157,6 @@ index 902bf09..8151ad9 100644
 +                }
 +                // Arak Bali: install or remove the bundled Kerosene trainer before the game starts.
 +                crate::kerosene::apply(config.launch.kerosene_trainer, root, |line| output.note(line));
-+                // Arak Bali: ApexSenseBridge's virtual DualSense must be plugged in before the game starts.
-+                if config.launch.apex_force_on {
-+                    crate::apex_bridge::start(|line| output.note(line));
-+                }
              }
              Kind::Shaders => {
                  crate::pcsetup::repair_bundled_promoted_sidecars(config, root);
@@ -2318,7 +2174,7 @@ index 4251a4c..38469c0 100644
          fs::write(&exe, b"fixture").unwrap();
          (desktop, exe)
 diff --git a/launcher/src-tauri/src/tests_contract.rs b/launcher/src-tauri/src/tests_contract.rs
-index d3ac6a6..7be6e1b 100644
+index d3ac6a6..21d489d 100644
 --- a/launcher/src-tauri/src/tests_contract.rs
 +++ b/launcher/src-tauri/src/tests_contract.rs
 @@ -89,7 +89,8 @@ fn empty_config_has_the_windows_wire_defaults() {
@@ -2327,7 +2183,7 @@ index d3ac6a6..7be6e1b 100644
              "dsLightbar": "dynamic", "dsHaptics": true, "dstorageCacheGb": null,
 -            "useMfgUnlocker": true, "mfgUnlocker": ""
 +            "useMfgUnlocker": true, "mfgUnlocker": "", "discordRpc": false,
-+            "keroseneTrainer": false, "apexForceOn": false
++            "keroseneTrainer": false
          }
      }"#,
      )
@@ -2911,10 +2767,10 @@ index 4189de5..bbb4aa9 100644
 +  return rebrand(text)
  }
 diff --git a/launcher/src/controls.ts b/launcher/src/controls.ts
-index bdcfc7e..dec7a20 100644
+index bdcfc7e..2e43098 100644
 --- a/launcher/src/controls.ts
 +++ b/launcher/src/controls.ts
-@@ -205,6 +205,24 @@ export const launchFields: LaunchFieldMeta[] = [
+@@ -205,6 +205,18 @@ export const launchFields: LaunchFieldMeta[] = [
      description: 'Restores the launcher when you quit the game.',
      control: 'toggle',
    },
@@ -2930,21 +2786,15 @@ index bdcfc7e..dec7a20 100644
 +    description: 'Adds Kerosene, an all-in-one story-mode mod menu: god mode, vehicles, weapons, outfits, teleport, weather and more. Press F4 (or RB + d-pad left) in the game to open it. Installed when you press Play, removed when you turn this off. Story mode only.',
 +    control: 'toggle',
 +  },
-+  {
-+    key: 'apexForceOn',
-+    label: 'ApexSenseBridge: Force continuous activation',
-+    description: 'For Flydigi APEX controllers used as a DualSense. When you press Play, starts your installed ApexSenseBridge with Force continuous activation on, so the game sees the controller from the start. ApexSenseBridge must be installed and not already running. It stays open after the game: exit it from its tray icon.',
-+    control: 'toggle',
-+  },
    {
      key: 'skipIntro',
      label: 'Skip Intro Movies',
-@@ -525,7 +543,7 @@ export const upscalingTabFields: string[] = [
+@@ -525,7 +537,7 @@ export const upscalingTabFields: string[] = [
  ]
  
  /** Game & everyday paths tab (launch preference + core user directories). */
 -export const gameTabLaunchFields: string[] = ['gameLanguage', 'autoMinimize', 'skipIntro', 'weatherFix', 'rainFix', 'rain_fix']
-+export const gameTabLaunchFields: string[] = ['gameLanguage', 'autoMinimize', 'discordRpc', 'keroseneTrainer', 'apexForceOn', 'skipIntro', 'weatherFix', 'rainFix', 'rain_fix']
++export const gameTabLaunchFields: string[] = ['gameLanguage', 'autoMinimize', 'discordRpc', 'keroseneTrainer', 'skipIntro', 'weatherFix', 'rainFix', 'rain_fix']
  export const gameTabPathKeys: (keyof Paths)[] = ['gameDir', 'larpExe', 'dataDir', 'cacheDir', 'bindings']
  
  /** Advanced tuning fields moved cleanly out of everyday tabs. */
@@ -2976,10 +2826,10 @@ index b150f27..2fba635 100644
    // Keep the two operands together in an RTL sentence. The inner isolates
    // still protect each operand (including Arabic digits and localized units).
 diff --git a/launcher/src/locales/ar.ts b/launcher/src/locales/ar.ts
-index cb6a01f..9e1f0b1 100644
+index cb6a01f..758217b 100644
 --- a/launcher/src/locales/ar.ts
 +++ b/launcher/src/locales/ar.ts
-@@ -1379,5 +1379,11 @@ export default {
+@@ -1379,5 +1379,9 @@ export default {
    "You're up to date": "لديك أحدث إصدار",
    "Your settings, saves and shader cache are kept.": "سيُحتفظ بإعداداتك وملفات الحفظ وذاكرة التخزين المؤقت للمظللات.",
    "{0} {1} + {0} FG 2×": "{0} {1} + توليد الإطارات بتقنية {0} 2×",
@@ -2988,15 +2838,13 @@ index cb6a01f..9e1f0b1 100644
 +  "Discord Rich Presence (GTA VI)": "حالة Discord الغنية (GTA VI)",
 +  "Shows what you are doing in the game on your Discord profile: region, vehicle, radio station and more. Starts with the game and stops when you quit. Discord, Vesktop or Equibop must be open.": "يعرض ما تفعله في اللعبة على ملفك في Discord: المنطقة والمركبة ومحطة الراديو والمزيد. يبدأ مع اللعبة ويتوقف عند الخروج. يجب أن يكون Discord أو Vesktop أو Equibop مفتوحًا.",
 +  "Kerosene trainer (mod menu)": "مدرب Kerosene (قائمة التعديلات)",
-+  "Adds Kerosene, an all-in-one story-mode mod menu: god mode, vehicles, weapons, outfits, teleport, weather and more. Press F4 (or RB + d-pad left) in the game to open it. Installed when you press Play, removed when you turn this off. Story mode only.": "يضيف Kerosene، قائمة تعديلات شاملة لوضع القصة: وضع الخلود والمركبات والأسلحة والملابس والانتقال الفوري والطقس والمزيد. اضغط F4 (أو RB + يسار لوحة الاتجاهات) داخل اللعبة لفتحها. يُثبَّت عند الضغط على «اللعب» ويُزال عند إيقاف هذا الخيار. لوضع القصة فقط.",
-+  "ApexSenseBridge: Force continuous activation": "ApexSenseBridge: Force continuous activation",
-+  "For Flydigi APEX controllers used as a DualSense. When you press Play, starts your installed ApexSenseBridge with Force continuous activation on, so the game sees the controller from the start. ApexSenseBridge must be installed and not already running. It stays open after the game: exit it from its tray icon.": "لأذرع Flydigi APEX المستخدمة كـ DualSense. عند الضغط على «اللعب» يُشغّل ApexSenseBridge المثبّت لديك مع تفعيل Force continuous activation، لكي ترى اللعبة الذراع منذ البداية. يجب أن يكون ApexSenseBridge مثبّتًا وغير مُشغّل مسبقًا. يبقى مفتوحًا بعد اللعبة: أغلقه من أيقونته في شريط النظام."
++  "Adds Kerosene, an all-in-one story-mode mod menu: god mode, vehicles, weapons, outfits, teleport, weather and more. Press F4 (or RB + d-pad left) in the game to open it. Installed when you press Play, removed when you turn this off. Story mode only.": "يضيف Kerosene، قائمة تعديلات شاملة لوضع القصة: وضع الخلود والمركبات والأسلحة والملابس والانتقال الفوري والطقس والمزيد. اضغط F4 (أو RB + يسار لوحة الاتجاهات) داخل اللعبة لفتحها. يُثبَّت عند الضغط على «اللعب» ويُزال عند إيقاف هذا الخيار. لوضع القصة فقط."
  } satisfies Record<string, string>
 diff --git a/launcher/src/locales/de.ts b/launcher/src/locales/de.ts
-index d084f91..dc20cb3 100644
+index d084f91..1bd425a 100644
 --- a/launcher/src/locales/de.ts
 +++ b/launcher/src/locales/de.ts
-@@ -1379,5 +1379,11 @@ export default {
+@@ -1379,5 +1379,9 @@ export default {
    "You're up to date": "Du bist auf dem neuesten Stand",
    "Your settings, saves and shader cache are kept.": "Deine Einstellungen, Spielstände und der Shader-Cache bleiben erhalten.",
    "{0} {1} + {0} FG 2×": "{0} {1} + {0} FG (2×)",
@@ -3005,15 +2853,13 @@ index d084f91..dc20cb3 100644
 +  "Discord Rich Presence (GTA VI)": "Discord Rich Presence (GTA VI)",
 +  "Shows what you are doing in the game on your Discord profile: region, vehicle, radio station and more. Starts with the game and stops when you quit. Discord, Vesktop or Equibop must be open.": "Zeigt auf deinem Discord-Profil, was du im Spiel machst: Region, Fahrzeug, Radiosender und mehr. Startet mit dem Spiel und endet, wenn du es beendest. Discord, Vesktop oder Equibop muss geöffnet sein.",
 +  "Kerosene trainer (mod menu)": "Kerosene-Trainer (Mod-Menü)",
-+  "Adds Kerosene, an all-in-one story-mode mod menu: god mode, vehicles, weapons, outfits, teleport, weather and more. Press F4 (or RB + d-pad left) in the game to open it. Installed when you press Play, removed when you turn this off. Story mode only.": "Fügt Kerosene hinzu, ein All-in-one-Mod-Menü für den Storymodus: Gottmodus, Fahrzeuge, Waffen, Outfits, Teleport, Wetter und mehr. Drücke im Spiel F4 (oder RB + Steuerkreuz links), um es zu öffnen. Wird beim Klick auf Spielen installiert und entfernt, wenn du dies ausschaltest. Nur Storymodus.",
-+  "ApexSenseBridge: Force continuous activation": "ApexSenseBridge: Force continuous activation",
-+  "For Flydigi APEX controllers used as a DualSense. When you press Play, starts your installed ApexSenseBridge with Force continuous activation on, so the game sees the controller from the start. ApexSenseBridge must be installed and not already running. It stays open after the game: exit it from its tray icon.": "Für Flydigi-APEX-Controller, die als DualSense genutzt werden. Beim Klick auf Spielen startet dein installiertes ApexSenseBridge mit eingeschalteter Force continuous activation, damit das Spiel den Controller von Anfang an erkennt. ApexSenseBridge muss installiert sein und darf noch nicht laufen. Es bleibt nach dem Spiel geöffnet: Beende es über sein Tray-Symbol."
++  "Adds Kerosene, an all-in-one story-mode mod menu: god mode, vehicles, weapons, outfits, teleport, weather and more. Press F4 (or RB + d-pad left) in the game to open it. Installed when you press Play, removed when you turn this off. Story mode only.": "Fügt Kerosene hinzu, ein All-in-one-Mod-Menü für den Storymodus: Gottmodus, Fahrzeuge, Waffen, Outfits, Teleport, Wetter und mehr. Drücke im Spiel F4 (oder RB + Steuerkreuz links), um es zu öffnen. Wird beim Klick auf Spielen installiert und entfernt, wenn du dies ausschaltest. Nur Storymodus."
  } satisfies Record<string, string>
 diff --git a/launcher/src/locales/es.ts b/launcher/src/locales/es.ts
-index 7404d9c..334d64c 100644
+index 7404d9c..798da01 100644
 --- a/launcher/src/locales/es.ts
 +++ b/launcher/src/locales/es.ts
-@@ -1379,5 +1379,11 @@ export default {
+@@ -1379,5 +1379,9 @@ export default {
    "You're up to date": "Tienes la última versión",
    "Your settings, saves and shader cache are kept.": "Se conservarán tus ajustes, partidas guardadas y caché de shaders.",
    "{0} {1} + {0} FG 2×": "{0} en {1} + {0} FG 2×",
@@ -3022,15 +2868,13 @@ index 7404d9c..334d64c 100644
 +  "Discord Rich Presence (GTA VI)": "Rich Presence de Discord (GTA VI)",
 +  "Shows what you are doing in the game on your Discord profile: region, vehicle, radio station and more. Starts with the game and stops when you quit. Discord, Vesktop or Equibop must be open.": "Muestra en tu perfil de Discord lo que haces en el juego: región, vehículo, emisora de radio y más. Se inicia con el juego y se detiene al salir. Discord, Vesktop o Equibop deben estar abiertos.",
 +  "Kerosene trainer (mod menu)": "Entrenador Kerosene (menú de mods)",
-+  "Adds Kerosene, an all-in-one story-mode mod menu: god mode, vehicles, weapons, outfits, teleport, weather and more. Press F4 (or RB + d-pad left) in the game to open it. Installed when you press Play, removed when you turn this off. Story mode only.": "Añade Kerosene, un menú de mods todo en uno para el modo historia: modo dios, vehículos, armas, atuendos, teletransporte, clima y más. Pulsa F4 (o RB + cruceta izquierda) en el juego para abrirlo. Se instala al pulsar Jugar y se quita al desactivar esta opción. Solo modo historia.",
-+  "ApexSenseBridge: Force continuous activation": "ApexSenseBridge: Force continuous activation",
-+  "For Flydigi APEX controllers used as a DualSense. When you press Play, starts your installed ApexSenseBridge with Force continuous activation on, so the game sees the controller from the start. ApexSenseBridge must be installed and not already running. It stays open after the game: exit it from its tray icon.": "Para mandos Flydigi APEX usados como DualSense. Al pulsar Jugar, inicia tu ApexSenseBridge instalado con Force continuous activation activado, para que el juego vea el mando desde el principio. ApexSenseBridge debe estar instalado y no estar ya abierto. Sigue abierto después del juego: ciérralo desde su icono en la bandeja."
++  "Adds Kerosene, an all-in-one story-mode mod menu: god mode, vehicles, weapons, outfits, teleport, weather and more. Press F4 (or RB + d-pad left) in the game to open it. Installed when you press Play, removed when you turn this off. Story mode only.": "Añade Kerosene, un menú de mods todo en uno para el modo historia: modo dios, vehículos, armas, atuendos, teletransporte, clima y más. Pulsa F4 (o RB + cruceta izquierda) en el juego para abrirlo. Se instala al pulsar Jugar y se quita al desactivar esta opción. Solo modo historia."
  } satisfies Record<string, string>
 diff --git a/launcher/src/locales/fr.ts b/launcher/src/locales/fr.ts
-index b601463..82d7906 100644
+index b601463..2a633d5 100644
 --- a/launcher/src/locales/fr.ts
 +++ b/launcher/src/locales/fr.ts
-@@ -1618,5 +1618,11 @@ export default {
+@@ -1618,5 +1618,9 @@ export default {
    "You're up to date": "Vous avez la dernière version",
    "Your settings, saves and shader cache are kept.": "Vos paramètres, vos sauvegardes et le cache de shaders seront conservés.",
    "{0} {1} + {0} FG 2×": "{0} {1} + génération d’images {0} 2×",
@@ -3039,15 +2883,13 @@ index b601463..82d7906 100644
 +  "Discord Rich Presence (GTA VI)": "Rich Presence Discord (GTA VI)",
 +  "Shows what you are doing in the game on your Discord profile: region, vehicle, radio station and more. Starts with the game and stops when you quit. Discord, Vesktop or Equibop must be open.": "Affiche sur votre profil Discord ce que vous faites dans le jeu : région, véhicule, station de radio et plus. Démarre avec le jeu et s’arrête quand vous quittez. Discord, Vesktop ou Equibop doit être ouvert.",
 +  "Kerosene trainer (mod menu)": "Trainer Kerosene (menu de mods)",
-+  "Adds Kerosene, an all-in-one story-mode mod menu: god mode, vehicles, weapons, outfits, teleport, weather and more. Press F4 (or RB + d-pad left) in the game to open it. Installed when you press Play, removed when you turn this off. Story mode only.": "Ajoute Kerosene, un menu de mods tout-en-un pour le mode histoire : mode dieu, véhicules, armes, tenues, téléportation, météo et plus. Appuyez sur F4 (ou RB + croix gauche) en jeu pour l’ouvrir. Installé quand vous appuyez sur Jouer, retiré quand vous désactivez cette option. Mode histoire uniquement.",
-+  "ApexSenseBridge: Force continuous activation": "ApexSenseBridge : Force continuous activation",
-+  "For Flydigi APEX controllers used as a DualSense. When you press Play, starts your installed ApexSenseBridge with Force continuous activation on, so the game sees the controller from the start. ApexSenseBridge must be installed and not already running. It stays open after the game: exit it from its tray icon.": "Pour les manettes Flydigi APEX utilisées comme DualSense. Quand vous appuyez sur Jouer, lance votre ApexSenseBridge installé avec Force continuous activation activé, pour que le jeu voie la manette dès le départ. ApexSenseBridge doit être installé et ne pas être déjà lancé. Il reste ouvert après le jeu : quittez-le depuis son icône dans la zone de notification."
++  "Adds Kerosene, an all-in-one story-mode mod menu: god mode, vehicles, weapons, outfits, teleport, weather and more. Press F4 (or RB + d-pad left) in the game to open it. Installed when you press Play, removed when you turn this off. Story mode only.": "Ajoute Kerosene, un menu de mods tout-en-un pour le mode histoire : mode dieu, véhicules, armes, tenues, téléportation, météo et plus. Appuyez sur F4 (ou RB + croix gauche) en jeu pour l’ouvrir. Installé quand vous appuyez sur Jouer, retiré quand vous désactivez cette option. Mode histoire uniquement."
  } satisfies Record<string, string>
 diff --git a/launcher/src/locales/it.ts b/launcher/src/locales/it.ts
-index 4652d27..f2597b4 100644
+index 4652d27..4e23b2b 100644
 --- a/launcher/src/locales/it.ts
 +++ b/launcher/src/locales/it.ts
-@@ -1379,5 +1379,11 @@ export default {
+@@ -1379,5 +1379,9 @@ export default {
    "You're up to date": "Hai già l’ultima versione",
    "Your settings, saves and shader cache are kept.": "Le impostazioni, i salvataggi e la cache degli shader verranno mantenuti.",
    "{0} {1} + {0} FG 2×": "{0} {1} + {0} FG (2×)",
@@ -3056,15 +2898,13 @@ index 4652d27..f2597b4 100644
 +  "Discord Rich Presence (GTA VI)": "Rich Presence di Discord (GTA VI)",
 +  "Shows what you are doing in the game on your Discord profile: region, vehicle, radio station and more. Starts with the game and stops when you quit. Discord, Vesktop or Equibop must be open.": "Mostra sul tuo profilo Discord cosa stai facendo nel gioco: regione, veicolo, stazione radio e altro. Si avvia con il gioco e si ferma quando esci. Discord, Vesktop o Equibop devono essere aperti.",
 +  "Kerosene trainer (mod menu)": "Trainer Kerosene (menu mod)",
-+  "Adds Kerosene, an all-in-one story-mode mod menu: god mode, vehicles, weapons, outfits, teleport, weather and more. Press F4 (or RB + d-pad left) in the game to open it. Installed when you press Play, removed when you turn this off. Story mode only.": "Aggiunge Kerosene, un menu mod tutto in uno per la modalità storia: modalità dio, veicoli, armi, abiti, teletrasporto, meteo e altro. Premi F4 (o RB + croce sinistra) nel gioco per aprirlo. Viene installato quando premi Gioca e rimosso quando disattivi questa opzione. Solo modalità storia.",
-+  "ApexSenseBridge: Force continuous activation": "ApexSenseBridge: Force continuous activation",
-+  "For Flydigi APEX controllers used as a DualSense. When you press Play, starts your installed ApexSenseBridge with Force continuous activation on, so the game sees the controller from the start. ApexSenseBridge must be installed and not already running. It stays open after the game: exit it from its tray icon.": "Per i controller Flydigi APEX usati come DualSense. Quando premi Gioca, avvia il tuo ApexSenseBridge installato con Force continuous activation attiva, così il gioco vede il controller fin dall'inizio. ApexSenseBridge deve essere installato e non già in esecuzione. Resta aperto dopo il gioco: chiudilo dalla sua icona nell'area di notifica."
++  "Adds Kerosene, an all-in-one story-mode mod menu: god mode, vehicles, weapons, outfits, teleport, weather and more. Press F4 (or RB + d-pad left) in the game to open it. Installed when you press Play, removed when you turn this off. Story mode only.": "Aggiunge Kerosene, un menu mod tutto in uno per la modalità storia: modalità dio, veicoli, armi, abiti, teletrasporto, meteo e altro. Premi F4 (o RB + croce sinistra) nel gioco per aprirlo. Viene installato quando premi Gioca e rimosso quando disattivi questa opzione. Solo modalità storia."
  } satisfies Record<string, string>
 diff --git a/launcher/src/locales/ja.ts b/launcher/src/locales/ja.ts
-index f05d70f..bbfb39c 100644
+index f05d70f..490ff5a 100644
 --- a/launcher/src/locales/ja.ts
 +++ b/launcher/src/locales/ja.ts
-@@ -1541,5 +1541,11 @@ export default {
+@@ -1541,5 +1541,9 @@ export default {
    "{0}. VODKA is tuned and tested on NVIDIA only.": "{0}。VODKA は NVIDIA でのみ調整とテストを行っています。",
    "{0}. VODKA is tuned and tested on NVIDIA only; AMD cards often crash in the shader compiler. LarpCity has a separate AMD build.": "{0}。VODKA は NVIDIA でのみ調整とテストを行っています。AMD のカードはシェーダーコンパイラーでクラッシュすることがよくあります。LarpCity には AMD 向けの別ビルドがあります。",
    "{0}/{1} runtimes verified": "{0}/{1} ランタイム検証済み",
@@ -3073,15 +2913,13 @@ index f05d70f..bbfb39c 100644
 +  "Discord Rich Presence (GTA VI)": "Discord リッチプレゼンス (GTA VI)",
 +  "Shows what you are doing in the game on your Discord profile: region, vehicle, radio station and more. Starts with the game and stops when you quit. Discord, Vesktop or Equibop must be open.": "ゲーム内で何をしているかを Discord のプロフィールに表示します（地域、車両、ラジオ局など）。ゲームと一緒に起動し、終了すると停止します。Discord、Vesktop、Equibop のいずれかを開いておく必要があります。",
 +  "Kerosene trainer (mod menu)": "Kerosene トレーナー（MOD メニュー）",
-+  "Adds Kerosene, an all-in-one story-mode mod menu: god mode, vehicles, weapons, outfits, teleport, weather and more. Press F4 (or RB + d-pad left) in the game to open it. Installed when you press Play, removed when you turn this off. Story mode only.": "ストーリーモード用のオールインワン MOD メニュー Kerosene を追加します：ゴッドモード、車両、武器、服装、テレポート、天候など。ゲーム中に F4（または RB + 十字キー左）で開きます。プレイを押すとインストールされ、この設定をオフにすると削除されます。ストーリーモード専用です。",
-+  "ApexSenseBridge: Force continuous activation": "ApexSenseBridge：Force continuous activation",
-+  "For Flydigi APEX controllers used as a DualSense. When you press Play, starts your installed ApexSenseBridge with Force continuous activation on, so the game sees the controller from the start. ApexSenseBridge must be installed and not already running. It stays open after the game: exit it from its tray icon.": "DualSense として使う Flydigi APEX コントローラー向けです。プレイを押すと、インストール済みの ApexSenseBridge を Force continuous activation がオンの状態で起動し、ゲームが最初からコントローラーを認識できるようにします。ApexSenseBridge がインストールされていて、まだ起動していない必要があります。ゲーム後も開いたままなので、タスクトレイのアイコンから終了してください。"
++  "Adds Kerosene, an all-in-one story-mode mod menu: god mode, vehicles, weapons, outfits, teleport, weather and more. Press F4 (or RB + d-pad left) in the game to open it. Installed when you press Play, removed when you turn this off. Story mode only.": "ストーリーモード用のオールインワン MOD メニュー Kerosene を追加します：ゴッドモード、車両、武器、服装、テレポート、天候など。ゲーム中に F4（または RB + 十字キー左）で開きます。プレイを押すとインストールされ、この設定をオフにすると削除されます。ストーリーモード専用です。"
  } satisfies Record<string, string>
 diff --git a/launcher/src/locales/ko.ts b/launcher/src/locales/ko.ts
-index 77986fb..ded2d0c 100644
+index 77986fb..dda52c1 100644
 --- a/launcher/src/locales/ko.ts
 +++ b/launcher/src/locales/ko.ts
-@@ -1592,5 +1592,11 @@ export default {
+@@ -1592,5 +1592,9 @@ export default {
    "You're up to date": "최신 버전입니다",
    "Your settings, saves and shader cache are kept.": "설정, 저장 데이터, 셰이더 캐시는 유지됩니다.",
    "{0} {1} + {0} FG 2×": "{0} {1} + {0} 2× 프레임 생성",
@@ -3090,15 +2928,13 @@ index 77986fb..ded2d0c 100644
 +  "Discord Rich Presence (GTA VI)": "Discord 리치 프레즌스 (GTA VI)",
 +  "Shows what you are doing in the game on your Discord profile: region, vehicle, radio station and more. Starts with the game and stops when you quit. Discord, Vesktop or Equibop must be open.": "게임에서 무엇을 하고 있는지 Discord 프로필에 표시합니다: 지역, 차량, 라디오 방송국 등. 게임과 함께 시작되고 종료하면 멈춥니다. Discord, Vesktop 또는 Equibop이 열려 있어야 합니다.",
 +  "Kerosene trainer (mod menu)": "Kerosene 트레이너 (모드 메뉴)",
-+  "Adds Kerosene, an all-in-one story-mode mod menu: god mode, vehicles, weapons, outfits, teleport, weather and more. Press F4 (or RB + d-pad left) in the game to open it. Installed when you press Play, removed when you turn this off. Story mode only.": "스토리 모드용 올인원 모드 메뉴 Kerosene을 추가합니다: 무적 모드, 차량, 무기, 의상, 순간이동, 날씨 등. 게임에서 F4(또는 RB + 방향 패드 왼쪽)를 눌러 엽니다. 플레이를 누르면 설치되고 이 옵션을 끄면 제거됩니다. 스토리 모드 전용.",
-+  "ApexSenseBridge: Force continuous activation": "ApexSenseBridge: Force continuous activation",
-+  "For Flydigi APEX controllers used as a DualSense. When you press Play, starts your installed ApexSenseBridge with Force continuous activation on, so the game sees the controller from the start. ApexSenseBridge must be installed and not already running. It stays open after the game: exit it from its tray icon.": "DualSense로 사용하는 Flydigi APEX 컨트롤러용입니다. 플레이를 누르면 설치된 ApexSenseBridge를 Force continuous activation을 켠 상태로 시작해 게임이 처음부터 컨트롤러를 인식하게 합니다. ApexSenseBridge가 설치되어 있고 아직 실행 중이 아니어야 합니다. 게임 후에도 계속 열려 있으니 트레이 아이콘에서 종료하세요."
++  "Adds Kerosene, an all-in-one story-mode mod menu: god mode, vehicles, weapons, outfits, teleport, weather and more. Press F4 (or RB + d-pad left) in the game to open it. Installed when you press Play, removed when you turn this off. Story mode only.": "스토리 모드용 올인원 모드 메뉴 Kerosene을 추가합니다: 무적 모드, 차량, 무기, 의상, 순간이동, 날씨 등. 게임에서 F4(또는 RB + 방향 패드 왼쪽)를 눌러 엽니다. 플레이를 누르면 설치되고 이 옵션을 끄면 제거됩니다. 스토리 모드 전용."
  } satisfies Record<string, string>
 diff --git a/launcher/src/locales/pl.ts b/launcher/src/locales/pl.ts
-index f640a55..7102a4e 100644
+index f640a55..133c68b 100644
 --- a/launcher/src/locales/pl.ts
 +++ b/launcher/src/locales/pl.ts
-@@ -1379,5 +1379,11 @@ export default {
+@@ -1379,5 +1379,9 @@ export default {
    "You're up to date": "Masz najnowszą wersję",
    "Your settings, saves and shader cache are kept.": "Ustawienia, zapisy gry i pamięć podręczna shaderów zostaną zachowane.",
    "{0} {1} + {0} FG 2×": "{0} {1} + generowanie klatek {0} 2×",
@@ -3107,15 +2943,13 @@ index f640a55..7102a4e 100644
 +  "Discord Rich Presence (GTA VI)": "Discord Rich Presence (GTA VI)",
 +  "Shows what you are doing in the game on your Discord profile: region, vehicle, radio station and more. Starts with the game and stops when you quit. Discord, Vesktop or Equibop must be open.": "Pokazuje na profilu Discord, co robisz w grze: region, pojazd, stację radiową i więcej. Uruchamia się razem z grą i zatrzymuje po wyjściu. Discord, Vesktop lub Equibop musi być otwarty.",
 +  "Kerosene trainer (mod menu)": "Trainer Kerosene (menu modów)",
-+  "Adds Kerosene, an all-in-one story-mode mod menu: god mode, vehicles, weapons, outfits, teleport, weather and more. Press F4 (or RB + d-pad left) in the game to open it. Installed when you press Play, removed when you turn this off. Story mode only.": "Dodaje Kerosene, wszechstronne menu modów do trybu fabularnego: tryb boga, pojazdy, broń, stroje, teleportacja, pogoda i więcej. Naciśnij F4 (lub RB + krzyżak w lewo) w grze, aby je otworzyć. Instalowane po naciśnięciu Graj, usuwane po wyłączeniu tej opcji. Tylko tryb fabularny.",
-+  "ApexSenseBridge: Force continuous activation": "ApexSenseBridge: Force continuous activation",
-+  "For Flydigi APEX controllers used as a DualSense. When you press Play, starts your installed ApexSenseBridge with Force continuous activation on, so the game sees the controller from the start. ApexSenseBridge must be installed and not already running. It stays open after the game: exit it from its tray icon.": "Dla kontrolerów Flydigi APEX używanych jako DualSense. Po naciśnięciu Graj uruchamia zainstalowany ApexSenseBridge z włączoną opcją Force continuous activation, aby gra widziała kontroler od początku. ApexSenseBridge musi być zainstalowany i nie może już działać. Pozostaje otwarty po grze: zamknij go z ikony w zasobniku."
++  "Adds Kerosene, an all-in-one story-mode mod menu: god mode, vehicles, weapons, outfits, teleport, weather and more. Press F4 (or RB + d-pad left) in the game to open it. Installed when you press Play, removed when you turn this off. Story mode only.": "Dodaje Kerosene, wszechstronne menu modów do trybu fabularnego: tryb boga, pojazdy, broń, stroje, teleportacja, pogoda i więcej. Naciśnij F4 (lub RB + krzyżak w lewo) w grze, aby je otworzyć. Instalowane po naciśnięciu Graj, usuwane po wyłączeniu tej opcji. Tylko tryb fabularny."
  } satisfies Record<string, string>
 diff --git a/launcher/src/locales/pt-BR.ts b/launcher/src/locales/pt-BR.ts
-index c1e7809..c71efa5 100644
+index c1e7809..0d880f4 100644
 --- a/launcher/src/locales/pt-BR.ts
 +++ b/launcher/src/locales/pt-BR.ts
-@@ -1379,5 +1379,11 @@ export default {
+@@ -1379,5 +1379,9 @@ export default {
    "You're up to date": "Você está na versão mais recente",
    "Your settings, saves and shader cache are kept.": "As configurações, os jogos salvos e o cache de shaders serão mantidos.",
    "{0} {1} + {0} FG 2×": "{0} em {1} + {0} FG 2×",
@@ -3124,15 +2958,13 @@ index c1e7809..c71efa5 100644
 +  "Discord Rich Presence (GTA VI)": "Rich Presence do Discord (GTA VI)",
 +  "Shows what you are doing in the game on your Discord profile: region, vehicle, radio station and more. Starts with the game and stops when you quit. Discord, Vesktop or Equibop must be open.": "Mostra no seu perfil do Discord o que você está fazendo no jogo: região, veículo, estação de rádio e mais. Inicia com o jogo e para quando você sai. Discord, Vesktop ou Equibop precisa estar aberto.",
 +  "Kerosene trainer (mod menu)": "Trainer Kerosene (menu de mods)",
-+  "Adds Kerosene, an all-in-one story-mode mod menu: god mode, vehicles, weapons, outfits, teleport, weather and more. Press F4 (or RB + d-pad left) in the game to open it. Installed when you press Play, removed when you turn this off. Story mode only.": "Adiciona o Kerosene, um menu de mods completo para o modo história: modo deus, veículos, armas, roupas, teletransporte, clima e mais. Pressione F4 (ou RB + direcional para a esquerda) no jogo para abri-lo. É instalado ao clicar em Jogar e removido ao desativar esta opção. Apenas modo história.",
-+  "ApexSenseBridge: Force continuous activation": "ApexSenseBridge: Force continuous activation",
-+  "For Flydigi APEX controllers used as a DualSense. When you press Play, starts your installed ApexSenseBridge with Force continuous activation on, so the game sees the controller from the start. ApexSenseBridge must be installed and not already running. It stays open after the game: exit it from its tray icon.": "Para controles Flydigi APEX usados como DualSense. Ao clicar em Jogar, inicia o seu ApexSenseBridge instalado com o Force continuous activation ativado, para que o jogo veja o controle desde o início. O ApexSenseBridge precisa estar instalado e ainda não estar aberto. Ele continua aberto depois do jogo: feche-o pelo ícone na bandeja."
++  "Adds Kerosene, an all-in-one story-mode mod menu: god mode, vehicles, weapons, outfits, teleport, weather and more. Press F4 (or RB + d-pad left) in the game to open it. Installed when you press Play, removed when you turn this off. Story mode only.": "Adiciona o Kerosene, um menu de mods completo para o modo história: modo deus, veículos, armas, roupas, teletransporte, clima e mais. Pressione F4 (ou RB + direcional para a esquerda) no jogo para abri-lo. É instalado ao clicar em Jogar e removido ao desativar esta opção. Apenas modo história."
  } satisfies Record<string, string>
 diff --git a/launcher/src/locales/ru.ts b/launcher/src/locales/ru.ts
-index 4bad80c..cafb1d1 100644
+index 4bad80c..fe83faa 100644
 --- a/launcher/src/locales/ru.ts
 +++ b/launcher/src/locales/ru.ts
-@@ -1631,5 +1631,11 @@ export default {
+@@ -1631,5 +1631,9 @@ export default {
    "You're up to date": "У вас последняя версия",
    "Your settings, saves and shader cache are kept.": "Настройки, сохранения и кэш шейдеров останутся на месте.",
    "{0} {1} + {0} FG 2×": "{0} «{1}» + генерация кадров {0} 2×",
@@ -3141,15 +2973,13 @@ index 4bad80c..cafb1d1 100644
 +  "Discord Rich Presence (GTA VI)": "Discord Rich Presence (GTA VI)",
 +  "Shows what you are doing in the game on your Discord profile: region, vehicle, radio station and more. Starts with the game and stops when you quit. Discord, Vesktop or Equibop must be open.": "Показывает в профиле Discord, чем вы заняты в игре: регион, транспорт, радиостанцию и многое другое. Запускается вместе с игрой и останавливается при выходе. Discord, Vesktop или Equibop должен быть открыт.",
 +  "Kerosene trainer (mod menu)": "Трейнер Kerosene (меню модов)",
-+  "Adds Kerosene, an all-in-one story-mode mod menu: god mode, vehicles, weapons, outfits, teleport, weather and more. Press F4 (or RB + d-pad left) in the game to open it. Installed when you press Play, removed when you turn this off. Story mode only.": "Добавляет Kerosene — универсальное меню модов для сюжетного режима: режим бога, транспорт, оружие, одежда, телепорт, погода и многое другое. Нажмите F4 (или RB + крестовина влево) в игре, чтобы открыть его. Устанавливается при нажатии «Играть» и удаляется, когда вы выключаете эту опцию. Только сюжетный режим.",
-+  "ApexSenseBridge: Force continuous activation": "ApexSenseBridge: Force continuous activation",
-+  "For Flydigi APEX controllers used as a DualSense. When you press Play, starts your installed ApexSenseBridge with Force continuous activation on, so the game sees the controller from the start. ApexSenseBridge must be installed and not already running. It stays open after the game: exit it from its tray icon.": "Для контроллеров Flydigi APEX, используемых как DualSense. При нажатии «Играть» запускает установленный ApexSenseBridge с включённым Force continuous activation, чтобы игра видела контроллер с самого начала. ApexSenseBridge должен быть установлен и ещё не запущен. После игры он остаётся открытым: закройте его через значок в трее."
++  "Adds Kerosene, an all-in-one story-mode mod menu: god mode, vehicles, weapons, outfits, teleport, weather and more. Press F4 (or RB + d-pad left) in the game to open it. Installed when you press Play, removed when you turn this off. Story mode only.": "Добавляет Kerosene — универсальное меню модов для сюжетного режима: режим бога, транспорт, оружие, одежда, телепорт, погода и многое другое. Нажмите F4 (или RB + крестовина влево) в игре, чтобы открыть его. Устанавливается при нажатии «Играть» и удаляется, когда вы выключаете эту опцию. Только сюжетный режим."
  } satisfies Record<string, string>
 diff --git a/launcher/src/locales/tr.ts b/launcher/src/locales/tr.ts
-index c02f894..52e5efb 100644
+index c02f894..6fa0a90 100644
 --- a/launcher/src/locales/tr.ts
 +++ b/launcher/src/locales/tr.ts
-@@ -1379,5 +1379,11 @@ export default {
+@@ -1379,5 +1379,9 @@ export default {
    "You're up to date": "En son sürümü kullanıyorsunuz",
    "Your settings, saves and shader cache are kept.": "Ayarlarınız, oyun kayıtlarınız ve shader önbelleği korunur.",
    "{0} {1} + {0} FG 2×": "{0} {1} + {0} 2× kare oluşturma",
@@ -3158,15 +2988,13 @@ index c02f894..52e5efb 100644
 +  "Discord Rich Presence (GTA VI)": "Discord Zengin Durum (GTA VI)",
 +  "Shows what you are doing in the game on your Discord profile: region, vehicle, radio station and more. Starts with the game and stops when you quit. Discord, Vesktop or Equibop must be open.": "Oyunda ne yaptığını Discord profilinde gösterir: bölge, araç, radyo istasyonu ve daha fazlası. Oyunla birlikte başlar ve çıktığında durur. Discord, Vesktop veya Equibop açık olmalıdır.",
 +  "Kerosene trainer (mod menu)": "Kerosene trainer (mod menüsü)",
-+  "Adds Kerosene, an all-in-one story-mode mod menu: god mode, vehicles, weapons, outfits, teleport, weather and more. Press F4 (or RB + d-pad left) in the game to open it. Installed when you press Play, removed when you turn this off. Story mode only.": "Hikâye modu için hepsi bir arada mod menüsü Kerosene'i ekler: ölümsüzlük modu, araçlar, silahlar, kıyafetler, ışınlanma, hava durumu ve daha fazlası. Açmak için oyunda F4'e (veya RB + yön tuşu sol) basın. Oyna'ya bastığınızda kurulur, bunu kapattığınızda kaldırılır. Yalnızca hikâye modu.",
-+  "ApexSenseBridge: Force continuous activation": "ApexSenseBridge: Force continuous activation",
-+  "For Flydigi APEX controllers used as a DualSense. When you press Play, starts your installed ApexSenseBridge with Force continuous activation on, so the game sees the controller from the start. ApexSenseBridge must be installed and not already running. It stays open after the game: exit it from its tray icon.": "DualSense olarak kullanılan Flydigi APEX kumandaları için. Oyna'ya bastığınızda kurulu ApexSenseBridge'i Force continuous activation açık olarak başlatır, böylece oyun kumandayı en baştan görür. ApexSenseBridge kurulu olmalı ve zaten çalışıyor olmamalıdır. Oyundan sonra açık kalır: sistem tepsisindeki simgesinden kapatın."
++  "Adds Kerosene, an all-in-one story-mode mod menu: god mode, vehicles, weapons, outfits, teleport, weather and more. Press F4 (or RB + d-pad left) in the game to open it. Installed when you press Play, removed when you turn this off. Story mode only.": "Hikâye modu için hepsi bir arada mod menüsü Kerosene'i ekler: ölümsüzlük modu, araçlar, silahlar, kıyafetler, ışınlanma, hava durumu ve daha fazlası. Açmak için oyunda F4'e (veya RB + yön tuşu sol) basın. Oyna'ya bastığınızda kurulur, bunu kapattığınızda kaldırılır. Yalnızca hikâye modu."
  } satisfies Record<string, string>
 diff --git a/launcher/src/locales/zh-CN.ts b/launcher/src/locales/zh-CN.ts
-index 310a011..fed4684 100644
+index 310a011..1426814 100644
 --- a/launcher/src/locales/zh-CN.ts
 +++ b/launcher/src/locales/zh-CN.ts
-@@ -1576,5 +1576,11 @@ export default {
+@@ -1576,5 +1576,9 @@ export default {
    "You're up to date": "已是最新版本",
    "Your settings, saves and shader cache are kept.": "设置、存档和着色器缓存都会保留。",
    "{0} {1} + {0} FG 2×": "{0} {1}模式 + {0} 2× 帧生成",
@@ -3175,15 +3003,13 @@ index 310a011..fed4684 100644
 +  "Discord Rich Presence (GTA VI)": "Discord 丰富状态 (GTA VI)",
 +  "Shows what you are doing in the game on your Discord profile: region, vehicle, radio station and more. Starts with the game and stops when you quit. Discord, Vesktop or Equibop must be open.": "在你的 Discord 个人资料上显示你在游戏中的动态：区域、载具、电台等。随游戏启动，退出游戏时停止。需要打开 Discord、Vesktop 或 Equibop。",
 +  "Kerosene trainer (mod menu)": "Kerosene 修改器（模组菜单）",
-+  "Adds Kerosene, an all-in-one story-mode mod menu: god mode, vehicles, weapons, outfits, teleport, weather and more. Press F4 (or RB + d-pad left) in the game to open it. Installed when you press Play, removed when you turn this off. Story mode only.": "添加 Kerosene，一个全能的故事模式模组菜单：无敌模式、载具、武器、服装、传送、天气等。在游戏中按 F4（或 RB + 方向键左）打开。按下“开始游戏”时安装，关闭此选项时移除。仅限故事模式。",
-+  "ApexSenseBridge: Force continuous activation": "ApexSenseBridge：Force continuous activation",
-+  "For Flydigi APEX controllers used as a DualSense. When you press Play, starts your installed ApexSenseBridge with Force continuous activation on, so the game sees the controller from the start. ApexSenseBridge must be installed and not already running. It stays open after the game: exit it from its tray icon.": "适用于作为 DualSense 使用的飞智 Flydigi APEX 手柄。按下“开始游戏”时，以开启 Force continuous activation 的方式启动你已安装的 ApexSenseBridge，让游戏从一开始就识别手柄。ApexSenseBridge 必须已安装且尚未运行。游戏结束后它仍保持打开：请从托盘图标退出。"
++  "Adds Kerosene, an all-in-one story-mode mod menu: god mode, vehicles, weapons, outfits, teleport, weather and more. Press F4 (or RB + d-pad left) in the game to open it. Installed when you press Play, removed when you turn this off. Story mode only.": "添加 Kerosene，一个全能的故事模式模组菜单：无敌模式、载具、武器、服装、传送、天气等。在游戏中按 F4（或 RB + 方向键左）打开。按下“开始游戏”时安装，关闭此选项时移除。仅限故事模式。"
  } satisfies Record<string, string>
 diff --git a/launcher/src/locales/zh-TW.ts b/launcher/src/locales/zh-TW.ts
-index 1fa46cb..b8a4c24 100644
+index 1fa46cb..e0a6d55 100644
 --- a/launcher/src/locales/zh-TW.ts
 +++ b/launcher/src/locales/zh-TW.ts
-@@ -1616,5 +1616,11 @@ export default {
+@@ -1616,5 +1616,9 @@ export default {
    "You're up to date": "已是最新版本",
    "Your settings, saves and shader cache are kept.": "設定、存檔和著色器快取都會保留。",
    "{0} {1} + {0} FG 2×": "{0} {1}模式 + {0} 2× 影格生成",
@@ -3192,23 +3018,8 @@ index 1fa46cb..b8a4c24 100644
 +  "Discord Rich Presence (GTA VI)": "Discord 豐富狀態 (GTA VI)",
 +  "Shows what you are doing in the game on your Discord profile: region, vehicle, radio station and more. Starts with the game and stops when you quit. Discord, Vesktop or Equibop must be open.": "在你的 Discord 個人檔案上顯示你在遊戲中的動態：區域、載具、電台等。隨遊戲啟動，離開遊戲時停止。需要開啟 Discord、Vesktop 或 Equibop。",
 +  "Kerosene trainer (mod menu)": "Kerosene 修改器（模組選單）",
-+  "Adds Kerosene, an all-in-one story-mode mod menu: god mode, vehicles, weapons, outfits, teleport, weather and more. Press F4 (or RB + d-pad left) in the game to open it. Installed when you press Play, removed when you turn this off. Story mode only.": "加入 Kerosene，一個全能的故事模式模組選單：無敵模式、載具、武器、服裝、傳送、天氣等。在遊戲中按 F4（或 RB + 方向鍵左）開啟。按下「啟動遊戲」時安裝，關閉此選項時移除。僅限故事模式。",
-+  "ApexSenseBridge: Force continuous activation": "ApexSenseBridge：Force continuous activation",
-+  "For Flydigi APEX controllers used as a DualSense. When you press Play, starts your installed ApexSenseBridge with Force continuous activation on, so the game sees the controller from the start. ApexSenseBridge must be installed and not already running. It stays open after the game: exit it from its tray icon.": "適用於作為 DualSense 使用的飛智 Flydigi APEX 手把。按下「啟動遊戲」時，以開啟 Force continuous activation 的方式啟動你已安裝的 ApexSenseBridge，讓遊戲從一開始就辨識手把。ApexSenseBridge 必須已安裝且尚未執行。遊戲結束後它仍保持開啟：請從系統匣圖示結束。"
++  "Adds Kerosene, an all-in-one story-mode mod menu: god mode, vehicles, weapons, outfits, teleport, weather and more. Press F4 (or RB + d-pad left) in the game to open it. Installed when you press Play, removed when you turn this off. Story mode only.": "加入 Kerosene，一個全能的故事模式模組選單：無敵模式、載具、武器、服裝、傳送、天氣等。在遊戲中按 F4（或 RB + 方向鍵左）開啟。按下「啟動遊戲」時安裝，關閉此選項時移除。僅限故事模式。"
  } satisfies Record<string, string>
-diff --git a/launcher/src/pages/settings/rows.ts b/launcher/src/pages/settings/rows.ts
-index e3396eb..67af54f 100644
---- a/launcher/src/pages/settings/rows.ts
-+++ b/launcher/src/pages/settings/rows.ts
-@@ -110,7 +110,7 @@ function gameRows(): string {
-       </div>
-       ${renderLauncherRows()}
-       ${state.boot?.platform?.runnerChoices.length ? renderPins() : ''}
--      ${gameTabLaunchFields.map(renderFieldByKey).join('')}
-+      ${gameTabLaunchFields.filter(key => key !== 'apexForceOn' || !state.config.linux).map(renderFieldByKey).join('')}
-     </div>`
- }
- 
 diff --git a/launcher/src/shell.ts b/launcher/src/shell.ts
 index 4465049..8cdfca2 100644
 --- a/launcher/src/shell.ts
@@ -3244,16 +3055,15 @@ index 4465049..8cdfca2 100644
            </div>
          </aside>
 diff --git a/launcher/src/types.ts b/launcher/src/types.ts
-index 3c25f06..dada0d9 100644
+index 3c25f06..4dfc156 100644
 --- a/launcher/src/types.ts
 +++ b/launcher/src/types.ts
-@@ -63,6 +63,9 @@ export interface LaunchOptions {
+@@ -63,6 +63,8 @@ export interface LaunchOptions {
    weatherFix: boolean
    rainFix: boolean
    gpuCrashDiagnostics: boolean
 +  discordRpc: boolean
 +  keroseneTrainer: boolean
-+  apexForceOn: boolean
    dsInput: 'auto' | 'native' | 'sdl'
    dsTriggers: boolean
    dsTriggerStrength: string

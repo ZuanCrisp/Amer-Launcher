@@ -84,7 +84,6 @@ fn portable_launch<'de, D: serde::Deserializer<'de>>(input: D) -> Result<LaunchO
         "gpuCrashDiagnostics",
         "discordRpc",
         "keroseneTrainer",
-        "apexForceOn",
     ] {
         fields.remove(local_key);
     }
