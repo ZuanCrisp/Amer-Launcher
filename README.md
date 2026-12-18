@@ -24,6 +24,7 @@ Supply your own copy of the title. Not affiliated with the game's developer or p
 | Sidebar | Fluxer and Ko-fi buttons | removed |
 | Discord Rich Presence | – | **Settings → Game & Launcher → Discord Rich Presence (GTA VI)** |
 | Trainer / mod menu | – | **Settings → Game & Launcher → Kerosene trainer (mod menu)**, F4 in game |
+| Flydigi APEX as DualSense | – | **Settings → Game & Launcher → ApexSenseBridge: Force continuous activation** (Windows) |
 
 Discord Rich Presence is the official, unmodified release of
 [michaelpopi1/GTA-VI-Rich-Presence](https://github.com/michaelpopi1/GTA-VI-Rich-Presence)
@@ -36,6 +37,15 @@ The trainer is the official, unmodified release of [ACDevkit/Kerosene](https://g
 model changer, teleport to 1,414 places, time and weather, spawner, Spooner and 24 sandbox toys, in 9 languages.
 Turn it on, press **Play**, then press **F4** (or **RB + d-pad left**) in the game. Story mode only.
 Details: [trainer/README.md](trainer/README.md).
+
+For Flydigi APEX controllers used as a DualSense through
+[ApexSenseBridge](https://github.com/ReynArts/ApexSenseBridge), turn on
+**ApexSenseBridge: Force continuous activation** (off by default, Windows only). On **Play** the launcher starts
+your installed ApexSenseBridge as `ApexSenseBridgeTray.exe --force-always-on`, ApexSenseBridge's own start option
+for Force continuous activation (that run only, never saved), and waits 3 seconds so the game finds the virtual
+DualSense from the first frame. ApexSenseBridge is not bundled: install it with its own Setup (it needs its
+drivers). It must not be running already, since a running Tray ignores the option; the launcher log says so.
+ApexSenseBridge stays open after the game: exit it from its tray icon, which unhides the controller cleanly.
 
 ## Downloads
 

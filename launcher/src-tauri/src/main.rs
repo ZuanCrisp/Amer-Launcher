@@ -7,6 +7,7 @@ mod cpu;
 mod diagnostics;
 mod discord_rpc;
 mod kerosene;
+mod apex_bridge;
 mod first_run;
 mod hardware;
 mod instance;

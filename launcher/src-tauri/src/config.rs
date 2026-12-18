@@ -121,6 +121,8 @@ pub struct LaunchOptions {
     pub discord_rpc: bool,
     /// Arak Bali: install the bundled Kerosene trainer beside the runner on Play.
     pub kerosene_trainer: bool,
+    /// Arak Bali: start the installed ApexSenseBridge with Force continuous activation on Play.
+    pub apex_force_on: bool,
 }
 
 impl LaunchOptions {
@@ -139,6 +141,7 @@ impl LaunchOptions {
             gpu_crash_diagnostics: defaults.gpu_crash_diagnostics,
             discord_rpc: defaults.discord_rpc,
             kerosene_trainer: defaults.kerosene_trainer,
+            apex_force_on: defaults.apex_force_on,
             ..self.clone()
         }
     }
@@ -157,6 +160,7 @@ impl LaunchOptions {
             gpu_crash_diagnostics: local.gpu_crash_diagnostics,
             discord_rpc: local.discord_rpc,
             kerosene_trainer: local.kerosene_trainer,
+            apex_force_on: local.apex_force_on,
             ..self.clone()
         }
     }
@@ -202,6 +206,7 @@ impl Default for LaunchOptions {
             mfg_unlocker: PathBuf::new(),
             discord_rpc: false,
             kerosene_trainer: false,
+            apex_force_on: false,
         }
     }
 }

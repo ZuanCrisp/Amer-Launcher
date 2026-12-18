@@ -110,7 +110,7 @@ function gameRows(): string {
       </div>
       ${renderLauncherRows()}
       ${state.boot?.platform?.runnerChoices.length ? renderPins() : ''}
-      ${gameTabLaunchFields.map(renderFieldByKey).join('')}
+      ${gameTabLaunchFields.filter(key => key !== 'apexForceOn' || !state.config.linux).map(renderFieldByKey).join('')}
     </div>`
 }
 
