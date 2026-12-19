@@ -1,7 +1,8 @@
 """Repackage an official VODKA release folder as arak-bali-win64.zip.
 
-The official vodka.exe, shader-replace and support files stay byte-for-byte
-as published. Only the launcher is swapped for "Arak Bali.exe" and the
+The official shader-replace and support files stay byte-for-byte as published,
+and vodka.exe too except the five bytes of the F9 overlay title (VODKA -> ARAK,
+done by prepare.py with overlay_title.py). Only the launcher is swapped for "Arak Bali.exe" and the
 official GTA VI Discord Rich Presence release is added, unchanged, under rpc/,
 and the official Kerosene trainer release (larp/Vodka zip), unchanged, under trainer/kerosene/.
 """

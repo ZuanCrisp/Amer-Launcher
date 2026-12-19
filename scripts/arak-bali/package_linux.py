@@ -1,6 +1,7 @@
 """Repackage the official vodka-linux-x86_64.tar.gz as arak-bali-linux-x86_64.tar.gz.
 
-vodka.exe, shader-replace and the Linux scripts stay byte-for-byte as published.
+shader-replace and the Linux scripts stay byte-for-byte as published; vodka.exe too,
+except the five bytes of the F9 overlay title (VODKA -> ARAK, overlay_title.py).
 The native launcher is swapped for arak-bali-launcher and the official Linux
 release of GTA VI Rich Presence is added, unchanged, under rpc/, and the official
 Kerosene trainer release (larp/Vodka zip, the same files Kerosene ships for Wine and
@@ -10,6 +11,7 @@ Proton), unchanged, under trainer/kerosene/.
 from __future__ import annotations
 
 import argparse
+import importlib.util
 import gzip
 import io
 import sys
@@ -57,6 +59,12 @@ def main() -> int:
             files[rel] = (data, m.mode, m.mtime)
     if "vodka.exe" not in files or "vodka-launcher" not in files:
         sys.exit("upstream archive is missing vodka.exe or vodka-launcher")
+    spec = importlib.util.spec_from_file_location("overlay_title", Path(__file__).with_name("overlay_title.py"))
+    overlay_title = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(overlay_title)
+    exe, mode, mtime = files["vodka.exe"]
+    files["vodka.exe"] = (overlay_title.retitle(exe), mode, mtime)
+    print("overlay title VODKA -> ARAK in vodka.exe")
     old_mtime = files["vodka-launcher"][2]
     del files["vodka-launcher"]
     if "README.md" in files:

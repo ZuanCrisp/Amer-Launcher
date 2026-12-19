@@ -10,6 +10,8 @@
    Download the official Kerosene trainer release pinned in trainer/pin.json and check it
    against the pin and Kerosene's own published SHA-256 list.
 4. Read the build ID from the official vodka.exe so the launcher can be paired with it.
+5. Windows: rename the F9 overlay title in the unpacked vodka.exe from VODKA to ARAK
+   (overlay_title.py: five bytes of one string, no code). Linux does it in package_linux.py.
 
 Writes TAG, SOURCE_COMMIT, VODKA_BUILD_ID, RPC_VERSION and TRAINER_VERSION to $GITHUB_ENV when set.
 """
@@ -119,6 +121,9 @@ def main() -> int:
         sys.exit(f"expected one build ID in vodka.exe, found {sorted(ids)}")
     build_id = ids.pop()
     print(f"official vodka.exe build ID {build_id}")
+    if a.kind == "windows":
+        subprocess.run([sys.executable, "-I", str(repo / "scripts" / "arak-bali" / "overlay_title.py"),
+                        str(work / "stage" / "vodka.exe")], check=True)
 
     # 3. Official GTA VI Rich Presence package.
     pin = json.loads((repo / "rpc" / "pin.json").read_text())

@@ -21,7 +21,7 @@ def main() -> int:
     notes = f"""# Arak Bali {a.tag}
 
 Based on the official VODKA {a.tag} release by skuza ([skuza-oss/vodka](https://github.com/skuza-oss/vodka/releases/tag/{a.tag})).
-`vodka.exe` and `shader-replace` are the official files, unchanged. Only the launcher is rebuilt.
+`vodka.exe` and `shader-replace` are the official files; the only change in `vodka.exe` is the F9 overlay title (VODKA → ARAK, one text string, no code). The launcher is rebuilt.
 Maintained by [ZuanCrisp](https://github.com/ZuanCrisp).
 
 **Arak Bali changes**

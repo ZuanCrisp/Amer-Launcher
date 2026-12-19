@@ -3217,6 +3217,20 @@ index be0f886..28ddddf 100644
 +  "Kerosene trainer (mod menu)": "Kerosene 修改器（模組選單）",
 +  "Adds Kerosene, an all-in-one story-mode mod menu: god mode, vehicles, weapons, outfits, teleport, weather and more. Press F4 (or RB + d-pad left) in the game to open it. Installed when you press Play, removed when you turn this off. Story mode only.": "加入 Kerosene，一個全能的故事模式模組選單：無敵模式、載具、武器、服裝、傳送、天氣等。在遊戲中按 F4（或 RB + 方向鍵左）開啟。按下「啟動遊戲」時安裝，關閉此選項時移除。僅限故事模式。"
  } satisfies Record<string, string>
+diff --git a/launcher/src/pages/settings/graphics-top.ts b/launcher/src/pages/settings/graphics-top.ts
+index fdefb2f..4d4834b 100644
+--- a/launcher/src/pages/settings/graphics-top.ts
++++ b/launcher/src/pages/settings/graphics-top.ts
+@@ -61,7 +61,8 @@ export function showPreset(id?: string): void {
+ }
+ 
+ // The logo, coarser or finer like the picture each preset gives.
+-const letter = 'M622 644Q615 621 636 621H690Q708 621 715 640L766 780L825 655Q852 585 916 612Q929 619 922 632Q858 618 835 671Q882 637 907 666Q868 655 814 716Q865 681 893 696Q853 696 798 766Q830 734 875 732L818 841Q807 861 790 861H749Q721 861 708 831Z'
++// Arak Bali Launcher: the Arak Bali gate and sun, in the V's coordinates.
++const letter = 'M640 860V808H658V756H676V704H694V652H712V605H744V860ZM792 860V605H824V652H842V704H860V756H878V808H896V860ZM747 680A21 21 0 1 0 789 680A21 21 0 1 0 747 680Z'
+ 
+ function drawArt(): void {
+   const path = new Path2D(letter)
 diff --git a/launcher/src/pages/settings/sections.ts b/launcher/src/pages/settings/sections.ts
 index e479c97..b721280 100644
 --- a/launcher/src/pages/settings/sections.ts
@@ -3231,6 +3245,21 @@ index e479c97..b721280 100644
      ['Camera', ['first_person', 'first_person_fov']],
      ['Fixes', ['weatherFix', 'rainFix', 'rain_fix']],
      ['Owned content', ['ultimateEdition', 'viceCityPack']],
+diff --git a/launcher/src/palette.ts b/launcher/src/palette.ts
+index 2045189..76fcd9a 100644
+--- a/launcher/src/palette.ts
++++ b/launcher/src/palette.ts
+@@ -248,7 +248,9 @@ const LEGACY_PRESETS: PalettePreset[] = [
+   },
+ ]
+ 
+-const ALL_PRESETS = [...PALETTE_PRESETS, ...LEGACY_PRESETS]
++// Arak Bali Launcher: offer VODKA 0.7's Zinc, Chalk and Ink again, after VODKA 0.8's six.
++PALETTE_PRESETS.push(...LEGACY_PRESETS)
++const ALL_PRESETS = PALETTE_PRESETS
+ const HEX_RE = /^#[\da-f]{6}$/i
+ 
+ export function isValidHex(value: string): boolean {
 diff --git a/launcher/src/persistence.ts b/launcher/src/persistence.ts
 index 3ae59f1..5a57e0e 100644
 --- a/launcher/src/persistence.ts
@@ -3245,20 +3274,21 @@ index 3ae59f1..5a57e0e 100644
    if (state.config.activeProfile === 'Default' && Object.keys(state.boot.defaultLaunch)
      .some(key => !localLaunchKeys.has(key) && isLaunchModified(key as keyof LaunchOptions))) forkDefaultProfile()
 diff --git a/launcher/src/shell.ts b/launcher/src/shell.ts
-index fca313f..abfb348 100644
+index fca313f..8eb94b4 100644
 --- a/launcher/src/shell.ts
 +++ b/launcher/src/shell.ts
-@@ -977,7 +977,8 @@ function mountShell(): void {
+@@ -977,7 +977,9 @@ function mountShell(): void {
    listenForClose()
    window.addEventListener('resize', fitShell)
    void document.fonts.ready.then(fitShell)
 -  const brandMark = `<svg class="brand-mark" xmlns="http://www.w3.org/2000/svg" viewBox="588 545 360 363" width="30" height="30" aria-hidden="true" data-tauri-drag-region><g class="mark" fill="var(--accent, #ff7412)"><mask id="dawn-brand-cut" maskUnits="userSpaceOnUse" x="588" y="545" width="360" height="363"><rect x="588" y="545" width="360" height="363" fill="white"/><path fill="black" class="ink" d="M622 644Q615 621 636 621H690Q708 621 715 640L766 780L825 655Q852 585 916 612Q929 619 922 632Q858 618 835 671Q882 637 907 666Q868 655 814 716Q865 681 893 696Q853 696 798 766Q830 734 875 732L818 841Q807 861 790 861H749Q721 861 708 831Z"/></mask><path mask="url(#dawn-brand-cut)" d="M588 630Q588 545 673 545H863Q948 545 948 630V823Q948 908 863 908H673Q588 908 588 823Z"/></g></svg>`
-+  // Arak Bali Launcher: the Arak Bali gate mark in place of the VODKA logo.
-+  const brandMark = `<img class="brand-mark" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADwAAAA8CAYAAAA6/NlyAAAO8ElEQVR42tWbe4xd1XXGf2vvfe5rXrbBA4bwcIxDMEGhDcEkaepSCIpsgpq2Q9NWaaMkDlXSqpWSqK1UZTq0NFFF21RNokCJSltFVbHSKLzycMBQQeoQoxJck4dNbDDG9tieGc/j3nvu2Wet/nHujMfjeXnsYnqk/cdcnblnf3t9a61vrbMuLOIyQ2zbhmAP9HleZ5c90Odt24Zghizm/rCYLxTZksOTsQDf5/nP0V7UOkgJJGKvKcLMhDIRJxP8Yvdgsbdpe739xN+zXXOeivXj5E4UA9txa42GbUL1NsyuQ+0ijA6Mc2NxIUeYQOQgIjtAHqTTPSzXPVyf2vsAumjAZv1OZEAB7MmNd4B+kuDXIkBLIRqonVsuO4EgUHJgQKZ7ELlbNjx6z0wM8wKepEX9wZsvLXeV7nNl9x4aOZrluRU4BUO8F5ycG6xqkOcGgjnBRMAl3lP1aKpb07HWR2u3fffl2Sgup9B4ALVtt7wZ9d8kcZfrWBYRnKq5EBxU2yxu5mSZYvP5xdkOUO1nJYmDSnsfjZwYFedEMdR1JYFM96V5trFyy3d/NJPeMp3GMGA8tukizfPvuSCX5vU8ihDMDN8ZGBvJePiZYR57boTdB5qMNXLsNXdf6Kx61l5c4eZrl3Hr9SvoWhbIxyMighnR13zQaC8779/JTY+8Cv0ySe8pwA880Of7+tZZ/uj27/pauDEfzSKuiOK+6vmXrYN89t9f4SevNHBACIJ354bSuUKMhmJc+YYqf/obl/A7N/eSN9vsVaLvTkJej9v8MzfcvOXqF+T2NrVlut/Gh27Z7DuTe/PjrYhIMAEJwh/es5cvPnSQjqqnVnaYgWFwruKWgCCIQD1VJho5n3jfKv7+jtVYNMQAs+h7SoF63Cybvn3fJEYxQxBgx61VPZDuIrjLtKWGmQu1wB986Wd84cFXWbmihKqd8+A8W7B2Tjgy1OL3b1vFP3x8DbEeQURdyQlRX3JSvprbHm5g4HhigxcwDqSbXDlcrs1cNS/AfnXrIF945CC9K0rE/PUHdjJix9zoXVHiC48c4qtbBwm1gObmtJmrK4fLsXSTgPHEBu840msAqvJ+TAwVC84xOpxx19cO0FHx5K9HpKf4tdFR8dz1tQOMDmcE50DFMLGovB+AI73m5PYtuW3bEDTadaS55Lk5V3I8umOYHx+oUys7/h/gRQ1qZcePD9R5dMcwruTIc3OkuUjkbbZtQ5Dbt+RFnB2qrMTsQssUUxPM2Pr8cQTB7Gz4meC9ELzgneDay7v2Z15wcubZ3KwIZlufPw5mmJpYppjZqomhysqp4iFt5p3eUcsxPILWld0Hm5SCYGeA2PviwBrNnGaao2YE7wihABejEXPFiVApO6rlgLi2iloSYKMUhN0Hm2hd8UjxXWa1DqxjCnA5yV3MvJ+MellLGWvkS5aO3gm5GsPHWySJ48rV3ay/ZgVvXbuMSy6ssawzAWBkPGP/oTo/3D3CMzuH+PHeUbJM6e5Mpr5jKVF7rJGTtZTgBSuyr8dn/kR5mIJNVnkGarZkywYvHB/PKJc8v73pMj5022recc0KKj0lECmcbVLoufYOzWgez/ivnce4/8G9fP3xA4w3Iss6E+ISrG1mBQadJhXSmfXw9LpCl6AF2mw4erzFe66/gL/4+Fu4/trzC4CNSDyantDdckIcT35WCcKNb+/lxvUX8InnjvKZL/0P33nmMCu6Eqztn6cXxWYvk9xJN0yufKFq+VQaqcJ4PefOj67jW59/N9dfuZzsaJM43EJTxSkEBa/g8/Zq/+0UNFXicIvsaJPrr1zONz//bu7cvI6xRo7aiQNdlNimjWE6pukdjzQFmaaLTU/PsmqQZsp9f/zzfPBX3kgcTjEzvBNOkMoWVKKTW8iOtxAR/mzzW7hsZY2P3f3fVEsOkcVb2hRMTjw9jTMpPf2bToM/IsJoPeOeP7qWD266nPRQneBdEfCWmMB92w/TQ3U+uOlysjTnjs8/R09HsvjYYrNr/dl92FhUYRC8cPR4i0/96ho+fOtq0kMNQnAQ7azUFQEhPdTgw7eu5kf7Rvmbr73I+T2lhQPZ5P71VKovOWg5EcYbOT93RQ8Dv/Vm4lALZ0BUcmXKEt7Jov3PjKlUJFKUn84gDrW48zffzOPPHeVH+8eplT26kKV1FtpMD1qmJ6/F+G6mSv+vraVaCsRmjkTDWkYpOMrVhHIl4BWsZVi2wGoZXqFcCZSrCaXgsJYh0YjNnGop0P/ra8lyXdQBzoWnsHCLkzk8dXoyp3XHmpF3rF3Oxrf2ko2kBBHyqPiS455H9rJ99wi1sudP3reGN5xXIWaKzLFTMyMExyuHG3zuoReppzk3rF3GR266lDxVghOykZSNb+3lHW9azjMvjtBZDnNYWWb34dZ8aUkXTkNppnxg/SqCd8RMsUzxaoRaiSd2HeP+x/dx72P7GRptISZoVGyOpVERE4ZGW9z72H7uf3wfT+w6RqiV8GpYpsRMCd7xgfWrSDNdWAXqPGlpZioynT9oZWqc11nipjetgHpEMsMF4eBIyq4XhhhrRGodZTrLgaAGrRwymzuvm4HkBDVWdCaMp8JYI/Ltpw5w9QUdrFpWRqJBPXLTm1ZwXmeJTOd51WBMqawprrrpFk4nKTBtzROs0ky5YmWN1csqZPUczYq2yfbdw7z3c9t5es8IleBo5YpmBtnCPkxmaGa0cqUSHE/vGeG9n9vO9t3DCIJmRlbPWb2swpqVNZqZzl9hzcSTLpHSItDKlTeeX6XkHLGVI1Fx3tGdeErVhMTLCYLkBlEXt9rpxoDEC6VqQnficd4hUYmtnJJzrDm/unDwOm1Kz6Pc1GBVZ6nYYAYtVT71TzvZeXCcSnAnVzlxmoVlbrGPWHHvtA5GJTj+8tt7+cbzR/irjWsoOQclY1VnqZCbC0XpOSk924nY/Hm9IzjIDJcXgL6x8whP7R0prDv9f9uAF7WmATYrrPzU3hG+sfPISc/q8G5+YWMLWbhFccKLlJYCZJlCpuQtJUalpxoYS09tzFss7rNoJ0rQWdwNKSL2zH13lQI91UBsFYKGoGRRF65rTklLsjThYW0/PjzWwsTx10++xPov7+DYRIZzM87KgMhpWPhUOeAcHJvIWP/lHfz1ky9h4jg81ioKiSULj9ORllZo6H3DTSRVDo+3ePFInfO7y7Ofet6mapwvLbUZNotGFiA348UjdQ6Pt5BU2TfcJPgFEM8hLac6Hie96Z2neFAzyt6xe6hOfaRJl/e4xM1Nsek+PB9gTvbhmaBd4ujynvpIk91DdSreza2nbRYM6SlRelrAmKesMyA4YaylbPi35xlu5nQms/euReDD3/op1eDmjarWVm+NOHuqydXoTDz/sfsY214eYayleCcLUNpmtduSqyUvsOtoneCEZI6Hm8Fn11/GuuVVGtncedMMqonjheEGt3/rJ6fcN3nIg/UWr44b1eAWLj/naPHMD1jmD161xM1VZ09d+0ebJAbNfG79qwYV79g/1pz3eYkTSl7m7yvIYnyYFDN/shBYRAW/UENDBP78B/sX3WRXs3nV06KbeVZgOBlGOrM8PLOu5VwbfPw9V3HF8lohHWXewMCe4Tpv/+auszNRMBND6yy3aee67v3pIBdWElpquHn2VnLCoWZ2Fl82zd4hnFNLn42elAD3/+zooi12tuZFbBYtfTLglKJ5tEDHbykPfmj9Gq7prlJfIGjVvGPnaIP3bt9z5qBtFgzpa0Tpspcidang50CSt9NO2cv/HaVPasQX2v3EgdjiO40LHTQIpcQXynEO2pQRksRD+/XsmT5bpMAwSWsB0umULsUkzyTmIF6tGG7rTCalmyzZf83g9374Epsu6OFdKzp5QyU5VVQYvNLM+N7QOA8fHp3a4FI9Ss3oShwlaSeGYmwnL8UknwKcm06IUXdCV5or3Ungjd1lth+caE+82JKsGwSeP97g+8N1al7oDrOPZo7GnHpuVJ1Q9W7JYAUhU2N1d5madwxnkbJ3mFHP0Ymp2NXR445gHAwioBgKN17cOVUKngmla8GxshSoOEcjt1lXxRX31II7o1g5WTLeeHHnZOFvofjwYEePOwLgrK/Py8CT0ZRny+LMGTqe5my8tJu1PWXqUc9oplINohVC3svsyyjuOZNZEidQj8ranjIbL+1mPM1xhpbFmSnPysCT0fr6vGPdoAAEk6+35zski0ZvxfPpa3uZaClezk70tDnW2bi8CBMt5dPX9tJb8WTRwExMTcTk6wCsGxSZqtr631YdO1LeFZy7LI1qBq4rcXz8qQP84wtH6a0l5Pb6HEzzIgzWMz627ny++AsXM5YpAloOTqLqS10r06sZeLYxeb/R1+dk4Nm6E+6qeieqphhMZMrf3XARm686j8FGJM2NIIKXYnT4XC4vQhAhzY3BRmTzVefxtzdcxERW5CJV06p34oS7ZODZOn19TpjWOH2gr8/3rVtnowe3bu0q+V8eTmMUJDgpAs8/7x7i7p1H2H08RURIHDjOzcC0YmTtN5Rre8p86pqV/O7aFdSjosUcaFxeDmGsFbd1r7rl5i0vvCC3b5k2XApg/f2OgQHjjhsuquO+l4i7dCyLUUSCGSwrewYbkUf3j/LEoQn2jKZMRD0ngDuC44ruMr90YQcbL+mmtxoYSfP2hIDFriSEzPRl0HfW7tn+Kv39IgMzxocL0MUw9dGPrL+q5sKjZS+Xty3tFHOJE7oSjxlMRCXVcwO47BwdQRARxrKcTA2HqGG6vBxCmtu+qHFj91e+P/eA+BTovj4vW7bkxz707ks6gt5X9u6WelSaeTEuplpM7k768TmhtBWdTAxzrvDLsve+IzjSXL9zLGXzxf/69MuTWGZriJwMur/fTVKg8ZF33aFqnyx7t1aAVI1MlfwcR2svkDhHud1PS3Pd45zcXf3K0/fMxLAgYID+ftydA0UWso+9rdZolTYZ3BbVrjO4SI0O49z8jEcgd8IEcDBx8gMRe6iaZA/Lvc/WBfhMP27gdH7GMxvFp/89UTrUGyXryHIJJffa/lCrpSaJtxgsmehoXTg4c28zKbxUhSTbNmwI1vc6/CleX5/ftmFDsEWWdf8LMhnCxOQ4qr8AAAAASUVORK5CYII=" width="30" height="30" alt="" aria-hidden="true" draggable="false" data-tauri-drag-region>`
++  // Arak Bali Launcher: the Arak Bali gate (candi bentar) and sun, cut from the accent
++  // tile the way VODKA cuts its V. Inline SVG: the CSP allows no data: images.
++  const brandMark = `<svg class="brand-mark" xmlns="http://www.w3.org/2000/svg" viewBox="588 545 360 363" width="30" height="30" aria-hidden="true" data-tauri-drag-region><g class="mark" fill="var(--accent, #ff7412)"><mask id="arak-brand-cut" maskUnits="userSpaceOnUse" x="588" y="545" width="360" height="363"><rect x="588" y="545" width="360" height="363" fill="white"/><path fill="black" class="ink" d="M640 860V808H658V756H676V704H694V652H712V605H744V860ZM792 860V605H824V652H842V704H860V756H878V808H896V860ZM747 680A21 21 0 1 0 789 680A21 21 0 1 0 747 680Z"/></mask><path mask="url(#arak-brand-cut)" d="M588 630Q588 545 673 545H863Q948 545 948 630V823Q948 908 863 908H673Q588 908 588 823Z"/></g></svg>`
    app.innerHTML = `
      <div class="app-frame" id="app-frame">
        <div class="titlebar" data-tauri-drag-region>
-@@ -989,7 +990,7 @@ function mountShell(): void {
+@@ -989,7 +991,7 @@ function mountShell(): void {
        </div>
  
        <header class="top" data-tauri-drag-region>
@@ -3267,7 +3297,7 @@ index fca313f..abfb348 100644
          <nav class="nav" role="tablist" aria-label="${tx('Primary views')}">
            <span class="slab"></span>
            ${primary.map(id => `<button class="nv" id="tab-${id}" role="tab" data-tab="${id}" aria-controls="pane"
-@@ -998,16 +999,6 @@ function mountShell(): void {
+@@ -998,16 +1000,6 @@ function mountShell(): void {
            </button>`).join('')}
          </nav>
          <div class="grow" data-tauri-drag-region></div>
@@ -3320,3 +3350,30 @@ index 2c16e59..9e9bc69 100644
      }
      const error = state.profileError('profile-field:' + JSON.stringify([
        'invalid', 'settings.crowd_density', '"55%"', '"50%", "65%"',
+diff --git a/launcher/tests/theme-contrast.test.mjs b/launcher/tests/theme-contrast.test.mjs
+index 7457924..823682a 100644
+--- a/launcher/tests/theme-contrast.test.mjs
++++ b/launcher/tests/theme-contrast.test.mjs
+@@ -25,16 +25,19 @@ function readable(label, foreground, background) {
+   assert.ok(contrast >= 4.5, label + ' contrast ' + contrast.toFixed(2))
+ }
+ 
+-test('both pickers offer six named presets that need no saved overrides', () => {
++test('both pickers offer nine named presets: VODKA 0.8 six plus Zinc, Chalk and Ink', () => {
+   assert.deepEqual(PALETTE_PRESETS.map(({ id, name }) => [id, name]), [
+     ['ember', 'VODKA'], ['obsidian', 'Obsidian'], ['paper', 'Paper'],
+     ['vice', 'Vice'], ['ocean', 'Ocean'], ['leonida', 'Leonida'],
++    ['zinc', 'Zinc'], ['chalk', 'Chalk'], ['ink', 'Ink'],
+   ])
+-  for (const { id, tokens, scheme } of PALETTE_PRESETS) {
++  // Ink is Obsidian with its own saved colors, as in VODKA 0.7.
++  assert.equal(detectActivePreset(buildThemeForPreset('ink')), 'ink')
++  for (const { id, tokens, scheme } of PALETTE_PRESETS.filter(({ id }) => id !== 'ink')) {
+     const theme = buildThemeForPreset(id)
+     assert.deepEqual(theme, { preset: id, colors: {} })
+     assert.equal(detectActivePreset(theme), id)
+-    assert.equal(scheme, id === 'paper' ? 'light' : 'dark')
++    assert.equal(scheme, id === 'paper' || id === 'chalk' ? 'light' : 'dark')
+     assert.deepEqual(Object.keys(tokens).sort(), THEME_TOKENS.map(({ key }) => key).sort())
+     assert.deepEqual(resolveEffectiveTokens(theme), tokens)
+   }
