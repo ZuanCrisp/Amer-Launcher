@@ -12,8 +12,8 @@ name: Arak Bali
 #    ("Arak Bali.exe": name, icon, own updates, no donation links, Discord Rich Presence toggle), and
 #    the official, unmodified Rich Presence release pinned in rpc/pin.json is added under rpc/,
 #    and the official, unmodified Kerosene release pinned in trainer/pin.json under trainer/kerosene/.
-# 3. publish: release with the VODKA release description, newest as Latest; only the newest two
-#    releases are kept (publishing v0.7.8 deletes v0.7.6).
+# 3. publish: release with the VODKA release description, newest as Latest.
+# 4. prune: only the newest two releases are kept (publishing v0.7.8 deletes v0.7.6).
 on:
   schedule:
     - cron: "41 */6 * * *"
@@ -61,7 +61,7 @@ jobs:
       - name: Plan which VODKA releases to build
         id: vodka
         run: |
-          # Arak Bali keeps the newest $KEEP VODKA releases (same count as KEEP_RELEASES in publish).
+          # Arak Bali keeps the newest $KEEP VODKA releases (same count as KEEP_RELEASES in prune).
           # A release is (re)built when it is missing here or still has an old set of files.
           KEEP=2
           if [ -n "${{ inputs.tag }}" ]; then
@@ -389,8 +389,6 @@ jobs:
     env:
       TAG: ${{ matrix.tag }}
       GH_TOKEN: ${{ github.token }}
-      # Releases kept after a new Latest is published: the new one and the one before it.
-      KEEP_RELEASES: 2
     steps:
       - uses: actions/download-artifact@v4
         with:
@@ -427,23 +425,33 @@ jobs:
               --title "$title" --notes-file notes.md --latest="$latest"
           fi
 
+  prune:
+    # After every publish job (they run in parallel), and on runs that build nothing,
+    # so a release left over from a parallel publish is still removed.
+    name: keep the newest releases
+    needs: [plan, publish]
+    if: always() && needs.plan.result == 'success' && (needs.publish.result == 'success' || needs.publish.result == 'skipped')
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      # Releases kept: the newest and the one before it.
+      KEEP_RELEASES: 2
+    steps:
       - name: Keep only the newest releases
-        if: matrix.latest
         run: |
           # Example: v0.7.6 and v0.7.7 exist, v0.7.8 is published -> v0.7.6 and its tag are deleted.
-          gh release list --repo "$GITHUB_REPOSITORY" --limit 200 --json tagName --jq '.[].tagName' \
+          gh release list --repo "$GITHUB_REPOSITORY" --limit 200 --json tagName,isDraft --jq '.[] | select(.isDraft | not) | .tagName' \
             | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | sort -V > releases.txt
           echo "Releases: $(tr '\n' ' ' < releases.txt)"
           count=$(wc -l < releases.txt)
           if [ "$count" -le "$KEEP_RELEASES" ]; then echo "Nothing to remove."; exit 0; fi
           head -n $((count - KEEP_RELEASES)) releases.txt | while read -r old; do
-            [ "$old" = "$TAG" ] && continue
             echo "Deleting old release $old"
             gh release delete "$old" --repo "$GITHUB_REPOSITORY" --cleanup-tag --yes
           done
 
   report-failure:
-    needs: [plan, windows, linux, publish]
+    needs: [plan, windows, linux, publish, prune]
     if: failure()
     runs-on: ubuntu-latest
     env:
