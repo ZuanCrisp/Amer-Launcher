@@ -10,7 +10,7 @@ name: Arak Bali
 #      Arak-Bali-Setup.exe, arak-bali-win64.zip, arak-bali-linux-x86_64.tar.gz (when VODKA has one).
 #    vodka.exe and shader-replace are the official files, unchanged except the F9 overlay title in
 #    vodka.exe (VODKA -> ARAK: five bytes of one string, scripts/arak-bali/overlay_title.py); the launcher is rebuilt
-#    ("Arak Bali.exe": name, icon, own updates, no donation links, Discord Rich Presence toggle), and
+#    ("Arak Bali.exe": name, icon, own updates, Discord Rich Presence toggle), and
 #    the official, unmodified Rich Presence release pinned in rpc/pin.json is added under rpc/,
 #    and the official, unmodified Kerosene release pinned in trainer/pin.json under trainer/kerosene/.
 # 3. publish: release with the VODKA release description, newest as Latest.

@@ -22,12 +22,11 @@ def main() -> int:
 
 Based on the official VODKA {a.tag} release by skuza ([skuza-oss/vodka](https://github.com/skuza-oss/vodka/releases/tag/{a.tag})).
 `vodka.exe` and `shader-replace` are the official files; the only change in `vodka.exe` is the F9 overlay title (VODKA → ARAK, one text string, no code). The launcher is rebuilt.
-Maintained by [ZuanCrisp](https://github.com/ZuanCrisp).
+Maintained by [ZuanCrisp](https://github.com/ZuanCrisp). Not made or supported by skuza; please support VODKA: [Ko-fi](https://ko-fi.com/skuza) · [Fluxer](https://fluxer.gg/KWtkSeP9).
 
 **Arak Bali changes**
 - Launcher renamed to **Arak Bali** (`Arak Bali.exe`, Linux: `arak-bali-launcher`), new icon.
 - Updates come from this repository (ZuanCrisp/Arak-Bali).
-- Donation and community buttons removed from the sidebar.
 - New toggle **Settings → Game & Launcher → Discord Rich Presence (GTA VI)** (off by default). It starts the bundled,
   unmodified [michaelpopi1/GTA-VI-Rich-Presence](https://github.com/michaelpopi1/GTA-VI-Rich-Presence) {a.rpc_version}
   (`rpc/`) with the game and stops it when the game exits.

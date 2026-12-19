@@ -13,7 +13,14 @@ five bytes of one text string, no code ([`scripts/arak-bali/overlay_title.py`](s
 The launcher is rebuilt.
 
 **This repository and its releases contain no game files, game code, game assets, saves or caches.**
-Supply your own copy of the title. Not affiliated with the game's developer or publisher, or with skuza.
+Supply your own copy of the title. Not affiliated with the game's developer or publisher. Arak Bali is an
+independent fan build: it is not made, endorsed or supported by skuza or the VODKA contributors, so please report
+Arak Bali problems here, not to VODKA.
+
+## Support VODKA
+
+All the hard work, the runtime that makes the game run, is VODKA's. If Arak Bali is useful to you, please support
+skuza: [☕ Ko-fi](https://ko-fi.com/skuza) · [💬 VODKA on Fluxer](https://fluxer.gg/KWtkSeP9).
 
 ## What is different from VODKA
 
@@ -22,11 +29,10 @@ Supply your own copy of the title. Not affiliated with the game's developer or p
 | Launcher | `vodka-launcher.exe` | `Arak Bali.exe` (Linux: `arak-bali-launcher`), new name and icon |
 | Runtime (`vodka.exe`, `shader-replace`) | official | **the same official files**; only the F9 overlay title reads ARAK |
 | Logo and themes | VODKA "V", 6 themes | Arak Bali gate, 9 themes (VODKA 0.8's six plus Zinc, Chalk and Ink from 0.7) |
-| Updates | skuza-oss/vodka + mirror | this repository only |
+| Updates | skuza-oss/vodka + mirror | this repository, so the launcher always matches the bundled runtime |
 | Data folder (saves, `settings.ini`, shader cache, launcher settings) | `%APPDATA%\app.skuza.vodka` | **the same folder**: switching from VODKA keeps everything |
-| Sidebar | Fluxer and Ko-fi buttons | removed |
-| Discord Rich Presence | – | **Settings → Game & Launcher → Discord Rich Presence (GTA VI)** |
-| Trainer / mod menu | – | **Settings → Game & Launcher → Kerosene trainer (mod menu)**, F4 in game |
+| Discord Rich Presence | – | **Settings → Game → General → Discord Rich Presence (GTA VI)** |
+| Trainer / mod menu | – | **Settings → Game → General → Kerosene trainer (mod menu)**, F4 in game |
 
 Discord Rich Presence is the official, unmodified release of
 [michaelpopi1/GTA-VI-Rich-Presence](https://github.com/michaelpopi1/GTA-VI-Rich-Presence)
@@ -48,12 +54,12 @@ Every [release](https://github.com/ZuanCrisp/Arak-Bali/releases/latest) has the 
 | --- | --- | --- |
 | `Arak-Bali-Setup.exe` | `VODKA-Setup.exe` | Windows installer, per user, no administrator rights |
 | `arak-bali-win64.zip` | `vodka-win64.zip` | Windows portable: extract and run `Arak Bali.exe` |
-| `arak-bali-linux-x86_64.tar.gz` | `vodka-linux-x86_64.tar.gz` | Linux (only when that VODKA release has one; v0.7.6 has none) |
+| `arak-bali-linux-x86_64.tar.gz` | `vodka-linux-x86_64.tar.gz` | Linux (only when that VODKA release has one) |
 | `SHA256SUMS.txt` | `SHA256SUMS.txt` | hashes, e.g. `Get-FileHash -Algorithm SHA256 .\arak-bali-win64.zip` |
 
 Requirements and game setup are the same as VODKA: see [README-VODKA.md](README-VODKA.md).
 
-## Automatic updates
+## Building releases
 
 Everything runs in one workflow, **Arak Bali** (`.github/workflows/arak-bali.yml`), started by hand only
 (Actions → Arak Bali → Run workflow; it has no schedule):
@@ -66,8 +72,8 @@ Everything runs in one workflow, **Arak Bali** (`.github/workflows/arak-bali.yml
 - When Michael publishes a new Rich Presence release it updates `rpc/pin.json` and rebuilds the newest release.
 - When Kerosene publishes a new release (checked against Kerosene's own SHA-256 list) it updates `trainer/pin.json`
   and rebuilds the newest release.
-- **Only two releases are kept**: publishing v0.7.8 as Latest deletes v0.7.6 (release and tag), leaving v0.7.7 and
-  v0.7.8. Change `KEEP_RELEASES` in the workflow to keep more.
+- **Only two releases are kept**: publishing a new Latest deletes the oldest (release and tag).
+  Change `KEEP_RELEASES` in the workflow to keep more.
 - **Release descriptions** are the official VODKA release descriptions, unchanged; titles say Arak Bali instead of VODKA.
 - Run it by hand with a tag to build only that release, or tick **Rebuild** to rebuild releases that are up to date.
 
@@ -75,7 +81,7 @@ Everything runs in one workflow, **Arak Bali** (`.github/workflows/arak-bali.yml
 
 | Path | Contents |
 | --- | --- |
-| everything from VODKA | VODKA v0.7.7 source with the Arak Bali launcher changes applied |
+| everything from VODKA | VODKA v0.7.7 source with the Arak Bali launcher changes applied (for reference; releases use the patches) |
 | `patches/<tag>.patch` | the launcher changes for each upstream tag (what CI applies) |
 | `rpc/pin.json` | the pinned official Rich Presence release and its SHA-256 |
 | `trainer/pin.json` | the pinned official Kerosene release and its SHA-256 |
@@ -88,7 +94,7 @@ Everything runs in one workflow, **Arak Bali** (`.github/workflows/arak-bali.yml
 | --- | --- |
 | [ZuanCrisp](https://github.com/ZuanCrisp) | Maintainer: Arak Bali concept, branding and releases |
 | Claude (Anthropic) | Launcher patches, release and auto-update workflows |
-| [skuza](https://github.com/skuza-oss/vodka) and VODKA contributors | VODKA, the runtime and launcher Arak Bali is built on |
+| [skuza](https://github.com/skuza-oss/vodka) and VODKA contributors | VODKA: the runtime and launcher Arak Bali is built on, and all of the work that makes the game run |
 | [michaelpopi1](https://github.com/michaelpopi1/GTA-VI-Rich-Presence) | GTA VI Discord Rich Presence |
 | [ACDevkit and the Kerosene contributors](https://github.com/ACDevkit/Kerosene) | Kerosene trainer (built on [ViceHook](https://github.com/0x000NULL/vicehook)) |
 
