@@ -31,7 +31,9 @@ Maintained by [ZuanCrisp](https://github.com/ZuanCrisp). Not made or supported b
   unmodified [michaelpopi1/GTA-VI-Rich-Presence](https://github.com/michaelpopi1/GTA-VI-Rich-Presence) {a.rpc_version}
   (`rpc/`) with the game and stops it when the game exits.
 - Optional **Kerosene trainer** (story-mode mod menu, F4 in game) and, on Windows, **TrueKeys** (native keyboard and
-  mouse, [FiveNine/truekeys](https://github.com/FiveNine/truekeys)) with a **Key bindings** editor; both off by default.
+  mouse, [FiveNine/truekeys](https://github.com/FiveNine/truekeys)) with a **Key bindings** editor and **VI Emotes**
+  (emote wheel on VISE; its package is downloaded from [VI-Emotes](https://github.com/skicarver522/VI-Emotes) on first
+  Play); all off by default.
 
 **Downloads**
 - `Arak-Bali-Setup.exe`: per-user Windows installer (no administrator rights), installs to `%LOCALAPPDATA%\\Arak Bali`.

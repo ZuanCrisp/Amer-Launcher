@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import json
 import re
 import shutil
 import sys
@@ -28,6 +29,43 @@ TRAINER_DIR = "trainer/kerosene"
 TRAINER_REQUIRED = {"bin/xinput1_4.dll", "mods/ViceHook.dll", "mods/Kerosene.asi", "licenses/Kerosene-LICENSE.txt"}
 SAFE_NAME = re.compile(r"[A-Za-z0-9_.-]+")
 TRUEKEYS_DIR = "trainer/truekeys"
+VISE_DIR = "trainer/vise"
+VISE_REQUIRED = {"Install-VISE.cmd", "xinput1_4.dll", "vise_core.dll", "vise-bundle.json", "SHA256SUMS.txt"}
+EMOTES_PIN = "trainer/vi-emotes/pin.json"
+
+
+def add_vise(zip_path: Path, dest: Path) -> int:
+    """Unpack the official VISE-Runner-Bundle-<v>-windows-x64.zip (one top folder) byte for byte into dest,
+    checked against the bundle's own SHA256SUMS.txt."""
+    with zipfile.ZipFile(zip_path) as z:
+        names = [n for n in z.namelist() if not n.endswith("/")]
+        tops = {n.split("/", 1)[0] for n in names}
+        if len(tops) != 1 or any("/" not in n for n in names):
+            sys.exit("unexpected VISE bundle layout")
+        files = {n.split("/", 1)[1]: n for n in names}
+        for rel in files:
+            parts = rel.split("/")
+            if any(not SAFE_NAME.fullmatch(p) or p.endswith(".") or (p.startswith(".") and p != ".disabled") for p in parts):
+                sys.exit(f"unexpected VISE bundle entry: {rel}")
+        missing = VISE_REQUIRED - set(files)
+        if missing:
+            sys.exit(f"VISE bundle is missing {sorted(missing)}")
+        sums = {}
+        for line in z.read(files["SHA256SUMS.txt"]).decode("utf-8").splitlines():
+            if line.strip():
+                h, rel = line.split(None, 1)
+                sums[rel.strip().lstrip("*")] = h.lower()
+        for rel, n in files.items():
+            data = z.read(n)
+            if rel != "SHA256SUMS.txt" and sums.get(rel) not in (None, hashlib.sha256(data).hexdigest()):
+                sys.exit(f"VISE bundle file {rel} does not match its SHA256SUMS.txt")
+            out = dest / rel
+            out.parent.mkdir(parents=True, exist_ok=True)
+            out.write_bytes(data)
+        for rel in ("xinput1_4.dll", "vise_core.dll", "Install-VISE.cmd"):
+            if rel not in sums:
+                sys.exit(f"VISE bundle SHA256SUMS.txt does not list {rel}")
+    return len(files)
 TRUEKEYS_REQUIRED = {"truekeys.exe", "truekeys.dll", "LICENSE.txt", "THIRD-PARTY.txt"}
 
 
@@ -72,6 +110,8 @@ def main() -> int:
     ap.add_argument("--rpc-zip", type=Path, required=True, help="official gta6-discord-rpc-windows-x64.zip")
     ap.add_argument("--kerosene-zip", type=Path, required=True, help="official Kerosene-<version>-larp.zip")
     ap.add_argument("--truekeys-zip", type=Path, required=True, help="official truekeys-<version>-windows.zip")
+    ap.add_argument("--vise-zip", type=Path, required=True, help="official VISE-Runner-Bundle-<version>-windows-x64.zip")
+    ap.add_argument("--emotes-pin", type=Path, required=True, help="vi-emotes/pin.json (the launcher downloads VI Emotes)")
     ap.add_argument("--readme", type=Path, required=True)
     ap.add_argument("--out", type=Path, required=True)
     a = ap.parse_args()
@@ -106,6 +146,13 @@ def main() -> int:
     print(f"Kerosene trainer: {count} files under {TRAINER_DIR}/")
     count = add_truekeys(a.truekeys_zip, stage / TRUEKEYS_DIR)
     print(f"TrueKeys: {count} files under {TRUEKEYS_DIR}/")
+    count = add_vise(a.vise_zip, stage / VISE_DIR)
+    print(f"VISE: {count} files under {VISE_DIR}/")
+    pin = json.loads(a.emotes_pin.read_text())
+    if not all(k in pin for k in ("repo", "version", "asset", "sha256", "size")):
+        sys.exit("vi-emotes/pin.json is incomplete")
+    (stage / EMOTES_PIN).parent.mkdir(parents=True, exist_ok=True)
+    (stage / EMOTES_PIN).write_bytes(a.emotes_pin.read_bytes())
 
     a.out.mkdir(parents=True, exist_ok=True)
     zpath = a.out / "arak-bali-win64.zip"
@@ -119,7 +166,8 @@ def main() -> int:
         names = set(z.namelist())
     for required in ["vodka.exe", LAUNCHER, "rpc/gta6_rpc.exe", "rpc/config.json",
                      *(f"{TRAINER_DIR}/{n}" for n in sorted(TRAINER_REQUIRED)),
-                     *(f"{TRUEKEYS_DIR}/{n}" for n in sorted(TRUEKEYS_REQUIRED))]:
+                     *(f"{TRUEKEYS_DIR}/{n}" for n in sorted(TRUEKEYS_REQUIRED)),
+                     *(f"{VISE_DIR}/{n}" for n in sorted(VISE_REQUIRED)), EMOTES_PIN]:
         if required not in names:
             sys.exit(f"zip is missing {required}")
     if "vodka-launcher.exe" in names or any("\\" in n for n in names):

@@ -9,7 +9,9 @@
 3. Download the official GTA VI Rich Presence package pinned in rpc/pin.json and check it.
    Download the official Kerosene trainer release pinned in trainer/pin.json and check it
    against the pin and Kerosene's own published SHA-256 list. Windows: download the official
-   TrueKeys release pinned in truekeys/pin.json and check it.
+   TrueKeys release pinned in truekeys/pin.json and the official VISE runner bundle pinned in
+   vise/pin.json, and check them. (VI Emotes itself is not downloaded here: the launcher fetches
+   the release pinned in vi-emotes/pin.json on the player's PC.)
 4. Read the build ID from the official vodka.exe so the launcher can be paired with it.
 5. Windows: rebrand the F9 overlay in the unpacked vodka.exe (overlay_title.py: title VODKA -> ARAK,
    V logo -> Arak Bali gate; data only, no code). Linux does it in package_linux.py.
@@ -156,6 +158,13 @@ def main() -> int:
         if sha256(tkzip) != tk["sha256"].lower():
             sys.exit(f"{tk['asset']} SHA-256 does not match truekeys/pin.json")
         env["TRUEKEYS_VERSION"] = tk["version"]
+        # Official VISE runner bundle (VI Emotes runs on it), pinned in vise/pin.json.
+        vs = json.loads((repo / "vise" / "pin.json").read_text())
+        vzip = download(f"https://github.com/{vs['repo']}/releases/download/{vs['version']}/{vs['asset']}",
+                        dl / "vise-windows.zip")
+        if sha256(vzip) != vs["sha256"].lower():
+            sys.exit(f"{vs['asset']} SHA-256 does not match vise/pin.json")
+        env["VISE_VERSION"] = vs["version"]
     if path := os.environ.get("GITHUB_ENV"):
         with open(path, "a", encoding="utf-8") as f:
             f.writelines(f"{k}={v}\n" for k, v in env.items())

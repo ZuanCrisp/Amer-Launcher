@@ -1465,10 +1465,10 @@ zL2iSm#(X^5>Wl+p#z$-=1h>$Wf!(QF>`lDypZ9Mk*YLGB`Z6RsI{*yEyoj<W^FEF3
 cKk>{0*yWGN<_yXfGZA2P=8{1P(c$6$0Kk>ivH$=8
 
 diff --git a/launcher/src-tauri/src/config.rs b/launcher/src-tauri/src/config.rs
-index 3fd3e40..a3f1704 100644
+index 3fd3e40..aca2e3e 100644
 --- a/launcher/src-tauri/src/config.rs
 +++ b/launcher/src-tauri/src/config.rs
-@@ -118,6 +118,12 @@ pub struct LaunchOptions {
+@@ -118,6 +118,14 @@ pub struct LaunchOptions {
      pub dstorage_cache_gb: Option<u64>,
      pub use_mfg_unlocker: bool,
      pub mfg_unlocker: PathBuf,
@@ -1478,40 +1478,45 @@ index 3fd3e40..a3f1704 100644
 +    pub kerosene_trainer: bool,
 +    /// Arak Bali: install the bundled TrueKeys (native keyboard and mouse) in the game folder on Play.
 +    pub true_keys: bool,
++    /// Arak Bali: install VISE and download VI Emotes (emote wheel) beside the runner on Play.
++    pub vi_emotes: bool,
  }
  
  impl LaunchOptions {
-@@ -135,6 +141,9 @@ impl LaunchOptions {
+@@ -135,6 +143,10 @@ impl LaunchOptions {
              auto_minimize: defaults.auto_minimize,
              auto_runtimes: defaults.auto_runtimes,
              gpu_crash_diagnostics: defaults.gpu_crash_diagnostics,
 +            discord_rpc: defaults.discord_rpc,
 +            kerosene_trainer: defaults.kerosene_trainer,
 +            true_keys: defaults.true_keys,
++            vi_emotes: defaults.vi_emotes,
              ..self.clone()
          }
      }
-@@ -152,6 +161,9 @@ impl LaunchOptions {
+@@ -152,6 +164,10 @@ impl LaunchOptions {
              auto_minimize: local.auto_minimize,
              auto_runtimes: local.auto_runtimes,
              gpu_crash_diagnostics: local.gpu_crash_diagnostics,
 +            discord_rpc: local.discord_rpc,
 +            kerosene_trainer: local.kerosene_trainer,
 +            true_keys: local.true_keys,
++            vi_emotes: local.vi_emotes,
              ..self.clone()
          }
      }
-@@ -196,6 +208,9 @@ impl Default for LaunchOptions {
+@@ -196,6 +212,10 @@ impl Default for LaunchOptions {
              dstorage_cache_gb: None,
              use_mfg_unlocker: true,
              mfg_unlocker: PathBuf::new(),
 +            discord_rpc: false,
 +            kerosene_trainer: false,
 +            true_keys: false,
++            vi_emotes: false,
          }
      }
  }
-@@ -515,7 +530,9 @@ fn check_runner_names(path: &Path, resolved: Option<&Path>) -> Result<()> {
+@@ -515,7 +535,9 @@ fn check_runner_names(path: &Path, resolved: Option<&Path>) -> Result<()> {
                  "Check the VODKA core in Settings → Launcher → Folders."
              );
              ensure!(
@@ -1522,7 +1527,7 @@ index 3fd3e40..a3f1704 100644
                      && !name.eq_ignore_ascii_case("larp-launcher.exe"),
                  LAUNCHER
              );
-@@ -645,6 +662,7 @@ mod tests {
+@@ -645,6 +667,7 @@ mod tests {
          assert!(check_runner_names(game, Some(alias)).is_err());
          assert!(check_runner_names(alias, Some(launcher)).is_err());
          assert!(check_runner_names(launcher, None).is_err());
@@ -1670,6 +1675,434 @@ index 0000000..ac9d5f8
 +            note(format!("Discord Rich Presence needs python3 to run {}: {error}", script.display()));
 +            None
 +        }
++    }
++}
+diff --git a/launcher/src-tauri/src/emotes.rs b/launcher/src-tauri/src/emotes.rs
+new file mode 100644
+index 0000000..ffb637c
+--- /dev/null
++++ b/launcher/src-tauri/src/emotes.rs
+@@ -0,0 +1,422 @@
++//! Arak Bali Launcher: optional VI Emotes (emote wheel), on VISE.
++//!
++//! VI Emotes (skicarver522/VI-Emotes, MIT code) needs VISE (letilav0/VISE,
++//! MIT), the script extender it runs on. `trainer/vise/` beside the launcher
++//! holds the official, unmodified VISE runner bundle; VISE's own installer
++//! (`Install-VISE.cmd /install <folder> --menu=…`) puts it beside vodka.exe,
++//! with Kerosene through VISE when the Kerosene trainer is on too.
++//!
++//! The VI Emotes package itself (its music and dance clips) is not part of
++//! Arak Bali's release: the first time the player plays with **VI Emotes** on,
++//! the launcher downloads the release pinned in `trainer/vi-emotes/pin.json`
++//! from VI Emotes' own GitHub release, checks its SHA-256 and unpacks it beside
++//! vodka.exe, the way its README describes. Turning it off removes the files it
++//! unpacked (unless the player changed them) and runs VISE's uninstaller.
++//! `arak-bali/vi-emotes.json` in the data folder records what was installed.
++//! Every outcome goes to the launcher log; nothing blocks play.
++
++use std::collections::BTreeMap;
++use std::fs;
++use std::io::{Read, Write};
++use std::path::{Path, PathBuf};
++use std::time::Duration;
++
++use anyhow::{Context, Result};
++use serde::{Deserialize, Serialize};
++use sha2::{Digest, Sha256};
++
++/// The official VISE runner bundle, unpacked, beside the launcher.
++const VISE_DIR: &str = "trainer/vise";
++/// The pinned VI Emotes release (metadata only) beside the launcher.
++const PIN: &str = "trainer/vi-emotes/pin.json";
++const STATE_DIR: &str = "arak-bali";
++const STATE: &str = "vi-emotes.json";
++/// Player settings VI Emotes reads at every emote: never overwritten once there.
++const KEEP: [&str; 1] = ["plugins/vi-emotes-pose.ini"];
++
++#[derive(Debug, Deserialize)]
++struct Pin {
++    repo: String,
++    version: String,
++    asset: String,
++    sha256: String,
++    size: u64,
++}
++
++#[derive(Debug, Default, Serialize, Deserialize, PartialEq)]
++#[serde(rename_all = "camelCase")]
++struct State {
++    /// The folder holding vodka.exe that VISE and VI Emotes went into.
++    root: PathBuf,
++    /// The `--menu` VISE was installed with: `kerosene` or `vise`.
++    vise_menu: String,
++    /// The VI Emotes release unpacked, empty before it is.
++    version: String,
++    /// The files VI Emotes put there, relative to `root`, with their SHA-256.
++    files: BTreeMap<String, String>,
++}
++
++fn launcher_dir() -> Result<PathBuf> {
++    let exe = std::env::current_exe().context("cannot locate the launcher")?;
++    Ok(exe.parent().context("cannot locate the launcher folder")?.to_owned())
++}
++
++fn state_dir(data_dir: &Path) -> Result<PathBuf> {
++    Ok(crate::config::data_dir(data_dir)?.join(STATE_DIR))
++}
++
++fn read_state(dir: &Path) -> Option<State> {
++    fs::read(dir.join(STATE)).ok().and_then(|bytes| serde_json::from_slice(&bytes).ok())
++}
++
++fn write_state(dir: &Path, state: Option<&State>) -> Result<()> {
++    let path = dir.join(STATE);
++    match state {
++        Some(state) => {
++            fs::create_dir_all(dir).with_context(|| format!("Creating {}", dir.display()))?;
++            fs::write(&path, serde_json::to_vec_pretty(state)?).with_context(|| format!("Writing {}", path.display()))
++        }
++        None if path.exists() => fs::remove_file(&path).with_context(|| format!("Removing {}", path.display())),
++        None => Ok(()),
++    }
++}
++
++/// Whether VISE is in `root` (its core beside vodka.exe).
++pub(crate) fn vise_present(root: &Path) -> bool {
++    root.join("vise_core.dll").is_file()
++}
++
++/// Installs (`enabled`) or removes VISE and VI Emotes beside vodka.exe (`root`)
++/// for this play session. `kerosene`: the Kerosene trainer toggle, which then
++/// runs through VISE.
++pub(crate) fn apply(enabled: bool, kerosene: bool, root: &Path, data_dir: &Path, mut note: impl FnMut(String)) {
++    let result = (|| -> Result<()> {
++        let dir = state_dir(data_dir)?;
++        let state = read_state(&dir);
++        if !enabled {
++            if let Some(state) = state {
++                remove(state, &dir, &mut note)?;
++            }
++            return Ok(());
++        }
++        anyhow::ensure!(cfg!(windows), "VI Emotes is only bundled for Windows");
++        let menu = if kerosene { "kerosene" } else { "vise" };
++        let mut state = match state {
++            Some(s) if s.root == root => s,
++            Some(old) => {
++                remove(old, &dir, &mut note)?;
++                State::default()
++            }
++            None => State::default(),
++        };
++        if state.vise_menu != menu || !vise_present(root) {
++            if vise_present(root) && !state.vise_menu.is_empty() {
++                vise_installer(&["/uninstall"], root, &mut note)?;
++            }
++            vise_installer(&["/install", &format!("--menu={menu}")], root, &mut note)?;
++            state.root = root.to_owned();
++            state.vise_menu = menu.to_owned();
++            write_state(&dir, Some(&state))?;
++        }
++        let pin = read_pin()?;
++        let complete = state.version == pin.version && state.files.keys().all(|rel| root.join(rel).is_file());
++        if !complete {
++            let zip = download(&pin, &dir, &mut note)?;
++            let unpacked = unpack(&zip, root, &state.files);
++            let _ = fs::remove_file(&zip);
++            state.files = unpacked?;
++            state.version = pin.version.clone();
++            write_state(&dir, Some(&state))?;
++            note(format!("VI Emotes {}: {} files in place.", pin.version, state.files.len()));
++        }
++        note(format!(
++            "VI Emotes is on: hold B (or D-pad left + R3) in the game for the emote wheel. Settings: Insert → Extensions & Custom Menus → VI Emotes.{}",
++            if kerosene { " Kerosene runs through VISE (F4)." } else { "" }
++        ));
++        Ok(())
++    })();
++    if let Err(error) = result {
++        note(format!("VI Emotes: {error:#}. Playing without it."));
++    }
++}
++
++fn remove(state: State, dir: &Path, note: &mut impl FnMut(String)) -> Result<()> {
++    let root = &state.root;
++    let mut kept = 0;
++    let mut parents = std::collections::BTreeSet::new();
++    for (rel, sha) in &state.files {
++        let path = root.join(rel);
++        match file_sha256(&path) {
++            Ok(Some(now)) if &now == sha => {
++                fs::remove_file(&path).with_context(|| format!("Removing {}", path.display()))?;
++            }
++            Ok(Some(_)) => kept += 1,
++            _ => {}
++        }
++        let mut parent = Path::new(rel).parent();
++        while let Some(p) = parent.filter(|p| !p.as_os_str().is_empty()) {
++            parents.insert(p.to_owned());
++            parent = p.parent();
++        }
++    }
++    // Deepest first; only folders left empty go.
++    let mut parents: Vec<_> = parents.into_iter().collect();
++    parents.sort_by_key(|p| std::cmp::Reverse(p.components().count()));
++    for p in parents {
++        let _ = fs::remove_dir(root.join(p));
++    }
++    if root.is_dir() && vise_present(root) && cfg!(windows) {
++        vise_installer(&["/uninstall"], root, note)?;
++    }
++    write_state(dir, None)?;
++    note(format!(
++        "VI Emotes is off: its files and VISE are removed{}.",
++        if kept > 0 { format!(" ({kept} file(s) you changed were kept)") } else { String::new() }
++    ));
++    Ok(())
++}
++
++fn read_pin() -> Result<Pin> {
++    let path = launcher_dir()?.join(PIN);
++    let pin: Pin = serde_json::from_slice(&fs::read(&path).with_context(|| {
++        format!("{} is missing. Reinstall Arak Bali from its release", path.display())
++    })?)?;
++    anyhow::ensure!(
++        pin.sha256.len() == 64
++            && pin.asset.ends_with(".zip")
++            && pin.asset.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b, b'.' | b'-' | b'_'))
++            && pin.repo.split('/').count() == 2,
++        "{} is not valid",
++        path.display()
++    );
++    Ok(pin)
++}
++
++/// Runs VISE's own installer (from the bundled runner bundle) on `root`, without a window.
++fn vise_installer(args: &[&str], root: &Path, note: &mut impl FnMut(String)) -> Result<()> {
++    let bundle = launcher_dir()?.join(VISE_DIR);
++    let script = bundle.join("Install-VISE.cmd");
++    anyhow::ensure!(
++        script.is_file() && bundle.join("vise_core.dll").is_file() && bundle.join("xinput1_4.dll").is_file(),
++        "the bundled VISE in {} is incomplete. Reinstall Arak Bali from its release",
++        bundle.display()
++    );
++    let mut command = std::process::Command::new("cmd.exe");
++    command.arg("/d").arg("/c").arg(&script).arg(args[0]).arg(root).args(&args[1..]).current_dir(&bundle);
++    #[cfg(windows)]
++    {
++        use std::os::windows::process::CommandExt;
++        command.creation_flags(0x0800_0000); // CREATE_NO_WINDOW
++    }
++    let output = command.output().context("Starting VISE's installer")?;
++    let text = String::from_utf8_lossy(&output.stdout);
++    let lines: Vec<&str> = text.lines().map(str::trim).filter(|l| !l.is_empty()).collect();
++    for line in lines.iter().rev().take(6).rev() {
++        note(format!("VISE: {line}"));
++    }
++    match output.status.code() {
++        Some(0) => Ok(()),
++        Some(4) if args[0] == "/uninstall" => Ok(()),
++        Some(3) => anyhow::bail!("VISE's installer says the game is still running; close it and press Play again"),
++        code => {
++            let err = String::from_utf8_lossy(&output.stderr);
++            let detail = err.lines().map(str::trim).find(|l| !l.is_empty()).unwrap_or("see the lines above");
++            anyhow::bail!("VISE's installer failed (exit code {}): {detail}", code.unwrap_or(-1))
++        }
++    }
++}
++
++fn file_sha256(path: &Path) -> Result<Option<String>> {
++    let mut file = match fs::File::open(path) {
++        Ok(file) => file,
++        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(None),
++        Err(error) => return Err(error).with_context(|| format!("Reading {}", path.display())),
++    };
++    let mut hasher = Sha256::new();
++    std::io::copy(&mut file, &mut hasher)?;
++    Ok(Some(format!("{:x}", hasher.finalize())))
++}
++
++/// GitHub release downloads only, over HTTPS, to the end of their redirects.
++fn allowed_host(url: &reqwest::Url) -> bool {
++    url.scheme() == "https"
++        && url.port().is_none()
++        && matches!(
++            url.host_str(),
++            Some("github.com" | "objects.githubusercontent.com" | "release-assets.githubusercontent.com")
++        )
++}
++
++/// Downloads the pinned release into the data folder and checks its SHA-256.
++fn download(pin: &Pin, dir: &Path, note: &mut impl FnMut(String)) -> Result<PathBuf> {
++    let downloads = dir.join("downloads");
++    fs::create_dir_all(&downloads).with_context(|| format!("Creating {}", downloads.display()))?;
++    let zip = downloads.join(&pin.asset);
++    if file_sha256(&zip)?.as_deref() == Some(pin.sha256.as_str()) {
++        return Ok(zip);
++    }
++    let url = format!("https://github.com/{}/releases/download/{}/{}", pin.repo, pin.version, pin.asset);
++    note(format!(
++        "VI Emotes {}: downloading {} MB from github.com/{} (first time only; the game starts when it is done).",
++        pin.version,
++        pin.size / 1_000_000,
++        pin.repo
++    ));
++    let client = reqwest::blocking::Client::builder()
++        .https_only(true)
++        .redirect(reqwest::redirect::Policy::custom(|attempt| {
++            if attempt.previous().len() < 5 && allowed_host(attempt.url()) {
++                attempt.follow()
++            } else {
++                attempt.error("unexpected download redirect")
++            }
++        }))
++        .connect_timeout(Duration::from_secs(20))
++        .timeout(Duration::from_secs(60 * 60))
++        .user_agent("ArakBali-Launcher")
++        .build()?;
++    let mut response = client.get(&url).send().and_then(|r| r.error_for_status()).context("Downloading VI Emotes")?;
++    let part = downloads.join(format!("{}.part", pin.asset));
++    let mut out = fs::File::create(&part).with_context(|| format!("Creating {}", part.display()))?;
++    let mut hasher = Sha256::new();
++    let mut buf = vec![0u8; 1 << 20];
++    let (mut done, mut shown) = (0u64, 0u64);
++    loop {
++        let n = response.read(&mut buf).context("Downloading VI Emotes")?;
++        if n == 0 {
++            break;
++        }
++        out.write_all(&buf[..n])?;
++        hasher.update(&buf[..n]);
++        done += n as u64;
++        anyhow::ensure!(done <= pin.size, "the download is larger than the pinned release");
++        if done * 10 / pin.size.max(1) > shown {
++            shown = done * 10 / pin.size.max(1);
++            note(format!("VI Emotes: {} of {} MB", done / 1_000_000, pin.size / 1_000_000));
++        }
++    }
++    out.flush()?;
++    drop(out);
++    let sha = format!("{:x}", hasher.finalize());
++    if sha != pin.sha256 {
++        let _ = fs::remove_file(&part);
++        anyhow::bail!("the download does not match the pinned SHA-256; nothing was installed");
++    }
++    fs::rename(&part, &zip).with_context(|| format!("Saving {}", zip.display()))?;
++    Ok(zip)
++}
++
++/// Plain relative names only: no `..`, no drive or root, no Win32 aliases.
++fn safe_relative(rel: &str) -> bool {
++    !rel.is_empty()
++        && !rel.starts_with('/')
++        && rel.split('/').all(|part| {
++            !part.is_empty()
++                && part != "."
++                && part != ".."
++                && !part.ends_with('.')
++                && !part.ends_with(' ')
++                && part.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b, b'_' | b'-' | b'.' | b' ' | b'(' | b')' | b'\''))
++        })
++}
++
++/// Unpacks the release beside vodka.exe. Only `plugins/`, `scripts/` and `vi_emotes/`
++/// are accepted, as its README lays out. Returns every file written with its SHA-256.
++fn unpack(zip: &Path, root: &Path, before: &BTreeMap<String, String>) -> Result<BTreeMap<String, String>> {
++    let mut archive = zip::ZipArchive::new(fs::File::open(zip)?).context("Opening the VI Emotes package")?;
++    let mut files = BTreeMap::new();
++    for i in 0..archive.len() {
++        let mut entry = archive.by_index(i)?;
++        let name = entry.name().replace('\\', "/");
++        if entry.is_dir() {
++            continue;
++        }
++        anyhow::ensure!(
++            safe_relative(&name)
++                && ["plugins/", "scripts/", "vi_emotes/"].iter().any(|top| name.starts_with(top))
++                && !name.to_ascii_lowercase().starts_with("plugins/vise")
++                && !name.to_ascii_lowercase().ends_with(".dll"),
++            "unexpected file in the VI Emotes package: {name}"
++        );
++        let dest = root.join(&name);
++        // Keep the player's own tuning file.
++        if KEEP.contains(&name.as_str()) && dest.is_file() {
++            if let Some(sha) = file_sha256(&dest)? {
++                if before.get(&name) != Some(&sha) {
++                    continue;
++                }
++            }
++        }
++        if let Some(parent) = dest.parent() {
++            fs::create_dir_all(parent).with_context(|| format!("Creating {}", parent.display()))?;
++        }
++        let mut out = fs::File::create(&dest).with_context(|| format!("Writing {}", dest.display()))?;
++        let mut hasher = Sha256::new();
++        let mut buf = vec![0u8; 1 << 16];
++        loop {
++            let n = entry.read(&mut buf)?;
++            if n == 0 {
++                break;
++            }
++            out.write_all(&buf[..n])?;
++            hasher.update(&buf[..n]);
++        }
++        files.insert(name, format!("{:x}", hasher.finalize()));
++    }
++    anyhow::ensure!(files.contains_key("plugins/vi-emotes-pose.asi"), "the VI Emotes package has no plugins/vi-emotes-pose.asi");
++    Ok(files)
++}
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++
++    #[test]
++    fn only_plain_relative_names_are_safe() {
++        assert!(safe_relative("scripts/vi_emotes/rdr/6foot7foot/loop.wav"));
++        assert!(safe_relative("vi_emotes/ui/fn/fonts/Burbank Big.otf"));
++        for bad in ["../vodka.exe", "/abs", "scripts//x", "scripts/x.", "C:/x", "scripts/x:stream", "a/./b"] {
++            assert!(!safe_relative(bad), "{bad}");
++        }
++    }
++
++    #[test]
++    fn downloads_stay_on_github() {
++        for good in [
++            "https://github.com/a/b/releases/download/v1/x.zip",
++            "https://objects.githubusercontent.com/x",
++            "https://release-assets.githubusercontent.com/x",
++        ] {
++            assert!(allowed_host(&reqwest::Url::parse(good).unwrap()), "{good}");
++        }
++        for bad in ["http://github.com/x", "https://example.com/x", "https://github.com:444/x"] {
++            assert!(!allowed_host(&reqwest::Url::parse(bad).unwrap()), "{bad}");
++        }
++    }
++
++    #[test]
++    fn unpack_takes_the_readme_layout_and_keeps_a_changed_ini() {
++        let dir = tempfile::tempdir().unwrap();
++        let zip_path = dir.path().join("e.zip");
++        {
++            let mut w = zip::ZipWriter::new(fs::File::create(&zip_path).unwrap());
++            let opts = zip::write::SimpleFileOptions::default();
++            for (name, body) in [
++                ("plugins/vi-emotes-pose.asi", "asi"),
++                ("plugins/vi-emotes-pose.ini", "default"),
++                ("scripts/vi_emotes.luau", "lua"),
++            ] {
++                w.start_file(name, opts).unwrap();
++                w.write_all(body.as_bytes()).unwrap();
++            }
++            w.finish().unwrap();
++        }
++        let root = dir.path().join("root");
++        let first = unpack(&zip_path, &root, &BTreeMap::new()).unwrap();
++        assert_eq!(first.len(), 3);
++        fs::write(root.join("plugins/vi-emotes-pose.ini"), "mine").unwrap();
++        let second = unpack(&zip_path, &root, &first).unwrap();
++        assert_eq!(fs::read_to_string(root.join("plugins/vi-emotes-pose.ini")).unwrap(), "mine");
++        assert!(!second.contains_key("plugins/vi-emotes-pose.ini"));
 +    }
 +}
 diff --git a/launcher/src-tauri/src/kerosene.rs b/launcher/src-tauri/src/kerosene.rs
@@ -2078,20 +2511,21 @@ index 0000000..08f08ea
 +    }
 +}
 diff --git a/launcher/src-tauri/src/main.rs b/launcher/src-tauri/src/main.rs
-index dc2e0c4..8c19ecc 100644
+index dc2e0c4..70466af 100644
 --- a/launcher/src-tauri/src/main.rs
 +++ b/launcher/src-tauri/src/main.rs
-@@ -5,6 +5,9 @@ mod budget;
+@@ -5,6 +5,10 @@ mod budget;
  mod config;
  mod cpu;
  mod diagnostics;
 +mod discord_rpc;
 +mod kerosene;
 +mod truekeys;
++mod emotes;
  mod first_run;
  mod hardware;
  mod instance;
-@@ -727,10 +730,8 @@ async fn install_update(
+@@ -727,10 +731,8 @@ async fn install_update(
  /// Community links the launcher may open. Only these fixed URLs are accepted.
  const COMMUNITY_LINKS: &[(&str, &str)] = &[
      ("sdk-license", "https://learn.microsoft.com/legal/windows-sdk/license"),
@@ -2103,7 +2537,7 @@ index dc2e0c4..8c19ecc 100644
      ("larpcity-releases", "https://github.com/larpcity/larp/releases"),
      ("nvidia-driver", "https://www.nvidia.com/en-us/geforce/drivers/"),
  ];
-@@ -882,6 +883,12 @@ fn open_directory(path: &Path) -> Result<()> {
+@@ -882,6 +884,12 @@ fn open_directory(path: &Path) -> Result<()> {
      platform::open(path.as_os_str())
  }
  
@@ -2116,7 +2550,7 @@ index dc2e0c4..8c19ecc 100644
  #[tauri::command]
  fn open_logs(state: State<'_, Launcher>) -> Reply<()> {
      let logs = state.base.join("logs");
-@@ -1028,6 +1035,7 @@ fn main() {
+@@ -1028,6 +1036,7 @@ fn main() {
              previous_releases,
              install_update,
              open_logs,
@@ -2225,7 +2659,7 @@ index f6b8678..3925cf4 100644
      let path = dir.path().join(NAME);
      write(&path, &exe, Entry::QuickPlay).unwrap();
 diff --git a/launcher/src-tauri/src/process/runner.rs b/launcher/src-tauri/src/process/runner.rs
-index 36b06eb..ef86f04 100644
+index 36b06eb..40a3704 100644
 --- a/launcher/src-tauri/src/process/runner.rs
 +++ b/launcher/src-tauri/src/process/runner.rs
 @@ -278,6 +278,16 @@ impl Runner {
@@ -2254,29 +2688,39 @@ index 36b06eb..ef86f04 100644
          match kind {
              Kind::Play => {
                  let bindings = &config.paths.bindings;
-@@ -302,6 +314,11 @@ impl Runner {
+@@ -302,6 +314,20 @@ impl Runner {
                  if nvidia {
                      ensure_nvprofile(&config.paths.larp_exe, root, output);
                  }
 +                if config.launch.discord_rpc {
 +                    _rpc = Some(crate::discord_rpc::start(|line| output.note(line)));
 +                }
-+                // Arak Bali: install or remove the bundled Kerosene trainer before the game starts.
-+                crate::kerosene::apply(config.launch.kerosene_trainer, root, |line| output.note(line));
++                // Arak Bali: install or remove the bundled Kerosene trainer, and VISE with
++                // VI Emotes, before the game starts. With VI Emotes on, Kerosene runs
++                // through VISE (VISE's installer puts it in plugins/), so ours steps aside.
++                let data_dir = &config.paths.data_dir;
++                if config.launch.vi_emotes {
++                    crate::kerosene::apply(false, root, |line| output.note(line));
++                    crate::emotes::apply(true, config.launch.kerosene_trainer, root, data_dir, |line| output.note(line));
++                } else {
++                    crate::emotes::apply(false, false, root, data_dir, |line| output.note(line));
++                    crate::kerosene::apply(config.launch.kerosene_trainer, root, |line| output.note(line));
++                }
              }
              Kind::Shaders => {
                  crate::pcsetup::repair_bundled_promoted_sidecars(config, root);
 diff --git a/launcher/src-tauri/src/profiles.rs b/launcher/src-tauri/src/profiles.rs
-index f8fa086..4576df6 100644
+index f8fa086..14abb9d 100644
 --- a/launcher/src-tauri/src/profiles.rs
 +++ b/launcher/src-tauri/src/profiles.rs
-@@ -148,6 +148,9 @@ fn portable_launch(json: &str) -> Result<LaunchOptions> {
+@@ -148,6 +148,10 @@ fn portable_launch(json: &str) -> Result<LaunchOptions> {
          "autoMinimize",
          "autoRuntimes",
          "gpuCrashDiagnostics",
 +        "discordRpc",
 +        "keroseneTrainer",
 +        "trueKeys",
++        "viEmotes",
      ] {
          fields.remove(local_key);
      }
@@ -2294,7 +2738,7 @@ index 4251a4c..38469c0 100644
          fs::write(&exe, b"fixture").unwrap();
          (desktop, exe)
 diff --git a/launcher/src-tauri/src/tests_contract.rs b/launcher/src-tauri/src/tests_contract.rs
-index 16abdcd..396f606 100644
+index 16abdcd..49f218b 100644
 --- a/launcher/src-tauri/src/tests_contract.rs
 +++ b/launcher/src-tauri/src/tests_contract.rs
 @@ -90,7 +90,8 @@ fn empty_config_has_the_windows_wire_defaults() {
@@ -2303,7 +2747,7 @@ index 16abdcd..396f606 100644
              "dsLightbar": "dynamic", "dsHaptics": true, "dstorageCacheGb": null,
 -            "useMfgUnlocker": true, "mfgUnlocker": ""
 +            "useMfgUnlocker": true, "mfgUnlocker": "", "discordRpc": false,
-+            "keroseneTrainer": false, "trueKeys": false
++            "keroseneTrainer": false, "trueKeys": false, "viEmotes": false
          }
      }"#,
      )
@@ -2590,7 +3034,7 @@ index 0000000..c0adcf2
 +    }
 +}
 diff --git a/launcher/src-tauri/src/updater.rs b/launcher/src-tauri/src/updater.rs
-index 66d8858..5e99fe7 100644
+index 66d8858..5cea183 100644
 --- a/launcher/src-tauri/src/updater.rs
 +++ b/launcher/src-tauri/src/updater.rs
 @@ -21,7 +21,7 @@ mod history;
@@ -2738,7 +3182,7 @@ index 66d8858..5e99fe7 100644
              | "CHANGELOG.md",
              None,
          ) => Some(clean),
-@@ -604,6 +583,47 @@ fn allowed_release_entry(raw: &str) -> Option<PathBuf> {
+@@ -604,6 +583,53 @@ fn allowed_release_entry(raw: &str) -> Option<PathBuf> {
              Some(clean)
          }
          ("scripts", Some(file)) if file.as_os_str() == "get-runtimes.ps1" && iter.next().is_none() => Some(clean),
@@ -2773,10 +3217,16 @@ index 66d8858..5e99fe7 100644
 +        // Arak Bali: the official Kerosene trainer release, unchanged, under trainer/kerosene/.
 +        // Plain ASCII names only, so no Win32 alias (trailing dot or space, stream) gets through.
 +        // Arak Bali: the official TrueKeys release, unchanged, under trainer/truekeys/.
-+        ("trainer", Some(dir)) if dir.as_os_str() == "kerosene" || dir.as_os_str() == "truekeys" => {
++        // Arak Bali: the official VISE runner bundle under trainer/vise/ (its samples sit in
++        // plugins/.disabled/), and the VI Emotes pin under trainer/vi-emotes/.
++        ("trainer", Some(dir))
++            if matches!(dir.as_os_str().to_str()?, "kerosene" | "truekeys" | "vise" | "vi-emotes") =>
++        {
++            let vise = dir.as_os_str() == "vise";
 +            let rest: Vec<&str> = iter.map(|c| c.as_os_str().to_str()).collect::<Option<_>>()?;
 +            let plain = |part: &&str| {
-+                !part.is_empty()
++                (vise && *part == ".disabled")
++                    || !part.is_empty()
 +                    && !part.starts_with('.')
 +                    && !part.ends_with('.')
 +                    && part.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b, b'_' | b'-' | b'.'))
@@ -2786,7 +3236,7 @@ index 66d8858..5e99fe7 100644
          ("licenses", Some(file)) if iter.next().is_none() && matches!(
              file.as_os_str().to_str()?,
              "Archivo-OFL.txt" | "D3D12MA-LICENSE.txt" | "D3D12MA-NOTICES.txt"
-@@ -884,7 +904,7 @@ fn download_with_fallback<T>(
+@@ -884,7 +910,7 @@ fn download_with_fallback<T>(
                  ..info
              };
              let package = download(&github)
@@ -2795,7 +3245,7 @@ index 66d8858..5e99fe7 100644
              Ok((github, package))
          }
          Err(error) => Err(error),
-@@ -970,7 +990,7 @@ mod tests {
+@@ -970,7 +996,7 @@ mod tests {
              if attempts.len() == 1 {
                  return Err(std::io::Error::from(std::io::ErrorKind::TimedOut).into());
              }
@@ -2804,7 +3254,7 @@ index 66d8858..5e99fe7 100644
              assert_eq!(info.asset_url, Some(format!("{base}/{ASSET_NAME}")));
              assert_eq!(info.checksums_url, Some(format!("{base}/{CHECKSUMS_NAME}")));
              assert!(allowed_update_url(info.asset_url.as_deref().unwrap()));
-@@ -979,9 +999,9 @@ mod tests {
+@@ -979,9 +1005,9 @@ mod tests {
              Ok(())
          })
          .unwrap();
@@ -2816,7 +3266,7 @@ index 66d8858..5e99fe7 100644
          assert_eq!(info.latest_version, "0.7.7");
          assert_eq!(info.notes, "notes");
      }
-@@ -1087,7 +1107,7 @@ mod tests {
+@@ -1087,7 +1113,7 @@ mod tests {
      #[test]
      fn cleanup_leaves_unrelated_backups_and_runners_untouched() {
          let folder = tempfile::tempdir().unwrap();
@@ -2825,7 +3275,7 @@ index 66d8858..5e99fe7 100644
          let runner = b"MZ...VODKA-BUILD-ID:123456789abc-20261212000000;";
          for data in [b"manual backup".as_slice(), runner.as_slice()] {
              fs::write(&old, data).unwrap();
-@@ -1154,11 +1174,41 @@ mod tests {
+@@ -1154,11 +1180,46 @@ mod tests {
          assert!(allowed_release_entry("licenses/unknown.txt").is_none());
      }
  
@@ -2840,6 +3290,9 @@ index 66d8858..5e99fe7 100644
 +            "rpc/_internal/api-ms-win-core-file-l1-2-0.dll",
 +            "trainer/truekeys/truekeys.exe",
 +            "trainer/truekeys/truekeys.dll",
++            "trainer/vise/Install-VISE.cmd",
++            "trainer/vise/plugins/.disabled/hello.asi",
++            "trainer/vi-emotes/pin.json",
 +        ] {
 +            assert!(allowed_release_entry(path).is_some(), "{path}");
 +        }
@@ -2854,6 +3307,8 @@ index 66d8858..5e99fe7 100644
 +            "rpc/_internal/nested/x.dll",
 +            "rpc/_internal/x.dll:stream",
 +            "rpc/_internal/x.dll.",
++            "trainer/kerosene/.disabled/x.asi",
++            "trainer/vise/../vodka.exe",
 +        ] {
 +            assert!(allowed_release_entry(path).is_none(), "{path}");
 +        }
@@ -2868,7 +3323,7 @@ index 66d8858..5e99fe7 100644
              "scripts/get-runtimes.ps1:stream",
              "scripts./get-runtimes.ps1",
              "scripts/get-runtimes.ps1.",
-@@ -1181,7 +1231,7 @@ mod tests {
+@@ -1181,7 +1242,7 @@ mod tests {
  
      fn update_package() -> install::Package {
          let mut zip = zip::ZipWriter::new(tempfile::tempfile().unwrap());
@@ -2877,7 +3332,7 @@ index 66d8858..5e99fe7 100644
              zip.start_file(name, SimpleFileOptions::default()).unwrap();
              zip.write_all(b"replacement").unwrap();
          }
-@@ -1232,7 +1282,7 @@ mod tests {
+@@ -1232,7 +1293,7 @@ mod tests {
          fs::create_dir(&runner).unwrap();
          assert!(target.root().is_err());
          assert_eq!(fs::read(&current).unwrap(), b"launcher");
@@ -2886,7 +3341,7 @@ index 66d8858..5e99fe7 100644
      }
  
      #[test]
-@@ -1281,7 +1331,7 @@ mod tests {
+@@ -1281,7 +1342,7 @@ mod tests {
                  Ok(())
              }).unwrap();
              assert_eq!(fs::read(base.join("vodka.exe")).unwrap(), b"replacement");
@@ -2895,7 +3350,7 @@ index 66d8858..5e99fe7 100644
              assert!(!base.join("launcher-config.json").exists());
          }
      }
-@@ -1295,7 +1345,7 @@ mod tests {
+@@ -1295,7 +1356,7 @@ mod tests {
              let config = base.join("launcher-config.json");
              let runner = base.join("separate/larp.exe");
              let core = runner.with_file_name("vodka.exe");
@@ -2904,7 +3359,7 @@ index 66d8858..5e99fe7 100644
              fs::create_dir(base.join("separate")).unwrap();
              fs::write(&runner, b"legacy").unwrap();
              fs::write(&current, b"portable").unwrap();
-@@ -1404,11 +1454,11 @@ mod tests {
+@@ -1404,11 +1465,11 @@ mod tests {
      #[test]
      fn parses_sha256sums_lines() {
          let hash = "6d8e088e9e26c112fccf49f4655b974637f537947412da59fe8942ec71a720ae";
@@ -2919,7 +3374,7 @@ index 66d8858..5e99fe7 100644
      }
  
      #[test]
-@@ -1430,7 +1480,7 @@ mod tests {
+@@ -1430,7 +1491,7 @@ mod tests {
              writer.start_file("README.md", options).unwrap();
              writer.write_all(b"update").unwrap();
              if let Some(bytes) = launcher {
@@ -2928,7 +3383,7 @@ index 66d8858..5e99fe7 100644
                  writer.write_all(bytes.as_bytes()).unwrap();
              }
              if let Some(bytes) = core {
-@@ -1453,7 +1503,7 @@ mod tests {
+@@ -1453,7 +1514,7 @@ mod tests {
              SimpleFileOptions::default().compression_method(zip::CompressionMethod::Stored);
          for name in [
              "vodka.exe",
@@ -2937,7 +3392,7 @@ index 66d8858..5e99fe7 100644
              "scripts/get-runtimes.ps1",
          ] {
              writer.start_file(name, options).unwrap();
-@@ -1530,13 +1580,13 @@ mod tests {
+@@ -1530,13 +1591,13 @@ mod tests {
      fn future_sidecars_install_roll_back_and_retire_with_the_incoming_pack() {
          let temp = tempfile::tempdir().unwrap();
          let root = temp.path();
@@ -2953,7 +3408,7 @@ index 66d8858..5e99fe7 100644
                  .into_iter()
                  .chain(include.then_some(sidecar))
              {
-@@ -1579,7 +1629,7 @@ mod tests {
+@@ -1579,7 +1640,7 @@ mod tests {
              crate::pcsetup::SHADOW_OD,
              ".shader-pack-version",
          ];
@@ -2962,7 +3417,7 @@ index 66d8858..5e99fe7 100644
          let new = "2dc364df5d3278b8.compute.dxil";
          for name in stale.into_iter().chain([new, "custom.dxil", "notes.txt"]) {
              fs::write(dir.join(name), name).unwrap();
-@@ -1588,7 +1638,7 @@ mod tests {
+@@ -1588,7 +1649,7 @@ mod tests {
          fs::write(root.join("vodka.exe"), b"original core").unwrap();
          let attempt = |fail: bool| {
              let mut zip = zip::ZipWriter::new(tempfile::tempfile().unwrap());
@@ -2971,7 +3426,7 @@ index 66d8858..5e99fe7 100644
                  zip.start_file(name, SimpleFileOptions::default()).unwrap();
                  zip.write_all(b"new").unwrap();
              }
-@@ -1633,7 +1683,7 @@ mod tests {
+@@ -1633,7 +1694,7 @@ mod tests {
                  zip.write_all(name.as_bytes()).unwrap();
              };
              add("vodka.exe");
@@ -2980,7 +3435,7 @@ index 66d8858..5e99fe7 100644
              add(&format!("{stem}.dxil"));
              if promoted {
                  for name in &sidecars {
-@@ -1648,7 +1698,7 @@ mod tests {
+@@ -1648,7 +1709,7 @@ mod tests {
          for name in &sidecars {
              assert_eq!(fs::read(root.join(name)).unwrap(), name.as_bytes());
          }
@@ -2989,7 +3444,7 @@ index 66d8858..5e99fe7 100644
          fs::write(&current, b"running launcher").unwrap();
          let failed = install::apply(package(false), root, Some(&current), |_| {
              assert!(sidecars.iter().all(|name| !root.join(name).exists()));
-@@ -1685,7 +1735,7 @@ mod tests {
+@@ -1685,7 +1746,7 @@ mod tests {
              let opts = SimpleFileOptions::default();
              zw.start_file("vodka.exe", opts).unwrap();
              zw.write_all(b"NEW-VODKA-CORE").unwrap();
@@ -2998,7 +3453,7 @@ index 66d8858..5e99fe7 100644
              zw.write_all(b"NEW-LAUNCHER").unwrap();
              zw.start_file("shader-replace/0123456789abcdef.pixel.dxil", opts)
                  .unwrap();
-@@ -1721,17 +1771,17 @@ mod tests {
+@@ -1721,17 +1782,17 @@ mod tests {
      #[test]
      fn allowed_github_hosts_rejects_untrusted_urls() {
          assert!(allowed_update_url(
@@ -3020,7 +3475,7 @@ index 66d8858..5e99fe7 100644
      }
  
      fn url(value: &str) -> Url {
-@@ -1739,83 +1789,21 @@ mod tests {
+@@ -1739,83 +1800,21 @@ mod tests {
      }
  
      #[test]
@@ -3114,7 +3569,7 @@ index 66d8858..5e99fe7 100644
      }
  
      #[test]
-@@ -1846,7 +1834,7 @@ mod tests {
+@@ -1846,7 +1845,7 @@ mod tests {
      #[ignore]
      fn mirror_release_is_usable() {
          let info = check_source(Source::Mirror).expect("mirror answers");
@@ -3324,10 +3779,10 @@ index 259c5cf..1ccb624 100644
 +  return rebrand(text)
  }
 diff --git a/launcher/src/controls.ts b/launcher/src/controls.ts
-index 8ff35c3..28b40ad 100644
+index 8ff35c3..ebd7a8f 100644
 --- a/launcher/src/controls.ts
 +++ b/launcher/src/controls.ts
-@@ -212,6 +212,24 @@ export const launchFields: LaunchFieldMeta[] = [
+@@ -212,6 +212,30 @@ export const launchFields: LaunchFieldMeta[] = [
      description: 'Restores the launcher when you quit the game.',
      control: 'toggle',
    },
@@ -3341,6 +3796,12 @@ index 8ff35c3..28b40ad 100644
 +    key: 'keroseneTrainer',
 +    label: 'Kerosene trainer (mod menu)',
 +    description: 'Adds Kerosene, an all-in-one story-mode mod menu: god mode, vehicles, weapons, outfits, teleport, weather and more. Press F4 (or RB + d-pad left) in the game to open it. Installed when you press Play, removed when you turn this off. Story mode only.',
++    control: 'toggle',
++  },
++  {
++    key: 'viEmotes',
++    label: 'VI Emotes (emote wheel)',
++    description: 'Adds VI Emotes: 157 dances and emotes with music on an emote wheel (hold B, or D-pad left + R3), group emotes and a conga line, on the VISE script extender. The first Play downloads its package (about 600 MB) from its own GitHub release; later Plays start right away. Kerosene then runs through VISE. Removed when you turn this off.',
 +    control: 'toggle',
 +  },
 +  {
@@ -3381,10 +3842,10 @@ index 3a19942..1fc0ec7 100644
    // Keep the two operands together in an RTL sentence. The inner isolates
    // still protect each operand (including Arabic digits and localized units).
 diff --git a/launcher/src/locales/ar.ts b/launcher/src/locales/ar.ts
-index c638ebc..522ac0d 100644
+index c638ebc..b7c9f71 100644
 --- a/launcher/src/locales/ar.ts
 +++ b/launcher/src/locales/ar.ts
-@@ -1832,4 +1832,10 @@ export default {
+@@ -1832,4 +1832,12 @@ export default {
    "Mods are off": "التعديلات متوقفة",
    "Add a mod": "إضافة تعديل",
    "Open mods folder": "فتح مجلد التعديلات",
@@ -3393,13 +3854,15 @@ index c638ebc..522ac0d 100644
 +  "Kerosene trainer (mod menu)": "مدرب Kerosene (قائمة التعديلات)",
 +  "Adds Kerosene, an all-in-one story-mode mod menu: god mode, vehicles, weapons, outfits, teleport, weather and more. Press F4 (or RB + d-pad left) in the game to open it. Installed when you press Play, removed when you turn this off. Story mode only.": "يضيف Kerosene، قائمة تعديلات شاملة لوضع القصة: وضع الخلود والمركبات والأسلحة والملابس والانتقال الفوري والطقس والمزيد. اضغط F4 (أو RB + يسار لوحة الاتجاهات) داخل اللعبة لفتحها. يُثبَّت عند الضغط على «اللعب» ويُزال عند إيقاف هذا الخيار. لوضع القصة فقط.",
 +  "TrueKeys (native keyboard and mouse)": "TrueKeys (لوحة مفاتيح وفأرة أصلية)",
-+  "Keyboard and mouse use the game's own controls for each situation (on foot, aiming, driving, flying, menus) instead of a pretend controller, with keyboard icons in button prompts. Turns VODKA's own keyboard mode off while it is on. Installed in the game folder when you press Play, removed when you turn this off; your key bindings are kept. Supports one game build only: the log says if yours is not it.": "تستخدم لوحة المفاتيح والفأرة عناصر التحكم الخاصة باللعبة لكل حالة (على الأقدام، التصويب، القيادة، الطيران، القوائم) بدلًا من وحدة تحكم وهمية، مع أيقونات لوحة المفاتيح في تلميحات الأزرار. يوقف وضع لوحة المفاتيح الخاص بـ VODKA أثناء تشغيله. يُثبَّت في مجلد اللعبة عند الضغط على تشغيل، ويُزال عند إيقاف هذا الخيار؛ وتُحفظ اختصارات المفاتيح الخاصة بك. يدعم إصدارًا واحدًا فقط من اللعبة: يوضح السجل إن لم يكن إصدارك."
++  "Keyboard and mouse use the game's own controls for each situation (on foot, aiming, driving, flying, menus) instead of a pretend controller, with keyboard icons in button prompts. Turns VODKA's own keyboard mode off while it is on. Installed in the game folder when you press Play, removed when you turn this off; your key bindings are kept. Supports one game build only: the log says if yours is not it.": "تستخدم لوحة المفاتيح والفأرة عناصر التحكم الخاصة باللعبة لكل حالة (على الأقدام، التصويب، القيادة، الطيران، القوائم) بدلًا من وحدة تحكم وهمية، مع أيقونات لوحة المفاتيح في تلميحات الأزرار. يوقف وضع لوحة المفاتيح الخاص بـ VODKA أثناء تشغيله. يُثبَّت في مجلد اللعبة عند الضغط على تشغيل، ويُزال عند إيقاف هذا الخيار؛ وتُحفظ اختصارات المفاتيح الخاصة بك. يدعم إصدارًا واحدًا فقط من اللعبة: يوضح السجل إن لم يكن إصدارك.",
++  "VI Emotes (emote wheel)": "VI Emotes (عجلة الحركات)",
++  "Adds VI Emotes: 157 dances and emotes with music on an emote wheel (hold B, or D-pad left + R3), group emotes and a conga line, on the VISE script extender. The first Play downloads its package (about 600 MB) from its own GitHub release; later Plays start right away. Kerosene then runs through VISE. Removed when you turn this off.": "يضيف VI Emotes: ‏157 رقصة وحركة مع الموسيقى في عجلة حركات (اضغط مطولًا على B، أو الاتجاه الأيسر + R3)، وحركات جماعية وطابور كونغا، عبر أداة السكربتات VISE. أول تشغيل ينزّل حزمته (نحو 600 ميغابايت) من إصدارها على GitHub؛ ويبدأ التشغيل بعدها مباشرة. ويعمل Kerosene حينها عبر VISE. يُزال عند إيقاف هذا الخيار."
  } satisfies Record<string, string>
 diff --git a/launcher/src/locales/de.ts b/launcher/src/locales/de.ts
-index 3a29c59..173df4a 100644
+index 3a29c59..2d644fc 100644
 --- a/launcher/src/locales/de.ts
 +++ b/launcher/src/locales/de.ts
-@@ -1832,4 +1832,10 @@ export default {
+@@ -1832,4 +1832,12 @@ export default {
    "Mods are off": "Mods sind aus",
    "Add a mod": "Mod hinzufügen",
    "Open mods folder": "Mod-Ordner öffnen",
@@ -3408,13 +3871,15 @@ index 3a29c59..173df4a 100644
 +  "Kerosene trainer (mod menu)": "Kerosene-Trainer (Mod-Menü)",
 +  "Adds Kerosene, an all-in-one story-mode mod menu: god mode, vehicles, weapons, outfits, teleport, weather and more. Press F4 (or RB + d-pad left) in the game to open it. Installed when you press Play, removed when you turn this off. Story mode only.": "Fügt Kerosene hinzu, ein All-in-one-Mod-Menü für den Storymodus: Gottmodus, Fahrzeuge, Waffen, Outfits, Teleport, Wetter und mehr. Drücke im Spiel F4 (oder RB + Steuerkreuz links), um es zu öffnen. Wird beim Klick auf Spielen installiert und entfernt, wenn du dies ausschaltest. Nur Storymodus.",
 +  "TrueKeys (native keyboard and mouse)": "TrueKeys (native Tastatur und Maus)",
-+  "Keyboard and mouse use the game's own controls for each situation (on foot, aiming, driving, flying, menus) instead of a pretend controller, with keyboard icons in button prompts. Turns VODKA's own keyboard mode off while it is on. Installed in the game folder when you press Play, removed when you turn this off; your key bindings are kept. Supports one game build only: the log says if yours is not it.": "Tastatur und Maus nutzen die spieleigenen Steuerungen für jede Situation (zu Fuß, Zielen, Fahren, Fliegen, Menüs) statt eines simulierten Controllers, mit Tastatursymbolen in Tastenhinweisen. Schaltet den Tastaturmodus von VODKA aus, solange es an ist. Wird beim Klick auf Spielen im Spielordner installiert und entfernt, wenn du dies ausschaltest; deine Tastenbelegung bleibt erhalten. Unterstützt nur einen Spiel-Build: Das Protokoll sagt, wenn deiner es nicht ist."
++  "Keyboard and mouse use the game's own controls for each situation (on foot, aiming, driving, flying, menus) instead of a pretend controller, with keyboard icons in button prompts. Turns VODKA's own keyboard mode off while it is on. Installed in the game folder when you press Play, removed when you turn this off; your key bindings are kept. Supports one game build only: the log says if yours is not it.": "Tastatur und Maus nutzen die spieleigenen Steuerungen für jede Situation (zu Fuß, Zielen, Fahren, Fliegen, Menüs) statt eines simulierten Controllers, mit Tastatursymbolen in Tastenhinweisen. Schaltet den Tastaturmodus von VODKA aus, solange es an ist. Wird beim Klick auf Spielen im Spielordner installiert und entfernt, wenn du dies ausschaltest; deine Tastenbelegung bleibt erhalten. Unterstützt nur einen Spiel-Build: Das Protokoll sagt, wenn deiner es nicht ist.",
++  "VI Emotes (emote wheel)": "VI Emotes (Emote-Rad)",
++  "Adds VI Emotes: 157 dances and emotes with music on an emote wheel (hold B, or D-pad left + R3), group emotes and a conga line, on the VISE script extender. The first Play downloads its package (about 600 MB) from its own GitHub release; later Plays start right away. Kerosene then runs through VISE. Removed when you turn this off.": "Fügt VI Emotes hinzu: 157 Tänze und Emotes mit Musik auf einem Emote-Rad (B gedrückt halten oder Steuerkreuz links + R3), Gruppen-Emotes und eine Conga-Reihe, auf dem Skript-Extender VISE. Beim ersten Spielen wird das Paket (etwa 600 MB) aus seinem GitHub-Release geladen; danach startet das Spiel sofort. Kerosene läuft dann über VISE. Wird entfernt, wenn du dies ausschaltest."
  } satisfies Record<string, string>
 diff --git a/launcher/src/locales/es.ts b/launcher/src/locales/es.ts
-index 0b0b9ab..0d24cde 100644
+index 0b0b9ab..9a53b3e 100644
 --- a/launcher/src/locales/es.ts
 +++ b/launcher/src/locales/es.ts
-@@ -1832,4 +1832,10 @@ export default {
+@@ -1832,4 +1832,12 @@ export default {
    "Mods are off": "Los mods están desactivados",
    "Add a mod": "Añadir un mod",
    "Open mods folder": "Abrir carpeta de mods",
@@ -3423,13 +3888,15 @@ index 0b0b9ab..0d24cde 100644
 +  "Kerosene trainer (mod menu)": "Entrenador Kerosene (menú de mods)",
 +  "Adds Kerosene, an all-in-one story-mode mod menu: god mode, vehicles, weapons, outfits, teleport, weather and more. Press F4 (or RB + d-pad left) in the game to open it. Installed when you press Play, removed when you turn this off. Story mode only.": "Añade Kerosene, un menú de mods todo en uno para el modo historia: modo dios, vehículos, armas, atuendos, teletransporte, clima y más. Pulsa F4 (o RB + cruceta izquierda) en el juego para abrirlo. Se instala al pulsar Jugar y se quita al desactivar esta opción. Solo modo historia.",
 +  "TrueKeys (native keyboard and mouse)": "TrueKeys (teclado y ratón nativos)",
-+  "Keyboard and mouse use the game's own controls for each situation (on foot, aiming, driving, flying, menus) instead of a pretend controller, with keyboard icons in button prompts. Turns VODKA's own keyboard mode off while it is on. Installed in the game folder when you press Play, removed when you turn this off; your key bindings are kept. Supports one game build only: the log says if yours is not it.": "El teclado y el ratón usan los controles propios del juego en cada situación (a pie, apuntando, conduciendo, volando, menús) en lugar de un mando simulado, con iconos de teclado en los avisos de botones. Desactiva el modo de teclado de VODKA mientras está activo. Se instala en la carpeta del juego al pulsar Jugar y se quita al desactivar esto; tus asignaciones de teclas se conservan. Solo admite una versión del juego: el registro indica si la tuya no lo es."
++  "Keyboard and mouse use the game's own controls for each situation (on foot, aiming, driving, flying, menus) instead of a pretend controller, with keyboard icons in button prompts. Turns VODKA's own keyboard mode off while it is on. Installed in the game folder when you press Play, removed when you turn this off; your key bindings are kept. Supports one game build only: the log says if yours is not it.": "El teclado y el ratón usan los controles propios del juego en cada situación (a pie, apuntando, conduciendo, volando, menús) en lugar de un mando simulado, con iconos de teclado en los avisos de botones. Desactiva el modo de teclado de VODKA mientras está activo. Se instala en la carpeta del juego al pulsar Jugar y se quita al desactivar esto; tus asignaciones de teclas se conservan. Solo admite una versión del juego: el registro indica si la tuya no lo es.",
++  "VI Emotes (emote wheel)": "VI Emotes (rueda de gestos)",
++  "Adds VI Emotes: 157 dances and emotes with music on an emote wheel (hold B, or D-pad left + R3), group emotes and a conga line, on the VISE script extender. The first Play downloads its package (about 600 MB) from its own GitHub release; later Plays start right away. Kerosene then runs through VISE. Removed when you turn this off.": "Añade VI Emotes: 157 bailes y gestos con música en una rueda (mantén B, o cruceta izquierda + R3), gestos en grupo y una fila de conga, sobre el extensor de scripts VISE. La primera vez que juegues se descarga su paquete (unos 600 MB) desde su versión en GitHub; después el juego arranca al momento. Kerosene pasa a funcionar a través de VISE. Se quita al desactivar esto."
  } satisfies Record<string, string>
 diff --git a/launcher/src/locales/fr.ts b/launcher/src/locales/fr.ts
-index 0ed891f..7f37bfc 100644
+index 0ed891f..e3a73af 100644
 --- a/launcher/src/locales/fr.ts
 +++ b/launcher/src/locales/fr.ts
-@@ -2061,4 +2061,10 @@ export default {
+@@ -2061,4 +2061,12 @@ export default {
    "Mods are off": "Les mods sont désactivés",
    "Add a mod": "Ajouter un mod",
    "Open mods folder": "Ouvrir le dossier des mods",
@@ -3438,13 +3905,15 @@ index 0ed891f..7f37bfc 100644
 +  "Kerosene trainer (mod menu)": "Trainer Kerosene (menu de mods)",
 +  "Adds Kerosene, an all-in-one story-mode mod menu: god mode, vehicles, weapons, outfits, teleport, weather and more. Press F4 (or RB + d-pad left) in the game to open it. Installed when you press Play, removed when you turn this off. Story mode only.": "Ajoute Kerosene, un menu de mods tout-en-un pour le mode histoire : mode dieu, véhicules, armes, tenues, téléportation, météo et plus. Appuyez sur F4 (ou RB + croix gauche) en jeu pour l’ouvrir. Installé quand vous appuyez sur Jouer, retiré quand vous désactivez cette option. Mode histoire uniquement.",
 +  "TrueKeys (native keyboard and mouse)": "TrueKeys (clavier et souris natifs)",
-+  "Keyboard and mouse use the game's own controls for each situation (on foot, aiming, driving, flying, menus) instead of a pretend controller, with keyboard icons in button prompts. Turns VODKA's own keyboard mode off while it is on. Installed in the game folder when you press Play, removed when you turn this off; your key bindings are kept. Supports one game build only: the log says if yours is not it.": "Le clavier et la souris utilisent les commandes du jeu pour chaque situation (à pied, en visant, en conduisant, en vol, dans les menus) au lieu d'une manette simulée, avec des icônes clavier dans les invites de boutons. Désactive le mode clavier de VODKA tant qu'il est activé. Installé dans le dossier du jeu quand vous appuyez sur Jouer, retiré quand vous désactivez ceci ; vos touches sont conservées. Ne prend en charge qu'une seule version du jeu : le journal indique si la vôtre ne l'est pas."
++  "Keyboard and mouse use the game's own controls for each situation (on foot, aiming, driving, flying, menus) instead of a pretend controller, with keyboard icons in button prompts. Turns VODKA's own keyboard mode off while it is on. Installed in the game folder when you press Play, removed when you turn this off; your key bindings are kept. Supports one game build only: the log says if yours is not it.": "Le clavier et la souris utilisent les commandes du jeu pour chaque situation (à pied, en visant, en conduisant, en vol, dans les menus) au lieu d'une manette simulée, avec des icônes clavier dans les invites de boutons. Désactive le mode clavier de VODKA tant qu'il est activé. Installé dans le dossier du jeu quand vous appuyez sur Jouer, retiré quand vous désactivez ceci ; vos touches sont conservées. Ne prend en charge qu'une seule version du jeu : le journal indique si la vôtre ne l'est pas.",
++  "VI Emotes (emote wheel)": "VI Emotes (roue d'emotes)",
++  "Adds VI Emotes: 157 dances and emotes with music on an emote wheel (hold B, or D-pad left + R3), group emotes and a conga line, on the VISE script extender. The first Play downloads its package (about 600 MB) from its own GitHub release; later Plays start right away. Kerosene then runs through VISE. Removed when you turn this off.": "Ajoute VI Emotes : 157 danses et emotes avec musique sur une roue (maintenez B, ou croix gauche + R3), des emotes de groupe et une file de conga, sur l'extension de scripts VISE. Le premier lancement télécharge son paquet (environ 600 Mo) depuis sa version GitHub ; ensuite le jeu démarre aussitôt. Kerosene passe alors par VISE. Retiré quand vous désactivez ceci."
  } satisfies Record<string, string>
 diff --git a/launcher/src/locales/it.ts b/launcher/src/locales/it.ts
-index 5c61817..1a18b05 100644
+index 5c61817..db461fb 100644
 --- a/launcher/src/locales/it.ts
 +++ b/launcher/src/locales/it.ts
-@@ -1832,4 +1832,10 @@ export default {
+@@ -1832,4 +1832,12 @@ export default {
    "Mods are off": "Le mod sono disattivate",
    "Add a mod": "Aggiungi una mod",
    "Open mods folder": "Apri cartella delle mod",
@@ -3453,13 +3922,15 @@ index 5c61817..1a18b05 100644
 +  "Kerosene trainer (mod menu)": "Trainer Kerosene (menu mod)",
 +  "Adds Kerosene, an all-in-one story-mode mod menu: god mode, vehicles, weapons, outfits, teleport, weather and more. Press F4 (or RB + d-pad left) in the game to open it. Installed when you press Play, removed when you turn this off. Story mode only.": "Aggiunge Kerosene, un menu mod tutto in uno per la modalità storia: modalità dio, veicoli, armi, abiti, teletrasporto, meteo e altro. Premi F4 (o RB + croce sinistra) nel gioco per aprirlo. Viene installato quando premi Gioca e rimosso quando disattivi questa opzione. Solo modalità storia.",
 +  "TrueKeys (native keyboard and mouse)": "TrueKeys (tastiera e mouse nativi)",
-+  "Keyboard and mouse use the game's own controls for each situation (on foot, aiming, driving, flying, menus) instead of a pretend controller, with keyboard icons in button prompts. Turns VODKA's own keyboard mode off while it is on. Installed in the game folder when you press Play, removed when you turn this off; your key bindings are kept. Supports one game build only: the log says if yours is not it.": "Tastiera e mouse usano i comandi del gioco per ogni situazione (a piedi, mira, guida, volo, menu) invece di un controller simulato, con icone della tastiera nei suggerimenti dei pulsanti. Disattiva la modalità tastiera di VODKA mentre è attivo. Installato nella cartella del gioco quando premi Gioca, rimosso quando lo disattivi; le tue assegnazioni dei tasti vengono mantenute. Supporta una sola build del gioco: il registro indica se la tua non lo è."
++  "Keyboard and mouse use the game's own controls for each situation (on foot, aiming, driving, flying, menus) instead of a pretend controller, with keyboard icons in button prompts. Turns VODKA's own keyboard mode off while it is on. Installed in the game folder when you press Play, removed when you turn this off; your key bindings are kept. Supports one game build only: the log says if yours is not it.": "Tastiera e mouse usano i comandi del gioco per ogni situazione (a piedi, mira, guida, volo, menu) invece di un controller simulato, con icone della tastiera nei suggerimenti dei pulsanti. Disattiva la modalità tastiera di VODKA mentre è attivo. Installato nella cartella del gioco quando premi Gioca, rimosso quando lo disattivi; le tue assegnazioni dei tasti vengono mantenute. Supporta una sola build del gioco: il registro indica se la tua non lo è.",
++  "VI Emotes (emote wheel)": "VI Emotes (ruota delle emote)",
++  "Adds VI Emotes: 157 dances and emotes with music on an emote wheel (hold B, or D-pad left + R3), group emotes and a conga line, on the VISE script extender. The first Play downloads its package (about 600 MB) from its own GitHub release; later Plays start right away. Kerosene then runs through VISE. Removed when you turn this off.": "Aggiunge VI Emotes: 157 balli ed emote con musica su una ruota (tieni premuto B, o croce sinistra + R3), emote di gruppo e una fila di conga, sull'estensore di script VISE. Al primo avvio scarica il suo pacchetto (circa 600 MB) dalla sua release su GitHub; poi il gioco parte subito. Kerosene funziona allora tramite VISE. Rimosso quando lo disattivi."
  } satisfies Record<string, string>
 diff --git a/launcher/src/locales/ja.ts b/launcher/src/locales/ja.ts
-index f09326e..3e2765f 100644
+index f09326e..17eb128 100644
 --- a/launcher/src/locales/ja.ts
 +++ b/launcher/src/locales/ja.ts
-@@ -1988,4 +1988,10 @@ export default {
+@@ -1988,4 +1988,12 @@ export default {
    "Mods are off": "MOD はオフです",
    "Add a mod": "MOD を追加",
    "Open mods folder": "MOD フォルダーを開く",
@@ -3468,13 +3939,15 @@ index f09326e..3e2765f 100644
 +  "Kerosene trainer (mod menu)": "Kerosene トレーナー（MOD メニュー）",
 +  "Adds Kerosene, an all-in-one story-mode mod menu: god mode, vehicles, weapons, outfits, teleport, weather and more. Press F4 (or RB + d-pad left) in the game to open it. Installed when you press Play, removed when you turn this off. Story mode only.": "ストーリーモード用のオールインワン MOD メニュー Kerosene を追加します：ゴッドモード、車両、武器、服装、テレポート、天候など。ゲーム中に F4（または RB + 十字キー左）で開きます。プレイを押すとインストールされ、この設定をオフにすると削除されます。ストーリーモード専用です。",
 +  "TrueKeys (native keyboard and mouse)": "TrueKeys（ネイティブのキーボードとマウス）",
-+  "Keyboard and mouse use the game's own controls for each situation (on foot, aiming, driving, flying, menus) instead of a pretend controller, with keyboard icons in button prompts. Turns VODKA's own keyboard mode off while it is on. Installed in the game folder when you press Play, removed when you turn this off; your key bindings are kept. Supports one game build only: the log says if yours is not it.": "キーボードとマウスが、仮想コントローラーの代わりにゲーム本来の操作を状況ごと（徒歩、エイム、運転、飛行、メニュー）に使い、ボタン表示もキーボードのアイコンになります。オンの間は VODKA のキーボードモードをオフにします。プレイを押すとゲームフォルダーにインストールされ、オフにすると削除されます。キー割り当ては保持されます。対応するゲームビルドは 1 つだけです。対応していない場合はログに表示されます。"
++  "Keyboard and mouse use the game's own controls for each situation (on foot, aiming, driving, flying, menus) instead of a pretend controller, with keyboard icons in button prompts. Turns VODKA's own keyboard mode off while it is on. Installed in the game folder when you press Play, removed when you turn this off; your key bindings are kept. Supports one game build only: the log says if yours is not it.": "キーボードとマウスが、仮想コントローラーの代わりにゲーム本来の操作を状況ごと（徒歩、エイム、運転、飛行、メニュー）に使い、ボタン表示もキーボードのアイコンになります。オンの間は VODKA のキーボードモードをオフにします。プレイを押すとゲームフォルダーにインストールされ、オフにすると削除されます。キー割り当ては保持されます。対応するゲームビルドは 1 つだけです。対応していない場合はログに表示されます。",
++  "VI Emotes (emote wheel)": "VI Emotes（エモートホイール）",
++  "Adds VI Emotes: 157 dances and emotes with music on an emote wheel (hold B, or D-pad left + R3), group emotes and a conga line, on the VISE script extender. The first Play downloads its package (about 600 MB) from its own GitHub release; later Plays start right away. Kerosene then runs through VISE. Removed when you turn this off.": "VI Emotes を追加します。音楽付きのダンスとエモート 157 種をエモートホイール（B 長押し、または十字キー左 + R3）で使え、グループエモートやコンガラインもあります。スクリプト拡張 VISE 上で動きます。初回のプレイ時にパッケージ（約 600 MB）を GitHub のリリースからダウンロードし、以降はすぐに起動します。Kerosene は VISE 経由で動きます。オフにすると削除されます。"
  } satisfies Record<string, string>
 diff --git a/launcher/src/locales/ko.ts b/launcher/src/locales/ko.ts
-index 219e91d..8501172 100644
+index 219e91d..51a8275 100644
 --- a/launcher/src/locales/ko.ts
 +++ b/launcher/src/locales/ko.ts
-@@ -2036,4 +2036,10 @@ export default {
+@@ -2036,4 +2036,12 @@ export default {
    "Mods are off": "모드가 꺼져 있습니다",
    "Add a mod": "모드 추가",
    "Open mods folder": "모드 폴더 열기",
@@ -3483,13 +3956,15 @@ index 219e91d..8501172 100644
 +  "Kerosene trainer (mod menu)": "Kerosene 트레이너 (모드 메뉴)",
 +  "Adds Kerosene, an all-in-one story-mode mod menu: god mode, vehicles, weapons, outfits, teleport, weather and more. Press F4 (or RB + d-pad left) in the game to open it. Installed when you press Play, removed when you turn this off. Story mode only.": "스토리 모드용 올인원 모드 메뉴 Kerosene을 추가합니다: 무적 모드, 차량, 무기, 의상, 순간이동, 날씨 등. 게임에서 F4(또는 RB + 방향 패드 왼쪽)를 눌러 엽니다. 플레이를 누르면 설치되고 이 옵션을 끄면 제거됩니다. 스토리 모드 전용.",
 +  "TrueKeys (native keyboard and mouse)": "TrueKeys (네이티브 키보드와 마우스)",
-+  "Keyboard and mouse use the game's own controls for each situation (on foot, aiming, driving, flying, menus) instead of a pretend controller, with keyboard icons in button prompts. Turns VODKA's own keyboard mode off while it is on. Installed in the game folder when you press Play, removed when you turn this off; your key bindings are kept. Supports one game build only: the log says if yours is not it.": "키보드와 마우스가 가상 컨트롤러 대신 상황별(도보, 조준, 운전, 비행, 메뉴) 게임 자체 조작을 사용하며, 버튼 안내에 키보드 아이콘이 표시됩니다. 켜져 있는 동안 VODKA의 키보드 모드를 끕니다. 플레이를 누르면 게임 폴더에 설치되고 이 옵션을 끄면 제거되며, 키 설정은 유지됩니다. 게임 빌드 하나만 지원합니다. 지원되지 않으면 로그에 표시됩니다."
++  "Keyboard and mouse use the game's own controls for each situation (on foot, aiming, driving, flying, menus) instead of a pretend controller, with keyboard icons in button prompts. Turns VODKA's own keyboard mode off while it is on. Installed in the game folder when you press Play, removed when you turn this off; your key bindings are kept. Supports one game build only: the log says if yours is not it.": "키보드와 마우스가 가상 컨트롤러 대신 상황별(도보, 조준, 운전, 비행, 메뉴) 게임 자체 조작을 사용하며, 버튼 안내에 키보드 아이콘이 표시됩니다. 켜져 있는 동안 VODKA의 키보드 모드를 끕니다. 플레이를 누르면 게임 폴더에 설치되고 이 옵션을 끄면 제거되며, 키 설정은 유지됩니다. 게임 빌드 하나만 지원합니다. 지원되지 않으면 로그에 표시됩니다.",
++  "VI Emotes (emote wheel)": "VI Emotes (이모트 휠)",
++  "Adds VI Emotes: 157 dances and emotes with music on an emote wheel (hold B, or D-pad left + R3), group emotes and a conga line, on the VISE script extender. The first Play downloads its package (about 600 MB) from its own GitHub release; later Plays start right away. Kerosene then runs through VISE. Removed when you turn this off.": "VI Emotes를 추가합니다. 음악이 있는 춤과 이모트 157개를 이모트 휠(B 길게 누르기 또는 방향키 왼쪽 + R3)로 사용하고, 그룹 이모트와 콩가 라인도 있습니다. 스크립트 확장 VISE에서 실행됩니다. 처음 플레이할 때 GitHub 릴리스에서 패키지(약 600MB)를 내려받고, 이후에는 바로 시작합니다. 이때 Kerosene은 VISE를 통해 실행됩니다. 이 옵션을 끄면 제거됩니다."
  } satisfies Record<string, string>
 diff --git a/launcher/src/locales/pl.ts b/launcher/src/locales/pl.ts
-index 0eb812c..ac525b8 100644
+index 0eb812c..82ec227 100644
 --- a/launcher/src/locales/pl.ts
 +++ b/launcher/src/locales/pl.ts
-@@ -1832,4 +1832,10 @@ export default {
+@@ -1832,4 +1832,12 @@ export default {
    "Mods are off": "Mody są wyłączone",
    "Add a mod": "Dodaj mod",
    "Open mods folder": "Otwórz folder z modami",
@@ -3498,13 +3973,15 @@ index 0eb812c..ac525b8 100644
 +  "Kerosene trainer (mod menu)": "Trainer Kerosene (menu modów)",
 +  "Adds Kerosene, an all-in-one story-mode mod menu: god mode, vehicles, weapons, outfits, teleport, weather and more. Press F4 (or RB + d-pad left) in the game to open it. Installed when you press Play, removed when you turn this off. Story mode only.": "Dodaje Kerosene, wszechstronne menu modów do trybu fabularnego: tryb boga, pojazdy, broń, stroje, teleportacja, pogoda i więcej. Naciśnij F4 (lub RB + krzyżak w lewo) w grze, aby je otworzyć. Instalowane po naciśnięciu Graj, usuwane po wyłączeniu tej opcji. Tylko tryb fabularny.",
 +  "TrueKeys (native keyboard and mouse)": "TrueKeys (natywna klawiatura i mysz)",
-+  "Keyboard and mouse use the game's own controls for each situation (on foot, aiming, driving, flying, menus) instead of a pretend controller, with keyboard icons in button prompts. Turns VODKA's own keyboard mode off while it is on. Installed in the game folder when you press Play, removed when you turn this off; your key bindings are kept. Supports one game build only: the log says if yours is not it.": "Klawiatura i mysz używają własnego sterowania gry w każdej sytuacji (pieszo, celowanie, jazda, latanie, menu) zamiast udawanego kontrolera, z ikonami klawiatury w podpowiedziach przycisków. Wyłącza tryb klawiatury VODKA, gdy jest włączone. Instalowane w folderze gry po naciśnięciu Graj, usuwane po wyłączeniu tej opcji; twoje przypisania klawiszy zostają zachowane. Obsługuje tylko jedną wersję gry: dziennik poinformuje, jeśli twoja nią nie jest."
++  "Keyboard and mouse use the game's own controls for each situation (on foot, aiming, driving, flying, menus) instead of a pretend controller, with keyboard icons in button prompts. Turns VODKA's own keyboard mode off while it is on. Installed in the game folder when you press Play, removed when you turn this off; your key bindings are kept. Supports one game build only: the log says if yours is not it.": "Klawiatura i mysz używają własnego sterowania gry w każdej sytuacji (pieszo, celowanie, jazda, latanie, menu) zamiast udawanego kontrolera, z ikonami klawiatury w podpowiedziach przycisków. Wyłącza tryb klawiatury VODKA, gdy jest włączone. Instalowane w folderze gry po naciśnięciu Graj, usuwane po wyłączeniu tej opcji; twoje przypisania klawiszy zostają zachowane. Obsługuje tylko jedną wersję gry: dziennik poinformuje, jeśli twoja nią nie jest.",
++  "VI Emotes (emote wheel)": "VI Emotes (koło emotek)",
++  "Adds VI Emotes: 157 dances and emotes with music on an emote wheel (hold B, or D-pad left + R3), group emotes and a conga line, on the VISE script extender. The first Play downloads its package (about 600 MB) from its own GitHub release; later Plays start right away. Kerosene then runs through VISE. Removed when you turn this off.": "Dodaje VI Emotes: 157 tańców i emotek z muzyką na kole (przytrzymaj B lub krzyżak w lewo + R3), emotki grupowe i kolejkę kongi, na rozszerzeniu skryptów VISE. Pierwsze uruchomienie pobiera pakiet (ok. 600 MB) z jego wydania na GitHubie; później gra startuje od razu. Kerosene działa wtedy przez VISE. Usuwane po wyłączeniu tej opcji."
  } satisfies Record<string, string>
 diff --git a/launcher/src/locales/pt-BR.ts b/launcher/src/locales/pt-BR.ts
-index 8ece810..52f5494 100644
+index 8ece810..ea238e6 100644
 --- a/launcher/src/locales/pt-BR.ts
 +++ b/launcher/src/locales/pt-BR.ts
-@@ -1832,4 +1832,10 @@ export default {
+@@ -1832,4 +1832,12 @@ export default {
    "Mods are off": "Os mods estão desativados",
    "Add a mod": "Adicionar um mod",
    "Open mods folder": "Abrir pasta de mods",
@@ -3513,13 +3990,15 @@ index 8ece810..52f5494 100644
 +  "Kerosene trainer (mod menu)": "Trainer Kerosene (menu de mods)",
 +  "Adds Kerosene, an all-in-one story-mode mod menu: god mode, vehicles, weapons, outfits, teleport, weather and more. Press F4 (or RB + d-pad left) in the game to open it. Installed when you press Play, removed when you turn this off. Story mode only.": "Adiciona o Kerosene, um menu de mods completo para o modo história: modo deus, veículos, armas, roupas, teletransporte, clima e mais. Pressione F4 (ou RB + direcional para a esquerda) no jogo para abri-lo. É instalado ao clicar em Jogar e removido ao desativar esta opção. Apenas modo história.",
 +  "TrueKeys (native keyboard and mouse)": "TrueKeys (teclado e mouse nativos)",
-+  "Keyboard and mouse use the game's own controls for each situation (on foot, aiming, driving, flying, menus) instead of a pretend controller, with keyboard icons in button prompts. Turns VODKA's own keyboard mode off while it is on. Installed in the game folder when you press Play, removed when you turn this off; your key bindings are kept. Supports one game build only: the log says if yours is not it.": "O teclado e o mouse usam os controles do próprio jogo em cada situação (a pé, mirando, dirigindo, voando, menus) em vez de um controle simulado, com ícones de teclado nos avisos de botões. Desliga o modo de teclado do VODKA enquanto estiver ligado. Instalado na pasta do jogo ao clicar em Jogar e removido ao desligar esta opção; seus atalhos de teclas são mantidos. Suporta apenas uma versão do jogo: o log avisa se a sua não for ela."
++  "Keyboard and mouse use the game's own controls for each situation (on foot, aiming, driving, flying, menus) instead of a pretend controller, with keyboard icons in button prompts. Turns VODKA's own keyboard mode off while it is on. Installed in the game folder when you press Play, removed when you turn this off; your key bindings are kept. Supports one game build only: the log says if yours is not it.": "O teclado e o mouse usam os controles do próprio jogo em cada situação (a pé, mirando, dirigindo, voando, menus) em vez de um controle simulado, com ícones de teclado nos avisos de botões. Desliga o modo de teclado do VODKA enquanto estiver ligado. Instalado na pasta do jogo ao clicar em Jogar e removido ao desligar esta opção; seus atalhos de teclas são mantidos. Suporta apenas uma versão do jogo: o log avisa se a sua não for ela.",
++  "VI Emotes (emote wheel)": "VI Emotes (roda de emotes)",
++  "Adds VI Emotes: 157 dances and emotes with music on an emote wheel (hold B, or D-pad left + R3), group emotes and a conga line, on the VISE script extender. The first Play downloads its package (about 600 MB) from its own GitHub release; later Plays start right away. Kerosene then runs through VISE. Removed when you turn this off.": "Adiciona o VI Emotes: 157 danças e emotes com música em uma roda (segure B, ou direcional esquerdo + R3), emotes em grupo e uma fila de conga, sobre o extensor de scripts VISE. Na primeira vez que você jogar, o pacote (cerca de 600 MB) é baixado da versão no GitHub; depois o jogo inicia na hora. O Kerosene passa a rodar pelo VISE. Removido ao desligar esta opção."
  } satisfies Record<string, string>
 diff --git a/launcher/src/locales/ru.ts b/launcher/src/locales/ru.ts
-index acc60bb..9f0cfe6 100644
+index acc60bb..3d29399 100644
 --- a/launcher/src/locales/ru.ts
 +++ b/launcher/src/locales/ru.ts
-@@ -2074,4 +2074,10 @@ export default {
+@@ -2074,4 +2074,12 @@ export default {
    "Mods are off": "Моды выключены",
    "Add a mod": "Добавить мод",
    "Open mods folder": "Открыть папку модов",
@@ -3528,13 +4007,15 @@ index acc60bb..9f0cfe6 100644
 +  "Kerosene trainer (mod menu)": "Трейнер Kerosene (меню модов)",
 +  "Adds Kerosene, an all-in-one story-mode mod menu: god mode, vehicles, weapons, outfits, teleport, weather and more. Press F4 (or RB + d-pad left) in the game to open it. Installed when you press Play, removed when you turn this off. Story mode only.": "Добавляет Kerosene — универсальное меню модов для сюжетного режима: режим бога, транспорт, оружие, одежда, телепорт, погода и многое другое. Нажмите F4 (или RB + крестовина влево) в игре, чтобы открыть его. Устанавливается при нажатии «Играть» и удаляется, когда вы выключаете эту опцию. Только сюжетный режим.",
 +  "TrueKeys (native keyboard and mouse)": "TrueKeys (родные клавиатура и мышь)",
-+  "Keyboard and mouse use the game's own controls for each situation (on foot, aiming, driving, flying, menus) instead of a pretend controller, with keyboard icons in button prompts. Turns VODKA's own keyboard mode off while it is on. Installed in the game folder when you press Play, removed when you turn this off; your key bindings are kept. Supports one game build only: the log says if yours is not it.": "Клавиатура и мышь используют собственное управление игры для каждой ситуации (пешком, прицеливание, вождение, полёт, меню) вместо виртуального контроллера, с иконками клавиш в подсказках. Пока включено, отключает режим клавиатуры VODKA. Устанавливается в папку игры при нажатии «Играть» и удаляется при отключении; ваши назначения клавиш сохраняются. Поддерживает только одну сборку игры: если ваша не подходит, это будет видно в журнале."
++  "Keyboard and mouse use the game's own controls for each situation (on foot, aiming, driving, flying, menus) instead of a pretend controller, with keyboard icons in button prompts. Turns VODKA's own keyboard mode off while it is on. Installed in the game folder when you press Play, removed when you turn this off; your key bindings are kept. Supports one game build only: the log says if yours is not it.": "Клавиатура и мышь используют собственное управление игры для каждой ситуации (пешком, прицеливание, вождение, полёт, меню) вместо виртуального контроллера, с иконками клавиш в подсказках. Пока включено, отключает режим клавиатуры VODKA. Устанавливается в папку игры при нажатии «Играть» и удаляется при отключении; ваши назначения клавиш сохраняются. Поддерживает только одну сборку игры: если ваша не подходит, это будет видно в журнале.",
++  "VI Emotes (emote wheel)": "VI Emotes (колесо эмоций)",
++  "Adds VI Emotes: 157 dances and emotes with music on an emote wheel (hold B, or D-pad left + R3), group emotes and a conga line, on the VISE script extender. The first Play downloads its package (about 600 MB) from its own GitHub release; later Plays start right away. Kerosene then runs through VISE. Removed when you turn this off.": "Добавляет VI Emotes: 157 танцев и эмоций с музыкой на колесе (удерживайте B или крестовину влево + R3), групповые эмоции и паровозик конги, на расширителе скриптов VISE. При первом запуске пакет (около 600 МБ) скачивается из его релиза на GitHub; потом игра запускается сразу. Kerosene тогда работает через VISE. Удаляется при отключении."
  } satisfies Record<string, string>
 diff --git a/launcher/src/locales/tr.ts b/launcher/src/locales/tr.ts
-index 4de1021..db6bccd 100644
+index 4de1021..c5d1da1 100644
 --- a/launcher/src/locales/tr.ts
 +++ b/launcher/src/locales/tr.ts
-@@ -1832,4 +1832,10 @@ export default {
+@@ -1832,4 +1832,12 @@ export default {
    "Mods are off": "Modlar kapalı",
    "Add a mod": "Mod ekle",
    "Open mods folder": "Mod klasörünü aç",
@@ -3543,13 +4024,15 @@ index 4de1021..db6bccd 100644
 +  "Kerosene trainer (mod menu)": "Kerosene trainer (mod menüsü)",
 +  "Adds Kerosene, an all-in-one story-mode mod menu: god mode, vehicles, weapons, outfits, teleport, weather and more. Press F4 (or RB + d-pad left) in the game to open it. Installed when you press Play, removed when you turn this off. Story mode only.": "Hikâye modu için hepsi bir arada mod menüsü Kerosene'i ekler: ölümsüzlük modu, araçlar, silahlar, kıyafetler, ışınlanma, hava durumu ve daha fazlası. Açmak için oyunda F4'e (veya RB + yön tuşu sol) basın. Oyna'ya bastığınızda kurulur, bunu kapattığınızda kaldırılır. Yalnızca hikâye modu.",
 +  "TrueKeys (native keyboard and mouse)": "TrueKeys (yerel klavye ve fare)",
-+  "Keyboard and mouse use the game's own controls for each situation (on foot, aiming, driving, flying, menus) instead of a pretend controller, with keyboard icons in button prompts. Turns VODKA's own keyboard mode off while it is on. Installed in the game folder when you press Play, removed when you turn this off; your key bindings are kept. Supports one game build only: the log says if yours is not it.": "Klavye ve fare, sahte bir kumanda yerine her durumda (yaya, nişan alma, sürüş, uçuş, menüler) oyunun kendi kontrollerini kullanır ve düğme ipuçlarında klavye simgeleri gösterilir. Açıkken VODKA'nın klavye modunu kapatır. Oyna'ya bastığında oyun klasörüne kurulur, bunu kapattığında kaldırılır; tuş atamaların korunur. Yalnızca tek bir oyun sürümünü destekler: seninki değilse günlükte belirtilir."
++  "Keyboard and mouse use the game's own controls for each situation (on foot, aiming, driving, flying, menus) instead of a pretend controller, with keyboard icons in button prompts. Turns VODKA's own keyboard mode off while it is on. Installed in the game folder when you press Play, removed when you turn this off; your key bindings are kept. Supports one game build only: the log says if yours is not it.": "Klavye ve fare, sahte bir kumanda yerine her durumda (yaya, nişan alma, sürüş, uçuş, menüler) oyunun kendi kontrollerini kullanır ve düğme ipuçlarında klavye simgeleri gösterilir. Açıkken VODKA'nın klavye modunu kapatır. Oyna'ya bastığında oyun klasörüne kurulur, bunu kapattığında kaldırılır; tuş atamaların korunur. Yalnızca tek bir oyun sürümünü destekler: seninki değilse günlükte belirtilir.",
++  "VI Emotes (emote wheel)": "VI Emotes (ifade çarkı)",
++  "Adds VI Emotes: 157 dances and emotes with music on an emote wheel (hold B, or D-pad left + R3), group emotes and a conga line, on the VISE script extender. The first Play downloads its package (about 600 MB) from its own GitHub release; later Plays start right away. Kerosene then runs through VISE. Removed when you turn this off.": "VI Emotes ekler: müzikli 157 dans ve ifade bir çarkta (B'yi basılı tut veya yön tuşu sol + R3), grup ifadeleri ve bir konga sırası, VISE betik genişleticisi üzerinde. İlk oynayışta paketi (yaklaşık 600 MB) kendi GitHub sürümünden indirilir; sonrasında oyun hemen başlar. Kerosene bu durumda VISE üzerinden çalışır. Bunu kapattığında kaldırılır."
  } satisfies Record<string, string>
 diff --git a/launcher/src/locales/zh-CN.ts b/launcher/src/locales/zh-CN.ts
-index a752f05..81f14b6 100644
+index a752f05..e6f7682 100644
 --- a/launcher/src/locales/zh-CN.ts
 +++ b/launcher/src/locales/zh-CN.ts
-@@ -2021,4 +2021,10 @@ export default {
+@@ -2021,4 +2021,12 @@ export default {
    "Mods are off": "模组已关闭",
    "Add a mod": "添加模组",
    "Open mods folder": "打开模组文件夹",
@@ -3558,13 +4041,15 @@ index a752f05..81f14b6 100644
 +  "Kerosene trainer (mod menu)": "Kerosene 修改器（模组菜单）",
 +  "Adds Kerosene, an all-in-one story-mode mod menu: god mode, vehicles, weapons, outfits, teleport, weather and more. Press F4 (or RB + d-pad left) in the game to open it. Installed when you press Play, removed when you turn this off. Story mode only.": "添加 Kerosene，一个全能的故事模式模组菜单：无敌模式、载具、武器、服装、传送、天气等。在游戏中按 F4（或 RB + 方向键左）打开。按下“开始游戏”时安装，关闭此选项时移除。仅限故事模式。",
 +  "TrueKeys (native keyboard and mouse)": "TrueKeys（原生键盘和鼠标）",
-+  "Keyboard and mouse use the game's own controls for each situation (on foot, aiming, driving, flying, menus) instead of a pretend controller, with keyboard icons in button prompts. Turns VODKA's own keyboard mode off while it is on. Installed in the game folder when you press Play, removed when you turn this off; your key bindings are kept. Supports one game build only: the log says if yours is not it.": "键盘和鼠标在各种情况下（步行、瞄准、驾驶、飞行、菜单）使用游戏自身的操作，而不是模拟手柄，按钮提示也显示键盘图标。开启时会关闭 VODKA 自带的键盘模式。点击“开始游戏”时安装到游戏文件夹，关闭此项时移除；你的按键绑定会保留。仅支持一个游戏版本：如果你的版本不受支持，日志中会注明。"
++  "Keyboard and mouse use the game's own controls for each situation (on foot, aiming, driving, flying, menus) instead of a pretend controller, with keyboard icons in button prompts. Turns VODKA's own keyboard mode off while it is on. Installed in the game folder when you press Play, removed when you turn this off; your key bindings are kept. Supports one game build only: the log says if yours is not it.": "键盘和鼠标在各种情况下（步行、瞄准、驾驶、飞行、菜单）使用游戏自身的操作，而不是模拟手柄，按钮提示也显示键盘图标。开启时会关闭 VODKA 自带的键盘模式。点击“开始游戏”时安装到游戏文件夹，关闭此项时移除；你的按键绑定会保留。仅支持一个游戏版本：如果你的版本不受支持，日志中会注明。",
++  "VI Emotes (emote wheel)": "VI Emotes（表情轮盘）",
++  "Adds VI Emotes: 157 dances and emotes with music on an emote wheel (hold B, or D-pad left + R3), group emotes and a conga line, on the VISE script extender. The first Play downloads its package (about 600 MB) from its own GitHub release; later Plays start right away. Kerosene then runs through VISE. Removed when you turn this off.": "添加 VI Emotes：在表情轮盘上使用 157 个带音乐的舞蹈和表情（按住 B，或方向键左 + R3），还有多人表情和康加舞队列，基于脚本扩展 VISE。首次开始游戏时会从其 GitHub 发布页下载资源包（约 600 MB），之后会直接启动。此时 Kerosene 通过 VISE 运行。关闭此项时移除。"
  } satisfies Record<string, string>
 diff --git a/launcher/src/locales/zh-TW.ts b/launcher/src/locales/zh-TW.ts
-index be0f886..7deafec 100644
+index be0f886..2ca8b94 100644
 --- a/launcher/src/locales/zh-TW.ts
 +++ b/launcher/src/locales/zh-TW.ts
-@@ -2061,4 +2061,10 @@ export default {
+@@ -2061,4 +2061,12 @@ export default {
    "Mods are off": "模組已關閉",
    "Add a mod": "新增模組",
    "Open mods folder": "開啟模組資料夾",
@@ -3573,7 +4058,9 @@ index be0f886..7deafec 100644
 +  "Kerosene trainer (mod menu)": "Kerosene 修改器（模組選單）",
 +  "Adds Kerosene, an all-in-one story-mode mod menu: god mode, vehicles, weapons, outfits, teleport, weather and more. Press F4 (or RB + d-pad left) in the game to open it. Installed when you press Play, removed when you turn this off. Story mode only.": "加入 Kerosene，一個全能的故事模式模組選單：無敵模式、載具、武器、服裝、傳送、天氣等。在遊戲中按 F4（或 RB + 方向鍵左）開啟。按下「啟動遊戲」時安裝，關閉此選項時移除。僅限故事模式。",
 +  "TrueKeys (native keyboard and mouse)": "TrueKeys（原生鍵盤與滑鼠）",
-+  "Keyboard and mouse use the game's own controls for each situation (on foot, aiming, driving, flying, menus) instead of a pretend controller, with keyboard icons in button prompts. Turns VODKA's own keyboard mode off while it is on. Installed in the game folder when you press Play, removed when you turn this off; your key bindings are kept. Supports one game build only: the log says if yours is not it.": "鍵盤與滑鼠在各種情況下（步行、瞄準、駕駛、飛行、選單）使用遊戲本身的操作，而非模擬控制器，按鈕提示也會顯示鍵盤圖示。開啟時會關閉 VODKA 自帶的鍵盤模式。按下「開始遊戲」時安裝到遊戲資料夾，關閉此項時移除；你的按鍵綁定會保留。僅支援一個遊戲版本：若你的版本不受支援，記錄中會註明。"
++  "Keyboard and mouse use the game's own controls for each situation (on foot, aiming, driving, flying, menus) instead of a pretend controller, with keyboard icons in button prompts. Turns VODKA's own keyboard mode off while it is on. Installed in the game folder when you press Play, removed when you turn this off; your key bindings are kept. Supports one game build only: the log says if yours is not it.": "鍵盤與滑鼠在各種情況下（步行、瞄準、駕駛、飛行、選單）使用遊戲本身的操作，而非模擬控制器，按鈕提示也會顯示鍵盤圖示。開啟時會關閉 VODKA 自帶的鍵盤模式。按下「開始遊戲」時安裝到遊戲資料夾，關閉此項時移除；你的按鍵綁定會保留。僅支援一個遊戲版本：若你的版本不受支援，記錄中會註明。",
++  "VI Emotes (emote wheel)": "VI Emotes（表情輪盤）",
++  "Adds VI Emotes: 157 dances and emotes with music on an emote wheel (hold B, or D-pad left + R3), group emotes and a conga line, on the VISE script extender. The first Play downloads its package (about 600 MB) from its own GitHub release; later Plays start right away. Kerosene then runs through VISE. Removed when you turn this off.": "加入 VI Emotes：在表情輪盤上使用 157 個帶音樂的舞蹈與表情（按住 B，或方向鍵左 + R3），還有多人表情與康加舞隊列，基於腳本擴充 VISE。首次開始遊戲時會從其 GitHub 發佈頁下載資源包（約 600 MB），之後會直接啟動。此時 Kerosene 透過 VISE 執行。關閉此項時移除。"
  } satisfies Record<string, string>
 diff --git a/launcher/src/pages/settings/graphics-top.ts b/launcher/src/pages/settings/graphics-top.ts
 index fdefb2f..4d4834b 100644
@@ -3590,7 +4077,7 @@ index fdefb2f..4d4834b 100644
  function drawArt(): void {
    const path = new Path2D(letter)
 diff --git a/launcher/src/pages/settings/sections.ts b/launcher/src/pages/settings/sections.ts
-index e479c97..2143809 100644
+index e479c97..151c490 100644
 --- a/launcher/src/pages/settings/sections.ts
 +++ b/launcher/src/pages/settings/sections.ts
 @@ -29,7 +29,8 @@ export const groups: Partial<Record<SettingsTab, Group[]>> = {
@@ -3599,7 +4086,7 @@ index e479c97..2143809 100644
    game: [
 -    ['General', ['gameLanguage', 'skipIntro']],
 +    // Arak Bali: its two add-ons sit with the game's general options.
-+    ['General', ['gameLanguage', 'skipIntro', 'discordRpc', 'keroseneTrainer', 'trueKeys']],
++    ['General', ['gameLanguage', 'skipIntro', 'discordRpc', 'keroseneTrainer', 'trueKeys', 'viEmotes']],
      ['Camera', ['first_person', 'first_person_fov']],
      ['Fixes', ['weatherFix', 'rainFix', 'rain_fix']],
      ['Owned content', ['ultimateEdition', 'viceCityPack']],
@@ -3619,16 +4106,17 @@ index 2045189..76fcd9a 100644
  
  export function isValidHex(value: string): boolean {
 diff --git a/launcher/src/persistence.ts b/launcher/src/persistence.ts
-index 3ae59f1..5cb97c4 100644
+index 3ae59f1..087ac2f 100644
 --- a/launcher/src/persistence.ts
 +++ b/launcher/src/persistence.ts
-@@ -44,6 +44,9 @@ function saveConfig(flashLabel?: string, edit?: ConfigEdit, retryEdit?: () => Pr
+@@ -44,6 +44,10 @@ function saveConfig(flashLabel?: string, edit?: ConfigEdit, retryEdit?: () => Pr
      'autoMinimize',
      'autoRuntimes',
      'gpuCrashDiagnostics',
 +    'discordRpc',
 +    'keroseneTrainer',
 +    'trueKeys',
++    'viEmotes',
    ])
    if (state.config.activeProfile === 'Default' && Object.keys(state.boot.defaultLaunch)
      .some(key => !localLaunchKeys.has(key) && isLaunchModified(key as keyof LaunchOptions))) forkDefaultProfile()
@@ -3703,16 +4191,17 @@ index fca313f..1a9a077 100644
        <div id="section-tabs" class="tabs" hidden></div>
        <main class="canvas" id="canvas">
 diff --git a/launcher/src/types.ts b/launcher/src/types.ts
-index 578dd30..cc4e216 100644
+index 578dd30..ac1c63c 100644
 --- a/launcher/src/types.ts
 +++ b/launcher/src/types.ts
-@@ -64,6 +64,9 @@ export interface LaunchOptions {
+@@ -64,6 +64,10 @@ export interface LaunchOptions {
    weatherFix: boolean
    rainFix: boolean
    gpuCrashDiagnostics: boolean
 +  discordRpc: boolean
 +  keroseneTrainer: boolean
 +  trueKeys: boolean
++  viEmotes: boolean
    dsInput: 'auto' | 'native' | 'sdl'
    dsTriggers: boolean
    dsTriggerStrength: string

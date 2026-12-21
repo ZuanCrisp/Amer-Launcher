@@ -7,6 +7,7 @@ name: Arak Bali
 #    A new GTA VI Rich Presence release (michaelpopi1) updates rpc/pin.json and rebuilds the newest.
 #    A new Kerosene trainer release (ACDevkit) updates trainer/pin.json and rebuilds the newest.
 #    A new TrueKeys release (FiveNine) updates truekeys/pin.json and rebuilds the newest.
+#    New VISE / VI Emotes releases update vise/pin.json / vi-emotes/pin.json and rebuild the newest.
 # 2. windows / linux: build each release like VODKA's own set of files, rebranded:
 #      Arak-Bali-Setup.exe, arak-bali-win64.zip, arak-bali-linux-x86_64.tar.gz (when VODKA has one).
 #    vodka.exe and shader-replace are the official files, unchanged except the F9 overlay title in
@@ -14,7 +15,9 @@ name: Arak Bali
 #    ("Arak Bali.exe": name, icon, own updates, Discord Rich Presence toggle), and
 #    the official, unmodified Rich Presence release pinned in rpc/pin.json is added under rpc/,
 #    and the official, unmodified Kerosene release pinned in trainer/pin.json under trainer/kerosene/,
-#    and (Windows) the official, unmodified TrueKeys release pinned in truekeys/pin.json under trainer/truekeys/.
+#    and (Windows) the official, unmodified TrueKeys release pinned in truekeys/pin.json under trainer/truekeys/,
+#    the official VISE runner bundle pinned in vise/pin.json under trainer/vise/, and vi-emotes/pin.json under
+#    trainer/vi-emotes/ (the launcher downloads VI Emotes itself, with its music, from its own release).
 # 3. publish: release with the VODKA release description, newest as Latest.
 # 4. prune: only the newest two releases are kept (publishing v0.7.8 deletes v0.7.6).
 on:
@@ -173,6 +176,52 @@ jobs:
           echo "changed=yes" >> "$GITHUB_OUTPUT"
           echo "version=$latest" >> "$GITHUB_OUTPUT"
 
+      - name: Newest VISE and VI Emotes releases
+        id: emotes
+        run: |
+          changed=""
+          # VISE runner bundle (bundled under trainer/vise/).
+          repo=$(jq -r .repo vise/pin.json); pinned=$(jq -r .version vise/pin.json)
+          if gh api "repos/$repo/releases/latest" > "$RUNNER_TEMP/vise.json"; then
+            latest=$(jq -r '.tag_name // empty' "$RUNNER_TEMP/vise.json")
+            zip=$(jq -r '[.assets[].name | select(test("^VISE-Runner-Bundle-[0-9.]+-windows-x64\\.zip$"))][0] // empty' "$RUNNER_TEMP/vise.json")
+            echo "VISE pinned $pinned, latest ${latest:-none}"
+            if [ -n "$latest" ] && [ "$latest" != "$pinned" ] && [ -n "$zip" ] \
+              && curl -fsSL -o "$RUNNER_TEMP/vz" "https://github.com/$repo/releases/download/$latest/$zip"; then
+              # The bundle carries its own SHA256SUMS.txt and the files the launcher runs.
+              ok=yes
+              for need in Install-VISE.cmd xinput1_4.dll vise_core.dll vise-bundle.json SHA256SUMS.txt; do
+                unzip -Z1 "$RUNNER_TEMP/vz" | grep -qx "[^/]*/$need" || { echo "VISE $latest has no $need; keeping $pinned."; ok=no; }
+              done
+              if [ "$ok" = yes ]; then
+                sha=$(sha256sum "$RUNNER_TEMP/vz" | cut -d' ' -f1)
+                jq --arg v "$latest" --arg a "$zip" --arg h "$sha" '.version=$v | .asset=$a | .sha256=$h' vise/pin.json > "$RUNNER_TEMP/p.json"
+                mv "$RUNNER_TEMP/p.json" vise/pin.json; changed="$changed VISE $latest"
+              fi
+            fi
+          fi
+          # VI Emotes full package (downloaded by the launcher on the player's PC; only its pin ships).
+          repo=$(jq -r .repo vi-emotes/pin.json); pinned=$(jq -r .version vi-emotes/pin.json)
+          if gh api "repos/$repo/releases/latest" > "$RUNNER_TEMP/em.json"; then
+            latest=$(jq -r '.tag_name // empty' "$RUNNER_TEMP/em.json")
+            asset=$(jq -c '[.assets[] | select(.name | test("^VI-Emotes-v[0-9.]+\\.zip$"))][0] // empty' "$RUNNER_TEMP/em.json")
+            echo "VI Emotes pinned $pinned, latest ${latest:-none}"
+            if [ -n "$latest" ] && [ "$latest" != "$pinned" ] && [ -n "$asset" ]; then
+              zip=$(echo "$asset" | jq -r .name); size=$(echo "$asset" | jq -r .size)
+              if curl -fsSL -o "$RUNNER_TEMP/ez" "https://github.com/$repo/releases/download/$latest/$zip" \
+                && unzip -Z1 "$RUNNER_TEMP/ez" | grep -qx "plugins/vi-emotes-pose.asi"; then
+                sha=$(sha256sum "$RUNNER_TEMP/ez" | cut -d' ' -f1)
+                jq --arg v "$latest" --arg a "$zip" --arg h "$sha" --argjson s "$size" \
+                  '.version=$v | .asset=$a | .sha256=$h | .size=$s' vi-emotes/pin.json > "$RUNNER_TEMP/p.json"
+                mv "$RUNNER_TEMP/p.json" vi-emotes/pin.json; changed="$changed VI Emotes $latest"
+                rm -f "$RUNNER_TEMP/ez"
+              else
+                echo "VI Emotes $latest: $zip not usable yet; keeping $pinned."
+              fi
+            fi
+          fi
+          if [ -n "$changed" ]; then echo "changed=yes" >> "$GITHUB_OUTPUT"; echo "version=$changed" >> "$GITHUB_OUTPUT"; else echo "changed=no" >> "$GITHUB_OUTPUT"; fi
+
       - name: Port the Arak Bali patch to new VODKA releases
         id: port
         env:
@@ -201,7 +250,7 @@ jobs:
 
       - name: Commit
         run: |
-          git add patches rpc/pin.json trainer/pin.json truekeys/pin.json
+          git add patches rpc/pin.json trainer/pin.json truekeys/pin.json vise/pin.json vi-emotes/pin.json
           if git diff --cached --quiet; then echo "Nothing to commit."; exit 0; fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
@@ -211,6 +260,7 @@ jobs:
           [ "${{ steps.rpc.outputs.changed }}" = "yes" ] && msg="$msg Rich Presence ${{ steps.rpc.outputs.version }}"
           [ "${{ steps.trainer.outputs.changed }}" = "yes" ] && msg="$msg Kerosene ${{ steps.trainer.outputs.version }}"
           [ "${{ steps.truekeys.outputs.changed }}" = "yes" ] && msg="$msg TrueKeys ${{ steps.truekeys.outputs.version }}"
+          [ "${{ steps.emotes.outputs.changed }}" = "yes" ] && msg="$msg${{ steps.emotes.outputs.version }}"
           git commit -q -m "$msg"
           git push
 
@@ -222,7 +272,7 @@ jobs:
         run: |
           build="$BUILD"
           # A new Rich Presence, Kerosene or TrueKeys release: rebuild the newest release too.
-          if { [ "${{ steps.rpc.outputs.changed }}" = "yes" ] || [ "${{ steps.trainer.outputs.changed }}" = "yes" ] || [ "${{ steps.truekeys.outputs.changed }}" = "yes" ]; } && [ -f "patches/$NEWEST.patch" ] && [[ " $build " != *" $NEWEST "* ]]; then
+          if { [ "${{ steps.rpc.outputs.changed }}" = "yes" ] || [ "${{ steps.trainer.outputs.changed }}" = "yes" ] || [ "${{ steps.truekeys.outputs.changed }}" = "yes" ] || [ "${{ steps.emotes.outputs.changed }}" = "yes" ]; } && [ -f "patches/$NEWEST.patch" ] && [[ " $build " != *" $NEWEST "* ]]; then
             build="$build $NEWEST"
           fi
           matrix=$(for tag in $build; do echo "$tag"; done | sort -V | jq -R -s -c --arg n "$NEWEST" \
@@ -301,6 +351,8 @@ jobs:
             --rpc-zip "dl/gta6-discord-rpc-windows-x64.zip" `
             --kerosene-zip "dl/kerosene-larp.zip" `
             --truekeys-zip "dl/truekeys-windows.zip" `
+            --vise-zip "dl/vise-windows.zip" `
+            --emotes-pin arak/vi-emotes/pin.json `
             --readme arak/README.md `
             --out dist
           if ($LASTEXITCODE) { throw "packaging failed" }

@@ -6,7 +6,7 @@
 
 Arak Bali is a rebranded build of **[VODKA](https://github.com/skuza-oss/vodka)** by skuza
 (a Windows D3D12 Xbox Series compatibility layer and desktop launcher), with GTA VI Discord Rich Presence and the
-Kerosene trainer built in, and TrueKeys (native keyboard and mouse) on Windows.
+Kerosene trainer built in, and on Windows TrueKeys (native keyboard and mouse) and VI Emotes (emote wheel).
 **The game runs exactly as with VODKA**: `vodka.exe` and `shader-replace` are the official files of the
 matching VODKA release. The only change in `vodka.exe` is the F9 performance overlay's brand: its title VODKA → ARAK
 (five bytes of one text string) and its V logo → the Arak Bali gate (one table of logo coordinates). Data only, no
@@ -35,6 +35,7 @@ skuza: [☕ Ko-fi](https://ko-fi.com/skuza) · [💬 VODKA on Fluxer](https://fl
 | Discord Rich Presence | – | **Settings → Game → General → Discord Rich Presence (GTA VI)** |
 | Trainer / mod menu | – | **Settings → Game → General → Kerosene trainer (mod menu)**, F4 in game |
 | Native keyboard and mouse (Windows) | VODKA's own keyboard mode | optional **Settings → Game → General → TrueKeys**, with **Key bindings** to remap |
+| Emote wheel (Windows) | – | optional **Settings → Game → General → VI Emotes**, on VISE (downloaded on first Play) |
 
 Discord Rich Presence is the official, unmodified release of
 [michaelpopi1/GTA-VI-Rich-Presence](https://github.com/michaelpopi1/GTA-VI-Rich-Presence)
@@ -54,6 +55,12 @@ menus) instead of a pretend controller, and button prompts show keycaps. Turn it
 runs TrueKeys' own installer on the game folder (it switches VODKA's keyboard mode off while it is on). **Key
 bindings** next to the toggle opens TrueKeys' editor. TrueKeys supports one build of the game only.
 Details: [truekeys/README.md](truekeys/README.md).
+
+VI Emotes ([skicarver522/VI-Emotes](https://github.com/skicarver522/VI-Emotes)) adds an emote wheel with 157 dances
+and emotes with music, on [VISE](https://github.com/letilav0/VISE) (MIT), which Arak Bali bundles. VI Emotes' own
+package (music and animation clips that belong to others) is **not** in Arak Bali's releases: the launcher downloads
+the pinned release from VI Emotes' GitHub the first time you play with it on, and checks its SHA-256.
+Details: [vi-emotes/README.md](vi-emotes/README.md).
 
 ## Downloads
 
@@ -82,7 +89,8 @@ Everything runs in one workflow, **Arak Bali** (`.github/workflows/arak-bali.yml
 - When Kerosene publishes a new release (checked against Kerosene's own SHA-256 list) it updates `trainer/pin.json`
   and rebuilds the newest release.
 - When TrueKeys publishes a new release (checked against the SHA-256 in its release notes) it updates
-  `truekeys/pin.json` and rebuilds the newest release.
+  `truekeys/pin.json` and rebuilds the newest release. New VISE and VI Emotes releases update `vise/pin.json` and
+  `vi-emotes/pin.json` the same way.
 - **Only two releases are kept**: publishing a new Latest deletes the oldest (release and tag).
   Change `KEEP_RELEASES` in the workflow to keep more.
 - **Release descriptions** are the official VODKA release descriptions, unchanged; titles say Arak Bali instead of VODKA.
@@ -97,6 +105,7 @@ Everything runs in one workflow, **Arak Bali** (`.github/workflows/arak-bali.yml
 | `rpc/pin.json` | the pinned official Rich Presence release and its SHA-256 |
 | `trainer/pin.json` | the pinned official Kerosene release and its SHA-256 |
 | `truekeys/pin.json` | the pinned official TrueKeys release and its SHA-256 |
+| `vise/pin.json`, `vi-emotes/pin.json` | the pinned VISE bundle (shipped) and VI Emotes release (downloaded by the launcher) |
 | `scripts/arak-bali/` | prepare, port, brand, packaging, installer and release-notes scripts |
 | `.github/workflows-upstream-archive/` | VODKA's own workflows, disabled |
 
@@ -110,10 +119,12 @@ Everything runs in one workflow, **Arak Bali** (`.github/workflows/arak-bali.yml
 | [michaelpopi1](https://github.com/michaelpopi1/GTA-VI-Rich-Presence) | GTA VI Discord Rich Presence |
 | [ACDevkit and the Kerosene contributors](https://github.com/ACDevkit/Kerosene) | Kerosene trainer (built on [ViceHook](https://github.com/0x000NULL/vicehook)) |
 | [FiveNine](https://github.com/FiveNine/truekeys) and ClearW0lf | TrueKeys native keyboard and mouse, and its bindings editor |
+| [letilav0](https://github.com/letilav0/VISE) and [skicarver522](https://github.com/skicarver522/VI-Emotes) | VISE script extender, VI Emotes |
 
 ## License
 
 GPL-3.0, like VODKA and GTA-VI-Rich-Presence. See [LICENSE](LICENSE); the Rich Presence license ships as
 `rpc/LICENSE` in every release. Kerosene is MIT-licensed; its license and third-party notices ship unchanged in
 `trainer/kerosene/licenses/`. TrueKeys is GPL-3.0; its license and third-party notices ship unchanged as
-`trainer/truekeys/LICENSE.txt` and `THIRD-PARTY.txt`. VODKA is a fork of larp by larpcity.
+`trainer/truekeys/LICENSE.txt` and `THIRD-PARTY.txt`. VISE is MIT; its licenses ship unchanged in
+`trainer/vise/licenses/`. VODKA is a fork of larp by larpcity.
