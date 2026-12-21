@@ -27,9 +27,11 @@ Maintained by [ZuanCrisp](https://github.com/ZuanCrisp). Not made or supported b
 **Arak Bali changes**
 - Launcher renamed to **Arak Bali** (`Arak Bali.exe`, Linux: `arak-bali-launcher`), new icon.
 - Updates come from this repository (ZuanCrisp/Arak-Bali).
-- New toggle **Settings → Game & Launcher → Discord Rich Presence (GTA VI)** (off by default). It starts the bundled,
+- New toggle **Settings → Game → General → Discord Rich Presence (GTA VI)** (off by default). It starts the bundled,
   unmodified [michaelpopi1/GTA-VI-Rich-Presence](https://github.com/michaelpopi1/GTA-VI-Rich-Presence) {a.rpc_version}
   (`rpc/`) with the game and stops it when the game exits.
+- Optional **Kerosene trainer** (story-mode mod menu, F4 in game) and, on Windows, **TrueKeys** (native keyboard and
+  mouse, [FiveNine/truekeys](https://github.com/FiveNine/truekeys)) with a **Key bindings** editor; both off by default.
 
 **Downloads**
 - `Arak-Bali-Setup.exe`: per-user Windows installer (no administrator rights), installs to `%LOCALAPPDATA%\\Arak Bali`.

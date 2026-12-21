@@ -1465,10 +1465,10 @@ zL2iSm#(X^5>Wl+p#z$-=1h>$Wf!(QF>`lDypZ9Mk*YLGB`Z6RsI{*yEyoj<W^FEF3
 cKk>{0*yWGN<_yXfGZA2P=8{1P(c$6$0Kk>ivH$=8
 
 diff --git a/launcher/src-tauri/src/config.rs b/launcher/src-tauri/src/config.rs
-index 3fd3e40..c65cc28 100644
+index 3fd3e40..a3f1704 100644
 --- a/launcher/src-tauri/src/config.rs
 +++ b/launcher/src-tauri/src/config.rs
-@@ -118,6 +118,10 @@ pub struct LaunchOptions {
+@@ -118,6 +118,12 @@ pub struct LaunchOptions {
      pub dstorage_cache_gb: Option<u64>,
      pub use_mfg_unlocker: bool,
      pub mfg_unlocker: PathBuf,
@@ -1476,37 +1476,42 @@ index 3fd3e40..c65cc28 100644
 +    pub discord_rpc: bool,
 +    /// Arak Bali: install the bundled Kerosene trainer beside the runner on Play.
 +    pub kerosene_trainer: bool,
++    /// Arak Bali: install the bundled TrueKeys (native keyboard and mouse) in the game folder on Play.
++    pub true_keys: bool,
  }
  
  impl LaunchOptions {
-@@ -135,6 +139,8 @@ impl LaunchOptions {
+@@ -135,6 +141,9 @@ impl LaunchOptions {
              auto_minimize: defaults.auto_minimize,
              auto_runtimes: defaults.auto_runtimes,
              gpu_crash_diagnostics: defaults.gpu_crash_diagnostics,
 +            discord_rpc: defaults.discord_rpc,
 +            kerosene_trainer: defaults.kerosene_trainer,
++            true_keys: defaults.true_keys,
              ..self.clone()
          }
      }
-@@ -152,6 +158,8 @@ impl LaunchOptions {
+@@ -152,6 +161,9 @@ impl LaunchOptions {
              auto_minimize: local.auto_minimize,
              auto_runtimes: local.auto_runtimes,
              gpu_crash_diagnostics: local.gpu_crash_diagnostics,
 +            discord_rpc: local.discord_rpc,
 +            kerosene_trainer: local.kerosene_trainer,
++            true_keys: local.true_keys,
              ..self.clone()
          }
      }
-@@ -196,6 +204,8 @@ impl Default for LaunchOptions {
+@@ -196,6 +208,9 @@ impl Default for LaunchOptions {
              dstorage_cache_gb: None,
              use_mfg_unlocker: true,
              mfg_unlocker: PathBuf::new(),
 +            discord_rpc: false,
 +            kerosene_trainer: false,
++            true_keys: false,
          }
      }
  }
-@@ -515,7 +525,9 @@ fn check_runner_names(path: &Path, resolved: Option<&Path>) -> Result<()> {
+@@ -515,7 +530,9 @@ fn check_runner_names(path: &Path, resolved: Option<&Path>) -> Result<()> {
                  "Check the VODKA core in Settings → Launcher → Folders."
              );
              ensure!(
@@ -1517,7 +1522,7 @@ index 3fd3e40..c65cc28 100644
                      && !name.eq_ignore_ascii_case("larp-launcher.exe"),
                  LAUNCHER
              );
-@@ -645,6 +657,7 @@ mod tests {
+@@ -645,6 +662,7 @@ mod tests {
          assert!(check_runner_names(game, Some(alias)).is_err());
          assert!(check_runner_names(alias, Some(launcher)).is_err());
          assert!(check_runner_names(launcher, None).is_err());
@@ -2073,19 +2078,20 @@ index 0000000..08f08ea
 +    }
 +}
 diff --git a/launcher/src-tauri/src/main.rs b/launcher/src-tauri/src/main.rs
-index fcbb2ce..156afe5 100644
+index fcbb2ce..9de60e0 100644
 --- a/launcher/src-tauri/src/main.rs
 +++ b/launcher/src-tauri/src/main.rs
-@@ -5,6 +5,8 @@ mod budget;
+@@ -5,6 +5,9 @@ mod budget;
  mod config;
  mod cpu;
  mod diagnostics;
 +mod discord_rpc;
 +mod kerosene;
++mod truekeys;
  mod first_run;
  mod hardware;
  mod instance;
-@@ -727,10 +729,8 @@ async fn install_update(
+@@ -727,10 +730,8 @@ async fn install_update(
  /// Community links the launcher may open. Only these fixed URLs are accepted.
  const COMMUNITY_LINKS: &[(&str, &str)] = &[
      ("sdk-license", "https://learn.microsoft.com/legal/windows-sdk/license"),
@@ -2097,6 +2103,27 @@ index fcbb2ce..156afe5 100644
      ("larpcity-releases", "https://github.com/larpcity/larp/releases"),
      ("nvidia-driver", "https://www.nvidia.com/en-us/geforce/drivers/"),
  ];
+@@ -882,6 +883,12 @@ fn open_directory(path: &Path) -> Result<()> {
+     platform::open(path.as_os_str())
+ }
+ 
++/// Arak Bali: TrueKeys' own key bindings editor, on the game folder.
++#[tauri::command]
++fn open_truekeys_editor(enabled: bool, game_dir: PathBuf, data_dir: PathBuf) -> Reply<()> {
++    reply(truekeys::open_editor(enabled, &game_dir, &data_dir))
++}
++
+ #[tauri::command]
+ fn open_logs(state: State<'_, Launcher>) -> Reply<()> {
+     let logs = state.base.join("logs");
+@@ -1025,6 +1032,7 @@ fn main() {
+             previous_releases,
+             install_update,
+             open_logs,
++            open_truekeys_editor,
+             open_cache,
+             list_mods,
+             check_mods_dir,
 diff --git a/launcher/src-tauri/src/pcsetup/tests_contract.rs b/launcher/src-tauri/src/pcsetup/tests_contract.rs
 index a73e85a..9742b77 100644
 --- a/launcher/src-tauri/src/pcsetup/tests_contract.rs
@@ -2198,10 +2225,27 @@ index f6b8678..3925cf4 100644
      let path = dir.path().join(NAME);
      write(&path, &exe, Entry::QuickPlay).unwrap();
 diff --git a/launcher/src-tauri/src/process/runner.rs b/launcher/src-tauri/src/process/runner.rs
-index 36b06eb..b8fa656 100644
+index 36b06eb..ef86f04 100644
 --- a/launcher/src-tauri/src/process/runner.rs
 +++ b/launcher/src-tauri/src/process/runner.rs
-@@ -288,6 +288,8 @@ impl Runner {
+@@ -278,6 +278,16 @@ impl Runner {
+         output: &mut Output,
+     ) -> Result<RunReport> {
+         let kind = output.status.kind;
++        // Arak Bali: install or remove the bundled TrueKeys before VODKA looks for it below.
++        if kind == Kind::Play {
++            crate::truekeys::apply(
++                config.launch.true_keys,
++                &config.paths.game_dir,
++                &config.paths.data_dir,
++                &config.paths.bindings,
++                |line| output.note(line),
++            );
++        }
+         if apply_truekeys_compat(
+             &mut first,
+             kind,
+@@ -288,6 +298,8 @@ impl Runner {
                  "TrueKeys files detected. Selected game-window mouse input for this launch (LARP_MOUSE_RAW_THREAD=0).",
              );
          }
@@ -2210,7 +2254,7 @@ index 36b06eb..b8fa656 100644
          match kind {
              Kind::Play => {
                  let bindings = &config.paths.bindings;
-@@ -302,6 +304,11 @@ impl Runner {
+@@ -302,6 +314,11 @@ impl Runner {
                  if nvidia {
                      ensure_nvprofile(&config.paths.larp_exe, root, output);
                  }
@@ -2223,15 +2267,16 @@ index 36b06eb..b8fa656 100644
              Kind::Shaders => {
                  crate::pcsetup::repair_bundled_promoted_sidecars(config, root);
 diff --git a/launcher/src-tauri/src/profiles.rs b/launcher/src-tauri/src/profiles.rs
-index f8fa086..1a65502 100644
+index f8fa086..4576df6 100644
 --- a/launcher/src-tauri/src/profiles.rs
 +++ b/launcher/src-tauri/src/profiles.rs
-@@ -148,6 +148,8 @@ fn portable_launch(json: &str) -> Result<LaunchOptions> {
+@@ -148,6 +148,9 @@ fn portable_launch(json: &str) -> Result<LaunchOptions> {
          "autoMinimize",
          "autoRuntimes",
          "gpuCrashDiagnostics",
 +        "discordRpc",
 +        "keroseneTrainer",
++        "trueKeys",
      ] {
          fields.remove(local_key);
      }
@@ -2249,7 +2294,7 @@ index 4251a4c..38469c0 100644
          fs::write(&exe, b"fixture").unwrap();
          (desktop, exe)
 diff --git a/launcher/src-tauri/src/tests_contract.rs b/launcher/src-tauri/src/tests_contract.rs
-index 16abdcd..b712b33 100644
+index 16abdcd..396f606 100644
 --- a/launcher/src-tauri/src/tests_contract.rs
 +++ b/launcher/src-tauri/src/tests_contract.rs
 @@ -90,7 +90,8 @@ fn empty_config_has_the_windows_wire_defaults() {
@@ -2258,7 +2303,7 @@ index 16abdcd..b712b33 100644
              "dsLightbar": "dynamic", "dsHaptics": true, "dstorageCacheGb": null,
 -            "useMfgUnlocker": true, "mfgUnlocker": ""
 +            "useMfgUnlocker": true, "mfgUnlocker": "", "discordRpc": false,
-+            "keroseneTrainer": false
++            "keroseneTrainer": false, "trueKeys": false
          }
      }"#,
      )
@@ -2280,8 +2325,272 @@ index 16abdcd..b712b33 100644
          "file.INI",
          "missing.exe",
      ] {
+diff --git a/launcher/src-tauri/src/truekeys.rs b/launcher/src-tauri/src/truekeys.rs
+new file mode 100644
+index 0000000..c0adcf2
+--- /dev/null
++++ b/launcher/src-tauri/src/truekeys.rs
+@@ -0,0 +1,258 @@
++//! Arak Bali Launcher: optional TrueKeys (native keyboard and mouse controls).
++//!
++//! `trainer/truekeys/` beside the launcher holds the official, unmodified
++//! Windows release of FiveNine/truekeys (GPL-3.0): `truekeys.exe` (its
++//! installer and key bindings editor) and `truekeys.dll`. When the player
++//! turns on **TrueKeys** and plays, the launcher runs TrueKeys' own installer
++//! on the game folder, the way its README describes for VODKA:
++//! `truekeys.exe --install <game folder> --vodka`. That puts its plug-in in
++//! place of the game's FidelityFX loader (the original is kept beside it),
++//! writes or upgrades `truekeys.ini` and switches VODKA's own keyboard mode
++//! off (`Enabled = 0` in `bindings.ini`). VODKA already routes the mouse
++//! through the game window when it finds TrueKeys.
++//!
++//! Turning it off runs `truekeys.exe --uninstall <game folder>`, which puts
++//! the game's files and VODKA's keyboard mode back. TrueKeys' uninstall also
++//! deletes `truekeys.ini`, so the player's key bindings are kept first in the
++//! launcher's data folder and put back the next time TrueKeys is turned on.
++//! Only an install this launcher made is ever removed
++//! (`arak-bali/truekeys.json` in the data folder records the game folder).
++//! Every outcome goes to the launcher log; nothing blocks play.
++
++use std::fs;
++use std::path::{Path, PathBuf};
++
++use anyhow::{Context, Result};
++use serde::{Deserialize, Serialize};
++
++/// Folder beside the launcher that holds the official TrueKeys release.
++pub(crate) const BUNDLE_DIR: &str = "trainer/truekeys";
++const EXE: &str = "truekeys.exe";
++const INI: &str = "truekeys.ini";
++/// TrueKeys keeps the game's own FidelityFX loader under this name while it is installed.
++const LOADER_ORIGINAL: &str = "amd_fidelityfx_loader_xbox_original.dll";
++/// Where the launcher keeps its own TrueKeys files, inside the data folder.
++const STATE_DIR: &str = "arak-bali";
++const STATE: &str = "truekeys.json";
++const SAVED_INI: &str = "truekeys.ini";
++/// TrueKeys' mark on a VODKA bindings line it switched off (its `vodka.rs`).
++const NOTE: &str = "# truekeys; before: ";
++const UNSET: &str = "not set";
++
++#[derive(Debug, Default, Serialize, Deserialize, PartialEq)]
++#[serde(rename_all = "camelCase")]
++struct State {
++    /// The game folder this launcher installed TrueKeys into.
++    game_dir: PathBuf,
++}
++
++fn bundle_dir() -> Option<PathBuf> {
++    let exe = std::env::current_exe().ok()?;
++    Some(exe.parent()?.join(BUNDLE_DIR))
++}
++
++fn state_dir(data_dir: &Path) -> Result<PathBuf> {
++    Ok(crate::config::data_dir(data_dir)?.join(STATE_DIR))
++}
++
++fn read_state(dir: &Path) -> Option<State> {
++    fs::read(dir.join(STATE)).ok().and_then(|bytes| serde_json::from_slice(&bytes).ok())
++}
++
++fn write_state(dir: &Path, state: Option<&State>) -> Result<()> {
++    let path = dir.join(STATE);
++    match state {
++        Some(state) => {
++            fs::create_dir_all(dir).with_context(|| format!("Creating {}", dir.display()))?;
++            fs::write(&path, serde_json::to_vec_pretty(state)?)
++                .with_context(|| format!("Writing {}", path.display()))
++        }
++        None if path.exists() => fs::remove_file(&path).with_context(|| format!("Removing {}", path.display())),
++        None => Ok(()),
++    }
++}
++
++/// Installs (`enabled`) or removes TrueKeys in the game folder for this play
++/// session. `bindings` is VODKA's key bindings file setting (empty: default).
++pub(crate) fn apply(enabled: bool, game_dir: &Path, data_dir: &Path, bindings: &Path, mut note: impl FnMut(String)) {
++    let result = (|| -> Result<()> {
++        let dir = state_dir(data_dir)?;
++        let installed = read_state(&dir);
++        if !enabled {
++            if let Some(state) = installed {
++                remove(&state.game_dir, &dir, bindings, &mut note)?;
++            }
++            return Ok(());
++        }
++        anyhow::ensure!(
++            !game_dir.as_os_str().is_empty() && game_dir.is_dir(),
++            "choose the game folder in Settings → Launcher → Folders first"
++        );
++        // Turned on for another game folder: take it out of the old one first.
++        if let Some(state) = installed.filter(|s| s.game_dir != game_dir) {
++            remove(&state.game_dir, &dir, bindings, &mut note)?;
++        }
++        install(game_dir, &dir, &mut note)
++    })();
++    if let Err(error) = result {
++        note(format!("TrueKeys: {error:#}. Playing without TrueKeys."));
++    }
++}
++
++fn install(game_dir: &Path, dir: &Path, note: &mut impl FnMut(String)) -> Result<()> {
++    let exe = bundled_exe()?;
++    // The player's key bindings from the last time TrueKeys was on; its installer upgrades them.
++    let ini = game_dir.join(INI);
++    let saved = dir.join(SAVED_INI);
++    if !ini.exists() && saved.is_file() {
++        fs::copy(&saved, &ini).with_context(|| format!("Putting your key bindings back in {}", ini.display()))?;
++        note("TrueKeys: your key bindings are back from the last time TrueKeys was on.".to_owned());
++    }
++    run(&exe, &["--install".as_ref(), game_dir.as_os_str(), "--vodka".as_ref()], note)?;
++    write_state(dir, Some(&State { game_dir: game_dir.to_owned() }))?;
++    note("TrueKeys is on: keyboard and mouse use the game's own controls. Change keys with TrueKeys key bindings in Settings.".to_owned());
++    Ok(())
++}
++
++fn remove(game_dir: &Path, dir: &Path, bindings: &Path, note: &mut impl FnMut(String)) -> Result<()> {
++    if game_dir.is_dir() {
++        // TrueKeys' uninstall deletes truekeys.ini: keep the player's key bindings first.
++        let ini = game_dir.join(INI);
++        if ini.is_file() {
++            fs::create_dir_all(dir).with_context(|| format!("Creating {}", dir.display()))?;
++            fs::copy(&ini, dir.join(SAVED_INI))
++                .with_context(|| format!("Keeping your key bindings from {}", ini.display()))?;
++        }
++        if ini.is_file() || game_dir.join(LOADER_ORIGINAL).exists() {
++            run(&bundled_exe()?, &["--uninstall".as_ref(), game_dir.as_os_str()], note)?;
++        }
++    }
++    // A bindings file chosen in Settings: TrueKeys switches VODKA's mode off there itself
++    // at the first start, and only puts the game folder's back. Put this one back too.
++    if !bindings.as_os_str().is_empty() && bindings != game_dir.join("bindings.ini") {
++        if let Ok(text) = fs::read_to_string(bindings) {
++            if let Some(back) = switch_back(&text) {
++                fs::write(bindings, back).with_context(|| format!("Writing {}", bindings.display()))?;
++            }
++        }
++    }
++    write_state(dir, None)?;
++    note("TrueKeys is off: the game's files and VODKA's keyboard and mouse are back. Your key bindings are kept for next time.".to_owned());
++    Ok(())
++}
++
++/// The bindings file with TrueKeys' switched-off line put back as it was
++/// (the same rule as TrueKeys' own `vodka::switch_back`); `None` when it has none.
++fn switch_back(text: &str) -> Option<String> {
++    if !text.contains(NOTE) {
++        return None;
++    }
++    let bom = if text.starts_with('\u{FEFF}') { "\u{FEFF}" } else { "" };
++    let eol = if text.contains("\r\n") { "\r\n" } else { "\n" };
++    let mut out = bom.to_owned();
++    for line in text[bom.len()..].lines() {
++        match line.split_once(NOTE) {
++            Some((_, before)) if before.trim() == UNSET => {}
++            Some((_, before)) => {
++                out.push_str(before);
++                out.push_str(eol);
++            }
++            None => {
++                out.push_str(line);
++                out.push_str(eol);
++            }
++        }
++    }
++    Some(out)
++}
++
++fn bundled_exe() -> Result<PathBuf> {
++    anyhow::ensure!(cfg!(windows), "TrueKeys is only bundled for Windows");
++    let bundle = bundle_dir().context("cannot locate the launcher folder")?;
++    let exe = bundle.join(EXE);
++    anyhow::ensure!(
++        exe.is_file() && bundle.join("truekeys.dll").is_file(),
++        "the bundled TrueKeys in {} is incomplete. Reinstall Arak Bali from its release",
++        bundle.display()
++    );
++    Ok(exe)
++}
++
++/// Runs TrueKeys' installer without a window and passes its report to the log.
++fn run(exe: &Path, args: &[&std::ffi::OsStr], note: &mut impl FnMut(String)) -> Result<()> {
++    let mut command = std::process::Command::new(exe);
++    command.args(args).current_dir(exe.parent().unwrap_or(Path::new(".")));
++    #[cfg(windows)]
++    {
++        use std::os::windows::process::CommandExt;
++        command.creation_flags(0x0800_0000); // CREATE_NO_WINDOW
++    }
++    let output = command.output().with_context(|| format!("Starting {}", exe.display()))?;
++    for line in String::from_utf8_lossy(&output.stdout).lines().filter(|l| !l.trim().is_empty()) {
++        note(format!("TrueKeys: {}", line.trim_end()));
++    }
++    let errors = String::from_utf8_lossy(&output.stderr);
++    let error = errors.lines().map(|l| l.trim().trim_start_matches("error: ")).find(|l| !l.is_empty());
++    anyhow::ensure!(output.status.success(), "{}", error.unwrap_or("its installer failed"));
++    Ok(())
++}
++
++/// Opens TrueKeys' own app (Bindings tab: change keys, presets) on the game folder.
++/// Installs TrueKeys first when it is on and not in the game folder yet.
++pub(crate) fn open_editor(enabled: bool, game_dir: &Path, data_dir: &Path) -> Result<()> {
++    anyhow::ensure!(enabled, "Turn on TrueKeys first.");
++    anyhow::ensure!(
++        !game_dir.as_os_str().is_empty() && game_dir.is_dir(),
++        "Choose the game folder in Settings → Launcher → Folders first."
++    );
++    let exe = bundled_exe()?;
++    if !game_dir.join(INI).is_file() {
++        let mut lines = Vec::new();
++        install(game_dir, &state_dir(data_dir)?, &mut |line| lines.push(line))?;
++    }
++    // The app remembers its game folder in truekeys-data/settings.ini beside it; start it there.
++    let data = exe.with_file_name("truekeys-data");
++    let settings = data.join("settings.ini");
++    let text = fs::read_to_string(&settings).unwrap_or_default();
++    let folder = text
++        .lines()
++        .filter_map(|l| l.trim().split_once('='))
++        .find(|(k, _)| k.trim() == "game_folder")
++        .map(|(_, v)| v.trim().to_owned());
++    if folder.as_deref().is_none_or(str::is_empty) {
++        let mut lines: Vec<String> =
++            text.lines().filter(|l| !l.trim_start().starts_with("game_folder")).map(str::to_owned).collect();
++        lines.push(format!("game_folder = {}", game_dir.display()));
++        fs::create_dir_all(&data).with_context(|| format!("Creating {}", data.display()))?;
++        fs::write(&settings, lines.join("\n") + "\n").with_context(|| format!("Writing {}", settings.display()))?;
++    }
++    std::process::Command::new(&exe)
++        .current_dir(exe.parent().unwrap_or(Path::new(".")))
++        .spawn()
++        .with_context(|| format!("Starting {}", exe.display()))?;
++    Ok(())
++}
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++
++    #[test]
++    fn switch_back_restores_the_line_truekeys_changed() {
++        let off = "\u{FEFF}Enabled = 0  # truekeys; before: Enabled = 1\r\nSensitivity = 0.2\r\n";
++        assert_eq!(switch_back(off).unwrap(), "\u{FEFF}Enabled = 1\r\nSensitivity = 0.2\r\n");
++        let added = "Enabled = 0  # truekeys; before: not set\nA = Enter\n";
++        assert_eq!(switch_back(added).unwrap(), "A = Enter\n");
++        assert_eq!(switch_back("Enabled = 0\n"), None);
++    }
++
++    #[test]
++    fn state_round_trips() {
++        let dir = tempfile::tempdir().unwrap();
++        let state = State { game_dir: PathBuf::from("C:/Games/GTA6") };
++        write_state(dir.path(), Some(&state)).unwrap();
++        assert_eq!(read_state(dir.path()), Some(state));
++        write_state(dir.path(), None).unwrap();
++        assert_eq!(read_state(dir.path()), None);
++    }
++}
 diff --git a/launcher/src-tauri/src/updater.rs b/launcher/src-tauri/src/updater.rs
-index 66d8858..aca5958 100644
+index 66d8858..e624e51 100644
 --- a/launcher/src-tauri/src/updater.rs
 +++ b/launcher/src-tauri/src/updater.rs
 @@ -21,7 +21,7 @@ mod history;
@@ -2429,7 +2738,7 @@ index 66d8858..aca5958 100644
              | "CHANGELOG.md",
              None,
          ) => Some(clean),
-@@ -604,6 +583,37 @@ fn allowed_release_entry(raw: &str) -> Option<PathBuf> {
+@@ -604,6 +583,38 @@ fn allowed_release_entry(raw: &str) -> Option<PathBuf> {
              Some(clean)
          }
          ("scripts", Some(file)) if file.as_os_str() == "get-runtimes.ps1" && iter.next().is_none() => Some(clean),
@@ -2454,7 +2763,8 @@ index 66d8858..aca5958 100644
 +        }
 +        // Arak Bali: the official Kerosene trainer release, unchanged, under trainer/kerosene/.
 +        // Plain ASCII names only, so no Win32 alias (trailing dot or space, stream) gets through.
-+        ("trainer", Some(dir)) if dir.as_os_str() == "kerosene" => {
++        // Arak Bali: the official TrueKeys release, unchanged, under trainer/truekeys/.
++        ("trainer", Some(dir)) if dir.as_os_str() == "kerosene" || dir.as_os_str() == "truekeys" => {
 +            let rest: Vec<&str> = iter.map(|c| c.as_os_str().to_str()).collect::<Option<_>>()?;
 +            let plain = |part: &&str| {
 +                !part.is_empty()
@@ -2467,7 +2777,7 @@ index 66d8858..aca5958 100644
          ("licenses", Some(file)) if iter.next().is_none() && matches!(
              file.as_os_str().to_str()?,
              "Archivo-OFL.txt" | "D3D12MA-LICENSE.txt" | "D3D12MA-NOTICES.txt"
-@@ -884,7 +894,7 @@ fn download_with_fallback<T>(
+@@ -884,7 +895,7 @@ fn download_with_fallback<T>(
                  ..info
              };
              let package = download(&github)
@@ -2476,7 +2786,7 @@ index 66d8858..aca5958 100644
              Ok((github, package))
          }
          Err(error) => Err(error),
-@@ -970,7 +980,7 @@ mod tests {
+@@ -970,7 +981,7 @@ mod tests {
              if attempts.len() == 1 {
                  return Err(std::io::Error::from(std::io::ErrorKind::TimedOut).into());
              }
@@ -2485,7 +2795,7 @@ index 66d8858..aca5958 100644
              assert_eq!(info.asset_url, Some(format!("{base}/{ASSET_NAME}")));
              assert_eq!(info.checksums_url, Some(format!("{base}/{CHECKSUMS_NAME}")));
              assert!(allowed_update_url(info.asset_url.as_deref().unwrap()));
-@@ -979,9 +989,9 @@ mod tests {
+@@ -979,9 +990,9 @@ mod tests {
              Ok(())
          })
          .unwrap();
@@ -2497,7 +2807,7 @@ index 66d8858..aca5958 100644
          assert_eq!(info.latest_version, "0.7.7");
          assert_eq!(info.notes, "notes");
      }
-@@ -1087,7 +1097,7 @@ mod tests {
+@@ -1087,7 +1098,7 @@ mod tests {
      #[test]
      fn cleanup_leaves_unrelated_backups_and_runners_untouched() {
          let folder = tempfile::tempdir().unwrap();
@@ -2506,7 +2816,7 @@ index 66d8858..aca5958 100644
          let runner = b"MZ...VODKA-BUILD-ID:123456789abc-20261212000000;";
          for data in [b"manual backup".as_slice(), runner.as_slice()] {
              fs::write(&old, data).unwrap();
-@@ -1154,11 +1164,34 @@ mod tests {
+@@ -1154,11 +1165,36 @@ mod tests {
          assert!(allowed_release_entry("licenses/unknown.txt").is_none());
      }
  
@@ -2517,6 +2827,8 @@ index 66d8858..aca5958 100644
 +            "trainer/kerosene/mods/Kerosene.asi",
 +            "trainer/kerosene/mods/Kerosene/xmas/star.png",
 +            "trainer/kerosene/licenses/Kerosene-LICENSE.txt",
++            "trainer/truekeys/truekeys.exe",
++            "trainer/truekeys/truekeys.dll",
 +        ] {
 +            assert!(allowed_release_entry(path).is_some(), "{path}");
 +        }
@@ -2542,7 +2854,7 @@ index 66d8858..aca5958 100644
              "scripts/get-runtimes.ps1:stream",
              "scripts./get-runtimes.ps1",
              "scripts/get-runtimes.ps1.",
-@@ -1181,7 +1214,7 @@ mod tests {
+@@ -1181,7 +1217,7 @@ mod tests {
  
      fn update_package() -> install::Package {
          let mut zip = zip::ZipWriter::new(tempfile::tempfile().unwrap());
@@ -2551,7 +2863,7 @@ index 66d8858..aca5958 100644
              zip.start_file(name, SimpleFileOptions::default()).unwrap();
              zip.write_all(b"replacement").unwrap();
          }
-@@ -1232,7 +1265,7 @@ mod tests {
+@@ -1232,7 +1268,7 @@ mod tests {
          fs::create_dir(&runner).unwrap();
          assert!(target.root().is_err());
          assert_eq!(fs::read(&current).unwrap(), b"launcher");
@@ -2560,7 +2872,7 @@ index 66d8858..aca5958 100644
      }
  
      #[test]
-@@ -1281,7 +1314,7 @@ mod tests {
+@@ -1281,7 +1317,7 @@ mod tests {
                  Ok(())
              }).unwrap();
              assert_eq!(fs::read(base.join("vodka.exe")).unwrap(), b"replacement");
@@ -2569,7 +2881,7 @@ index 66d8858..aca5958 100644
              assert!(!base.join("launcher-config.json").exists());
          }
      }
-@@ -1295,7 +1328,7 @@ mod tests {
+@@ -1295,7 +1331,7 @@ mod tests {
              let config = base.join("launcher-config.json");
              let runner = base.join("separate/larp.exe");
              let core = runner.with_file_name("vodka.exe");
@@ -2578,7 +2890,7 @@ index 66d8858..aca5958 100644
              fs::create_dir(base.join("separate")).unwrap();
              fs::write(&runner, b"legacy").unwrap();
              fs::write(&current, b"portable").unwrap();
-@@ -1404,11 +1437,11 @@ mod tests {
+@@ -1404,11 +1440,11 @@ mod tests {
      #[test]
      fn parses_sha256sums_lines() {
          let hash = "6d8e088e9e26c112fccf49f4655b974637f537947412da59fe8942ec71a720ae";
@@ -2593,7 +2905,7 @@ index 66d8858..aca5958 100644
      }
  
      #[test]
-@@ -1430,7 +1463,7 @@ mod tests {
+@@ -1430,7 +1466,7 @@ mod tests {
              writer.start_file("README.md", options).unwrap();
              writer.write_all(b"update").unwrap();
              if let Some(bytes) = launcher {
@@ -2602,7 +2914,7 @@ index 66d8858..aca5958 100644
                  writer.write_all(bytes.as_bytes()).unwrap();
              }
              if let Some(bytes) = core {
-@@ -1453,7 +1486,7 @@ mod tests {
+@@ -1453,7 +1489,7 @@ mod tests {
              SimpleFileOptions::default().compression_method(zip::CompressionMethod::Stored);
          for name in [
              "vodka.exe",
@@ -2611,7 +2923,7 @@ index 66d8858..aca5958 100644
              "scripts/get-runtimes.ps1",
          ] {
              writer.start_file(name, options).unwrap();
-@@ -1530,13 +1563,13 @@ mod tests {
+@@ -1530,13 +1566,13 @@ mod tests {
      fn future_sidecars_install_roll_back_and_retire_with_the_incoming_pack() {
          let temp = tempfile::tempdir().unwrap();
          let root = temp.path();
@@ -2627,7 +2939,7 @@ index 66d8858..aca5958 100644
                  .into_iter()
                  .chain(include.then_some(sidecar))
              {
-@@ -1579,7 +1612,7 @@ mod tests {
+@@ -1579,7 +1615,7 @@ mod tests {
              crate::pcsetup::SHADOW_OD,
              ".shader-pack-version",
          ];
@@ -2636,7 +2948,7 @@ index 66d8858..aca5958 100644
          let new = "2dc364df5d3278b8.compute.dxil";
          for name in stale.into_iter().chain([new, "custom.dxil", "notes.txt"]) {
              fs::write(dir.join(name), name).unwrap();
-@@ -1588,7 +1621,7 @@ mod tests {
+@@ -1588,7 +1624,7 @@ mod tests {
          fs::write(root.join("vodka.exe"), b"original core").unwrap();
          let attempt = |fail: bool| {
              let mut zip = zip::ZipWriter::new(tempfile::tempfile().unwrap());
@@ -2645,7 +2957,7 @@ index 66d8858..aca5958 100644
                  zip.start_file(name, SimpleFileOptions::default()).unwrap();
                  zip.write_all(b"new").unwrap();
              }
-@@ -1633,7 +1666,7 @@ mod tests {
+@@ -1633,7 +1669,7 @@ mod tests {
                  zip.write_all(name.as_bytes()).unwrap();
              };
              add("vodka.exe");
@@ -2654,7 +2966,7 @@ index 66d8858..aca5958 100644
              add(&format!("{stem}.dxil"));
              if promoted {
                  for name in &sidecars {
-@@ -1648,7 +1681,7 @@ mod tests {
+@@ -1648,7 +1684,7 @@ mod tests {
          for name in &sidecars {
              assert_eq!(fs::read(root.join(name)).unwrap(), name.as_bytes());
          }
@@ -2663,7 +2975,7 @@ index 66d8858..aca5958 100644
          fs::write(&current, b"running launcher").unwrap();
          let failed = install::apply(package(false), root, Some(&current), |_| {
              assert!(sidecars.iter().all(|name| !root.join(name).exists()));
-@@ -1685,7 +1718,7 @@ mod tests {
+@@ -1685,7 +1721,7 @@ mod tests {
              let opts = SimpleFileOptions::default();
              zw.start_file("vodka.exe", opts).unwrap();
              zw.write_all(b"NEW-VODKA-CORE").unwrap();
@@ -2672,7 +2984,7 @@ index 66d8858..aca5958 100644
              zw.write_all(b"NEW-LAUNCHER").unwrap();
              zw.start_file("shader-replace/0123456789abcdef.pixel.dxil", opts)
                  .unwrap();
-@@ -1721,17 +1754,17 @@ mod tests {
+@@ -1721,17 +1757,17 @@ mod tests {
      #[test]
      fn allowed_github_hosts_rejects_untrusted_urls() {
          assert!(allowed_update_url(
@@ -2694,7 +3006,7 @@ index 66d8858..aca5958 100644
      }
  
      fn url(value: &str) -> Url {
-@@ -1739,83 +1772,21 @@ mod tests {
+@@ -1739,83 +1775,21 @@ mod tests {
      }
  
      #[test]
@@ -2788,7 +3100,7 @@ index 66d8858..aca5958 100644
      }
  
      #[test]
-@@ -1846,7 +1817,7 @@ mod tests {
+@@ -1846,7 +1820,7 @@ mod tests {
      #[ignore]
      fn mirror_release_is_usable() {
          let info = check_source(Source::Mirror).expect("mirror answers");
@@ -2998,10 +3310,10 @@ index 259c5cf..1ccb624 100644
 +  return rebrand(text)
  }
 diff --git a/launcher/src/controls.ts b/launcher/src/controls.ts
-index dc8f4ed..0cb31f1 100644
+index dc8f4ed..5a25ea5 100644
 --- a/launcher/src/controls.ts
 +++ b/launcher/src/controls.ts
-@@ -212,6 +212,18 @@ export const launchFields: LaunchFieldMeta[] = [
+@@ -212,6 +212,24 @@ export const launchFields: LaunchFieldMeta[] = [
      description: 'Restores the launcher when you quit the game.',
      control: 'toggle',
    },
@@ -3015,6 +3327,12 @@ index dc8f4ed..0cb31f1 100644
 +    key: 'keroseneTrainer',
 +    label: 'Kerosene trainer (mod menu)',
 +    description: 'Adds Kerosene, an all-in-one story-mode mod menu: god mode, vehicles, weapons, outfits, teleport, weather and more. Press F4 (or RB + d-pad left) in the game to open it. Installed when you press Play, removed when you turn this off. Story mode only.',
++    control: 'toggle',
++  },
++  {
++    key: 'trueKeys',
++    label: 'TrueKeys (native keyboard and mouse)',
++    description: 'Keyboard and mouse use the game\'s own controls for each situation (on foot, aiming, driving, flying, menus) instead of a pretend controller, with keyboard icons in button prompts. Turns VODKA\'s own keyboard mode off while it is on. Installed in the game folder when you press Play, removed when you turn this off; your key bindings are kept. Supports one game build only: the log says if yours is not it.',
 +    control: 'toggle',
 +  },
    {
@@ -3049,173 +3367,199 @@ index 3a19942..1fc0ec7 100644
    // Keep the two operands together in an RTL sentence. The inner isolates
    // still protect each operand (including Arabic digits and localized units).
 diff --git a/launcher/src/locales/ar.ts b/launcher/src/locales/ar.ts
-index c638ebc..3c6162f 100644
+index c638ebc..522ac0d 100644
 --- a/launcher/src/locales/ar.ts
 +++ b/launcher/src/locales/ar.ts
-@@ -1832,4 +1832,8 @@ export default {
+@@ -1832,4 +1832,10 @@ export default {
    "Mods are off": "التعديلات متوقفة",
    "Add a mod": "إضافة تعديل",
    "Open mods folder": "فتح مجلد التعديلات",
 +  "Discord Rich Presence (GTA VI)": "حالة Discord الغنية (GTA VI)",
 +  "Shows what you are doing in the game on your Discord profile: region, vehicle, radio station and more. Starts with the game and stops when you quit. Discord, Vesktop or Equibop must be open.": "يعرض ما تفعله في اللعبة على ملفك في Discord: المنطقة والمركبة ومحطة الراديو والمزيد. يبدأ مع اللعبة ويتوقف عند الخروج. يجب أن يكون Discord أو Vesktop أو Equibop مفتوحًا.",
 +  "Kerosene trainer (mod menu)": "مدرب Kerosene (قائمة التعديلات)",
-+  "Adds Kerosene, an all-in-one story-mode mod menu: god mode, vehicles, weapons, outfits, teleport, weather and more. Press F4 (or RB + d-pad left) in the game to open it. Installed when you press Play, removed when you turn this off. Story mode only.": "يضيف Kerosene، قائمة تعديلات شاملة لوضع القصة: وضع الخلود والمركبات والأسلحة والملابس والانتقال الفوري والطقس والمزيد. اضغط F4 (أو RB + يسار لوحة الاتجاهات) داخل اللعبة لفتحها. يُثبَّت عند الضغط على «اللعب» ويُزال عند إيقاف هذا الخيار. لوضع القصة فقط."
++  "Adds Kerosene, an all-in-one story-mode mod menu: god mode, vehicles, weapons, outfits, teleport, weather and more. Press F4 (or RB + d-pad left) in the game to open it. Installed when you press Play, removed when you turn this off. Story mode only.": "يضيف Kerosene، قائمة تعديلات شاملة لوضع القصة: وضع الخلود والمركبات والأسلحة والملابس والانتقال الفوري والطقس والمزيد. اضغط F4 (أو RB + يسار لوحة الاتجاهات) داخل اللعبة لفتحها. يُثبَّت عند الضغط على «اللعب» ويُزال عند إيقاف هذا الخيار. لوضع القصة فقط.",
++  "TrueKeys (native keyboard and mouse)": "TrueKeys (لوحة مفاتيح وفأرة أصلية)",
++  "Keyboard and mouse use the game's own controls for each situation (on foot, aiming, driving, flying, menus) instead of a pretend controller, with keyboard icons in button prompts. Turns VODKA's own keyboard mode off while it is on. Installed in the game folder when you press Play, removed when you turn this off; your key bindings are kept. Supports one game build only: the log says if yours is not it.": "تستخدم لوحة المفاتيح والفأرة عناصر التحكم الخاصة باللعبة لكل حالة (على الأقدام، التصويب، القيادة، الطيران، القوائم) بدلًا من وحدة تحكم وهمية، مع أيقونات لوحة المفاتيح في تلميحات الأزرار. يوقف وضع لوحة المفاتيح الخاص بـ VODKA أثناء تشغيله. يُثبَّت في مجلد اللعبة عند الضغط على تشغيل، ويُزال عند إيقاف هذا الخيار؛ وتُحفظ اختصارات المفاتيح الخاصة بك. يدعم إصدارًا واحدًا فقط من اللعبة: يوضح السجل إن لم يكن إصدارك."
  } satisfies Record<string, string>
 diff --git a/launcher/src/locales/de.ts b/launcher/src/locales/de.ts
-index 3a29c59..8b8be82 100644
+index 3a29c59..173df4a 100644
 --- a/launcher/src/locales/de.ts
 +++ b/launcher/src/locales/de.ts
-@@ -1832,4 +1832,8 @@ export default {
+@@ -1832,4 +1832,10 @@ export default {
    "Mods are off": "Mods sind aus",
    "Add a mod": "Mod hinzufügen",
    "Open mods folder": "Mod-Ordner öffnen",
 +  "Discord Rich Presence (GTA VI)": "Discord Rich Presence (GTA VI)",
 +  "Shows what you are doing in the game on your Discord profile: region, vehicle, radio station and more. Starts with the game and stops when you quit. Discord, Vesktop or Equibop must be open.": "Zeigt auf deinem Discord-Profil, was du im Spiel machst: Region, Fahrzeug, Radiosender und mehr. Startet mit dem Spiel und endet, wenn du es beendest. Discord, Vesktop oder Equibop muss geöffnet sein.",
 +  "Kerosene trainer (mod menu)": "Kerosene-Trainer (Mod-Menü)",
-+  "Adds Kerosene, an all-in-one story-mode mod menu: god mode, vehicles, weapons, outfits, teleport, weather and more. Press F4 (or RB + d-pad left) in the game to open it. Installed when you press Play, removed when you turn this off. Story mode only.": "Fügt Kerosene hinzu, ein All-in-one-Mod-Menü für den Storymodus: Gottmodus, Fahrzeuge, Waffen, Outfits, Teleport, Wetter und mehr. Drücke im Spiel F4 (oder RB + Steuerkreuz links), um es zu öffnen. Wird beim Klick auf Spielen installiert und entfernt, wenn du dies ausschaltest. Nur Storymodus."
++  "Adds Kerosene, an all-in-one story-mode mod menu: god mode, vehicles, weapons, outfits, teleport, weather and more. Press F4 (or RB + d-pad left) in the game to open it. Installed when you press Play, removed when you turn this off. Story mode only.": "Fügt Kerosene hinzu, ein All-in-one-Mod-Menü für den Storymodus: Gottmodus, Fahrzeuge, Waffen, Outfits, Teleport, Wetter und mehr. Drücke im Spiel F4 (oder RB + Steuerkreuz links), um es zu öffnen. Wird beim Klick auf Spielen installiert und entfernt, wenn du dies ausschaltest. Nur Storymodus.",
++  "TrueKeys (native keyboard and mouse)": "TrueKeys (native Tastatur und Maus)",
++  "Keyboard and mouse use the game's own controls for each situation (on foot, aiming, driving, flying, menus) instead of a pretend controller, with keyboard icons in button prompts. Turns VODKA's own keyboard mode off while it is on. Installed in the game folder when you press Play, removed when you turn this off; your key bindings are kept. Supports one game build only: the log says if yours is not it.": "Tastatur und Maus nutzen die spieleigenen Steuerungen für jede Situation (zu Fuß, Zielen, Fahren, Fliegen, Menüs) statt eines simulierten Controllers, mit Tastatursymbolen in Tastenhinweisen. Schaltet den Tastaturmodus von VODKA aus, solange es an ist. Wird beim Klick auf Spielen im Spielordner installiert und entfernt, wenn du dies ausschaltest; deine Tastenbelegung bleibt erhalten. Unterstützt nur einen Spiel-Build: Das Protokoll sagt, wenn deiner es nicht ist."
  } satisfies Record<string, string>
 diff --git a/launcher/src/locales/es.ts b/launcher/src/locales/es.ts
-index 0b0b9ab..37a3bd9 100644
+index 0b0b9ab..0d24cde 100644
 --- a/launcher/src/locales/es.ts
 +++ b/launcher/src/locales/es.ts
-@@ -1832,4 +1832,8 @@ export default {
+@@ -1832,4 +1832,10 @@ export default {
    "Mods are off": "Los mods están desactivados",
    "Add a mod": "Añadir un mod",
    "Open mods folder": "Abrir carpeta de mods",
 +  "Discord Rich Presence (GTA VI)": "Rich Presence de Discord (GTA VI)",
 +  "Shows what you are doing in the game on your Discord profile: region, vehicle, radio station and more. Starts with the game and stops when you quit. Discord, Vesktop or Equibop must be open.": "Muestra en tu perfil de Discord lo que haces en el juego: región, vehículo, emisora de radio y más. Se inicia con el juego y se detiene al salir. Discord, Vesktop o Equibop deben estar abiertos.",
 +  "Kerosene trainer (mod menu)": "Entrenador Kerosene (menú de mods)",
-+  "Adds Kerosene, an all-in-one story-mode mod menu: god mode, vehicles, weapons, outfits, teleport, weather and more. Press F4 (or RB + d-pad left) in the game to open it. Installed when you press Play, removed when you turn this off. Story mode only.": "Añade Kerosene, un menú de mods todo en uno para el modo historia: modo dios, vehículos, armas, atuendos, teletransporte, clima y más. Pulsa F4 (o RB + cruceta izquierda) en el juego para abrirlo. Se instala al pulsar Jugar y se quita al desactivar esta opción. Solo modo historia."
++  "Adds Kerosene, an all-in-one story-mode mod menu: god mode, vehicles, weapons, outfits, teleport, weather and more. Press F4 (or RB + d-pad left) in the game to open it. Installed when you press Play, removed when you turn this off. Story mode only.": "Añade Kerosene, un menú de mods todo en uno para el modo historia: modo dios, vehículos, armas, atuendos, teletransporte, clima y más. Pulsa F4 (o RB + cruceta izquierda) en el juego para abrirlo. Se instala al pulsar Jugar y se quita al desactivar esta opción. Solo modo historia.",
++  "TrueKeys (native keyboard and mouse)": "TrueKeys (teclado y ratón nativos)",
++  "Keyboard and mouse use the game's own controls for each situation (on foot, aiming, driving, flying, menus) instead of a pretend controller, with keyboard icons in button prompts. Turns VODKA's own keyboard mode off while it is on. Installed in the game folder when you press Play, removed when you turn this off; your key bindings are kept. Supports one game build only: the log says if yours is not it.": "El teclado y el ratón usan los controles propios del juego en cada situación (a pie, apuntando, conduciendo, volando, menús) en lugar de un mando simulado, con iconos de teclado en los avisos de botones. Desactiva el modo de teclado de VODKA mientras está activo. Se instala en la carpeta del juego al pulsar Jugar y se quita al desactivar esto; tus asignaciones de teclas se conservan. Solo admite una versión del juego: el registro indica si la tuya no lo es."
  } satisfies Record<string, string>
 diff --git a/launcher/src/locales/fr.ts b/launcher/src/locales/fr.ts
-index 0ed891f..423263a 100644
+index 0ed891f..7f37bfc 100644
 --- a/launcher/src/locales/fr.ts
 +++ b/launcher/src/locales/fr.ts
-@@ -2061,4 +2061,8 @@ export default {
+@@ -2061,4 +2061,10 @@ export default {
    "Mods are off": "Les mods sont désactivés",
    "Add a mod": "Ajouter un mod",
    "Open mods folder": "Ouvrir le dossier des mods",
 +  "Discord Rich Presence (GTA VI)": "Rich Presence Discord (GTA VI)",
 +  "Shows what you are doing in the game on your Discord profile: region, vehicle, radio station and more. Starts with the game and stops when you quit. Discord, Vesktop or Equibop must be open.": "Affiche sur votre profil Discord ce que vous faites dans le jeu : région, véhicule, station de radio et plus. Démarre avec le jeu et s’arrête quand vous quittez. Discord, Vesktop ou Equibop doit être ouvert.",
 +  "Kerosene trainer (mod menu)": "Trainer Kerosene (menu de mods)",
-+  "Adds Kerosene, an all-in-one story-mode mod menu: god mode, vehicles, weapons, outfits, teleport, weather and more. Press F4 (or RB + d-pad left) in the game to open it. Installed when you press Play, removed when you turn this off. Story mode only.": "Ajoute Kerosene, un menu de mods tout-en-un pour le mode histoire : mode dieu, véhicules, armes, tenues, téléportation, météo et plus. Appuyez sur F4 (ou RB + croix gauche) en jeu pour l’ouvrir. Installé quand vous appuyez sur Jouer, retiré quand vous désactivez cette option. Mode histoire uniquement."
++  "Adds Kerosene, an all-in-one story-mode mod menu: god mode, vehicles, weapons, outfits, teleport, weather and more. Press F4 (or RB + d-pad left) in the game to open it. Installed when you press Play, removed when you turn this off. Story mode only.": "Ajoute Kerosene, un menu de mods tout-en-un pour le mode histoire : mode dieu, véhicules, armes, tenues, téléportation, météo et plus. Appuyez sur F4 (ou RB + croix gauche) en jeu pour l’ouvrir. Installé quand vous appuyez sur Jouer, retiré quand vous désactivez cette option. Mode histoire uniquement.",
++  "TrueKeys (native keyboard and mouse)": "TrueKeys (clavier et souris natifs)",
++  "Keyboard and mouse use the game's own controls for each situation (on foot, aiming, driving, flying, menus) instead of a pretend controller, with keyboard icons in button prompts. Turns VODKA's own keyboard mode off while it is on. Installed in the game folder when you press Play, removed when you turn this off; your key bindings are kept. Supports one game build only: the log says if yours is not it.": "Le clavier et la souris utilisent les commandes du jeu pour chaque situation (à pied, en visant, en conduisant, en vol, dans les menus) au lieu d'une manette simulée, avec des icônes clavier dans les invites de boutons. Désactive le mode clavier de VODKA tant qu'il est activé. Installé dans le dossier du jeu quand vous appuyez sur Jouer, retiré quand vous désactivez ceci ; vos touches sont conservées. Ne prend en charge qu'une seule version du jeu : le journal indique si la vôtre ne l'est pas."
  } satisfies Record<string, string>
 diff --git a/launcher/src/locales/it.ts b/launcher/src/locales/it.ts
-index 5c61817..5b65753 100644
+index 5c61817..1a18b05 100644
 --- a/launcher/src/locales/it.ts
 +++ b/launcher/src/locales/it.ts
-@@ -1832,4 +1832,8 @@ export default {
+@@ -1832,4 +1832,10 @@ export default {
    "Mods are off": "Le mod sono disattivate",
    "Add a mod": "Aggiungi una mod",
    "Open mods folder": "Apri cartella delle mod",
 +  "Discord Rich Presence (GTA VI)": "Rich Presence di Discord (GTA VI)",
 +  "Shows what you are doing in the game on your Discord profile: region, vehicle, radio station and more. Starts with the game and stops when you quit. Discord, Vesktop or Equibop must be open.": "Mostra sul tuo profilo Discord cosa stai facendo nel gioco: regione, veicolo, stazione radio e altro. Si avvia con il gioco e si ferma quando esci. Discord, Vesktop o Equibop devono essere aperti.",
 +  "Kerosene trainer (mod menu)": "Trainer Kerosene (menu mod)",
-+  "Adds Kerosene, an all-in-one story-mode mod menu: god mode, vehicles, weapons, outfits, teleport, weather and more. Press F4 (or RB + d-pad left) in the game to open it. Installed when you press Play, removed when you turn this off. Story mode only.": "Aggiunge Kerosene, un menu mod tutto in uno per la modalità storia: modalità dio, veicoli, armi, abiti, teletrasporto, meteo e altro. Premi F4 (o RB + croce sinistra) nel gioco per aprirlo. Viene installato quando premi Gioca e rimosso quando disattivi questa opzione. Solo modalità storia."
++  "Adds Kerosene, an all-in-one story-mode mod menu: god mode, vehicles, weapons, outfits, teleport, weather and more. Press F4 (or RB + d-pad left) in the game to open it. Installed when you press Play, removed when you turn this off. Story mode only.": "Aggiunge Kerosene, un menu mod tutto in uno per la modalità storia: modalità dio, veicoli, armi, abiti, teletrasporto, meteo e altro. Premi F4 (o RB + croce sinistra) nel gioco per aprirlo. Viene installato quando premi Gioca e rimosso quando disattivi questa opzione. Solo modalità storia.",
++  "TrueKeys (native keyboard and mouse)": "TrueKeys (tastiera e mouse nativi)",
++  "Keyboard and mouse use the game's own controls for each situation (on foot, aiming, driving, flying, menus) instead of a pretend controller, with keyboard icons in button prompts. Turns VODKA's own keyboard mode off while it is on. Installed in the game folder when you press Play, removed when you turn this off; your key bindings are kept. Supports one game build only: the log says if yours is not it.": "Tastiera e mouse usano i comandi del gioco per ogni situazione (a piedi, mira, guida, volo, menu) invece di un controller simulato, con icone della tastiera nei suggerimenti dei pulsanti. Disattiva la modalità tastiera di VODKA mentre è attivo. Installato nella cartella del gioco quando premi Gioca, rimosso quando lo disattivi; le tue assegnazioni dei tasti vengono mantenute. Supporta una sola build del gioco: il registro indica se la tua non lo è."
  } satisfies Record<string, string>
 diff --git a/launcher/src/locales/ja.ts b/launcher/src/locales/ja.ts
-index f09326e..0e0a746 100644
+index f09326e..3e2765f 100644
 --- a/launcher/src/locales/ja.ts
 +++ b/launcher/src/locales/ja.ts
-@@ -1988,4 +1988,8 @@ export default {
+@@ -1988,4 +1988,10 @@ export default {
    "Mods are off": "MOD はオフです",
    "Add a mod": "MOD を追加",
    "Open mods folder": "MOD フォルダーを開く",
 +  "Discord Rich Presence (GTA VI)": "Discord リッチプレゼンス (GTA VI)",
 +  "Shows what you are doing in the game on your Discord profile: region, vehicle, radio station and more. Starts with the game and stops when you quit. Discord, Vesktop or Equibop must be open.": "ゲーム内で何をしているかを Discord のプロフィールに表示します（地域、車両、ラジオ局など）。ゲームと一緒に起動し、終了すると停止します。Discord、Vesktop、Equibop のいずれかを開いておく必要があります。",
 +  "Kerosene trainer (mod menu)": "Kerosene トレーナー（MOD メニュー）",
-+  "Adds Kerosene, an all-in-one story-mode mod menu: god mode, vehicles, weapons, outfits, teleport, weather and more. Press F4 (or RB + d-pad left) in the game to open it. Installed when you press Play, removed when you turn this off. Story mode only.": "ストーリーモード用のオールインワン MOD メニュー Kerosene を追加します：ゴッドモード、車両、武器、服装、テレポート、天候など。ゲーム中に F4（または RB + 十字キー左）で開きます。プレイを押すとインストールされ、この設定をオフにすると削除されます。ストーリーモード専用です。"
++  "Adds Kerosene, an all-in-one story-mode mod menu: god mode, vehicles, weapons, outfits, teleport, weather and more. Press F4 (or RB + d-pad left) in the game to open it. Installed when you press Play, removed when you turn this off. Story mode only.": "ストーリーモード用のオールインワン MOD メニュー Kerosene を追加します：ゴッドモード、車両、武器、服装、テレポート、天候など。ゲーム中に F4（または RB + 十字キー左）で開きます。プレイを押すとインストールされ、この設定をオフにすると削除されます。ストーリーモード専用です。",
++  "TrueKeys (native keyboard and mouse)": "TrueKeys（ネイティブのキーボードとマウス）",
++  "Keyboard and mouse use the game's own controls for each situation (on foot, aiming, driving, flying, menus) instead of a pretend controller, with keyboard icons in button prompts. Turns VODKA's own keyboard mode off while it is on. Installed in the game folder when you press Play, removed when you turn this off; your key bindings are kept. Supports one game build only: the log says if yours is not it.": "キーボードとマウスが、仮想コントローラーの代わりにゲーム本来の操作を状況ごと（徒歩、エイム、運転、飛行、メニュー）に使い、ボタン表示もキーボードのアイコンになります。オンの間は VODKA のキーボードモードをオフにします。プレイを押すとゲームフォルダーにインストールされ、オフにすると削除されます。キー割り当ては保持されます。対応するゲームビルドは 1 つだけです。対応していない場合はログに表示されます。"
  } satisfies Record<string, string>
 diff --git a/launcher/src/locales/ko.ts b/launcher/src/locales/ko.ts
-index 219e91d..b68d0bd 100644
+index 219e91d..8501172 100644
 --- a/launcher/src/locales/ko.ts
 +++ b/launcher/src/locales/ko.ts
-@@ -2036,4 +2036,8 @@ export default {
+@@ -2036,4 +2036,10 @@ export default {
    "Mods are off": "모드가 꺼져 있습니다",
    "Add a mod": "모드 추가",
    "Open mods folder": "모드 폴더 열기",
 +  "Discord Rich Presence (GTA VI)": "Discord 리치 프레즌스 (GTA VI)",
 +  "Shows what you are doing in the game on your Discord profile: region, vehicle, radio station and more. Starts with the game and stops when you quit. Discord, Vesktop or Equibop must be open.": "게임에서 무엇을 하고 있는지 Discord 프로필에 표시합니다: 지역, 차량, 라디오 방송국 등. 게임과 함께 시작되고 종료하면 멈춥니다. Discord, Vesktop 또는 Equibop이 열려 있어야 합니다.",
 +  "Kerosene trainer (mod menu)": "Kerosene 트레이너 (모드 메뉴)",
-+  "Adds Kerosene, an all-in-one story-mode mod menu: god mode, vehicles, weapons, outfits, teleport, weather and more. Press F4 (or RB + d-pad left) in the game to open it. Installed when you press Play, removed when you turn this off. Story mode only.": "스토리 모드용 올인원 모드 메뉴 Kerosene을 추가합니다: 무적 모드, 차량, 무기, 의상, 순간이동, 날씨 등. 게임에서 F4(또는 RB + 방향 패드 왼쪽)를 눌러 엽니다. 플레이를 누르면 설치되고 이 옵션을 끄면 제거됩니다. 스토리 모드 전용."
++  "Adds Kerosene, an all-in-one story-mode mod menu: god mode, vehicles, weapons, outfits, teleport, weather and more. Press F4 (or RB + d-pad left) in the game to open it. Installed when you press Play, removed when you turn this off. Story mode only.": "스토리 모드용 올인원 모드 메뉴 Kerosene을 추가합니다: 무적 모드, 차량, 무기, 의상, 순간이동, 날씨 등. 게임에서 F4(또는 RB + 방향 패드 왼쪽)를 눌러 엽니다. 플레이를 누르면 설치되고 이 옵션을 끄면 제거됩니다. 스토리 모드 전용.",
++  "TrueKeys (native keyboard and mouse)": "TrueKeys (네이티브 키보드와 마우스)",
++  "Keyboard and mouse use the game's own controls for each situation (on foot, aiming, driving, flying, menus) instead of a pretend controller, with keyboard icons in button prompts. Turns VODKA's own keyboard mode off while it is on. Installed in the game folder when you press Play, removed when you turn this off; your key bindings are kept. Supports one game build only: the log says if yours is not it.": "키보드와 마우스가 가상 컨트롤러 대신 상황별(도보, 조준, 운전, 비행, 메뉴) 게임 자체 조작을 사용하며, 버튼 안내에 키보드 아이콘이 표시됩니다. 켜져 있는 동안 VODKA의 키보드 모드를 끕니다. 플레이를 누르면 게임 폴더에 설치되고 이 옵션을 끄면 제거되며, 키 설정은 유지됩니다. 게임 빌드 하나만 지원합니다. 지원되지 않으면 로그에 표시됩니다."
  } satisfies Record<string, string>
 diff --git a/launcher/src/locales/pl.ts b/launcher/src/locales/pl.ts
-index 0eb812c..e5e8dcb 100644
+index 0eb812c..ac525b8 100644
 --- a/launcher/src/locales/pl.ts
 +++ b/launcher/src/locales/pl.ts
-@@ -1832,4 +1832,8 @@ export default {
+@@ -1832,4 +1832,10 @@ export default {
    "Mods are off": "Mody są wyłączone",
    "Add a mod": "Dodaj mod",
    "Open mods folder": "Otwórz folder z modami",
 +  "Discord Rich Presence (GTA VI)": "Discord Rich Presence (GTA VI)",
 +  "Shows what you are doing in the game on your Discord profile: region, vehicle, radio station and more. Starts with the game and stops when you quit. Discord, Vesktop or Equibop must be open.": "Pokazuje na profilu Discord, co robisz w grze: region, pojazd, stację radiową i więcej. Uruchamia się razem z grą i zatrzymuje po wyjściu. Discord, Vesktop lub Equibop musi być otwarty.",
 +  "Kerosene trainer (mod menu)": "Trainer Kerosene (menu modów)",
-+  "Adds Kerosene, an all-in-one story-mode mod menu: god mode, vehicles, weapons, outfits, teleport, weather and more. Press F4 (or RB + d-pad left) in the game to open it. Installed when you press Play, removed when you turn this off. Story mode only.": "Dodaje Kerosene, wszechstronne menu modów do trybu fabularnego: tryb boga, pojazdy, broń, stroje, teleportacja, pogoda i więcej. Naciśnij F4 (lub RB + krzyżak w lewo) w grze, aby je otworzyć. Instalowane po naciśnięciu Graj, usuwane po wyłączeniu tej opcji. Tylko tryb fabularny."
++  "Adds Kerosene, an all-in-one story-mode mod menu: god mode, vehicles, weapons, outfits, teleport, weather and more. Press F4 (or RB + d-pad left) in the game to open it. Installed when you press Play, removed when you turn this off. Story mode only.": "Dodaje Kerosene, wszechstronne menu modów do trybu fabularnego: tryb boga, pojazdy, broń, stroje, teleportacja, pogoda i więcej. Naciśnij F4 (lub RB + krzyżak w lewo) w grze, aby je otworzyć. Instalowane po naciśnięciu Graj, usuwane po wyłączeniu tej opcji. Tylko tryb fabularny.",
++  "TrueKeys (native keyboard and mouse)": "TrueKeys (natywna klawiatura i mysz)",
++  "Keyboard and mouse use the game's own controls for each situation (on foot, aiming, driving, flying, menus) instead of a pretend controller, with keyboard icons in button prompts. Turns VODKA's own keyboard mode off while it is on. Installed in the game folder when you press Play, removed when you turn this off; your key bindings are kept. Supports one game build only: the log says if yours is not it.": "Klawiatura i mysz używają własnego sterowania gry w każdej sytuacji (pieszo, celowanie, jazda, latanie, menu) zamiast udawanego kontrolera, z ikonami klawiatury w podpowiedziach przycisków. Wyłącza tryb klawiatury VODKA, gdy jest włączone. Instalowane w folderze gry po naciśnięciu Graj, usuwane po wyłączeniu tej opcji; twoje przypisania klawiszy zostają zachowane. Obsługuje tylko jedną wersję gry: dziennik poinformuje, jeśli twoja nią nie jest."
  } satisfies Record<string, string>
 diff --git a/launcher/src/locales/pt-BR.ts b/launcher/src/locales/pt-BR.ts
-index 8ece810..1322530 100644
+index 8ece810..52f5494 100644
 --- a/launcher/src/locales/pt-BR.ts
 +++ b/launcher/src/locales/pt-BR.ts
-@@ -1832,4 +1832,8 @@ export default {
+@@ -1832,4 +1832,10 @@ export default {
    "Mods are off": "Os mods estão desativados",
    "Add a mod": "Adicionar um mod",
    "Open mods folder": "Abrir pasta de mods",
 +  "Discord Rich Presence (GTA VI)": "Rich Presence do Discord (GTA VI)",
 +  "Shows what you are doing in the game on your Discord profile: region, vehicle, radio station and more. Starts with the game and stops when you quit. Discord, Vesktop or Equibop must be open.": "Mostra no seu perfil do Discord o que você está fazendo no jogo: região, veículo, estação de rádio e mais. Inicia com o jogo e para quando você sai. Discord, Vesktop ou Equibop precisa estar aberto.",
 +  "Kerosene trainer (mod menu)": "Trainer Kerosene (menu de mods)",
-+  "Adds Kerosene, an all-in-one story-mode mod menu: god mode, vehicles, weapons, outfits, teleport, weather and more. Press F4 (or RB + d-pad left) in the game to open it. Installed when you press Play, removed when you turn this off. Story mode only.": "Adiciona o Kerosene, um menu de mods completo para o modo história: modo deus, veículos, armas, roupas, teletransporte, clima e mais. Pressione F4 (ou RB + direcional para a esquerda) no jogo para abri-lo. É instalado ao clicar em Jogar e removido ao desativar esta opção. Apenas modo história."
++  "Adds Kerosene, an all-in-one story-mode mod menu: god mode, vehicles, weapons, outfits, teleport, weather and more. Press F4 (or RB + d-pad left) in the game to open it. Installed when you press Play, removed when you turn this off. Story mode only.": "Adiciona o Kerosene, um menu de mods completo para o modo história: modo deus, veículos, armas, roupas, teletransporte, clima e mais. Pressione F4 (ou RB + direcional para a esquerda) no jogo para abri-lo. É instalado ao clicar em Jogar e removido ao desativar esta opção. Apenas modo história.",
++  "TrueKeys (native keyboard and mouse)": "TrueKeys (teclado e mouse nativos)",
++  "Keyboard and mouse use the game's own controls for each situation (on foot, aiming, driving, flying, menus) instead of a pretend controller, with keyboard icons in button prompts. Turns VODKA's own keyboard mode off while it is on. Installed in the game folder when you press Play, removed when you turn this off; your key bindings are kept. Supports one game build only: the log says if yours is not it.": "O teclado e o mouse usam os controles do próprio jogo em cada situação (a pé, mirando, dirigindo, voando, menus) em vez de um controle simulado, com ícones de teclado nos avisos de botões. Desliga o modo de teclado do VODKA enquanto estiver ligado. Instalado na pasta do jogo ao clicar em Jogar e removido ao desligar esta opção; seus atalhos de teclas são mantidos. Suporta apenas uma versão do jogo: o log avisa se a sua não for ela."
  } satisfies Record<string, string>
 diff --git a/launcher/src/locales/ru.ts b/launcher/src/locales/ru.ts
-index acc60bb..f4ae30d 100644
+index acc60bb..9f0cfe6 100644
 --- a/launcher/src/locales/ru.ts
 +++ b/launcher/src/locales/ru.ts
-@@ -2074,4 +2074,8 @@ export default {
+@@ -2074,4 +2074,10 @@ export default {
    "Mods are off": "Моды выключены",
    "Add a mod": "Добавить мод",
    "Open mods folder": "Открыть папку модов",
 +  "Discord Rich Presence (GTA VI)": "Discord Rich Presence (GTA VI)",
 +  "Shows what you are doing in the game on your Discord profile: region, vehicle, radio station and more. Starts with the game and stops when you quit. Discord, Vesktop or Equibop must be open.": "Показывает в профиле Discord, чем вы заняты в игре: регион, транспорт, радиостанцию и многое другое. Запускается вместе с игрой и останавливается при выходе. Discord, Vesktop или Equibop должен быть открыт.",
 +  "Kerosene trainer (mod menu)": "Трейнер Kerosene (меню модов)",
-+  "Adds Kerosene, an all-in-one story-mode mod menu: god mode, vehicles, weapons, outfits, teleport, weather and more. Press F4 (or RB + d-pad left) in the game to open it. Installed when you press Play, removed when you turn this off. Story mode only.": "Добавляет Kerosene — универсальное меню модов для сюжетного режима: режим бога, транспорт, оружие, одежда, телепорт, погода и многое другое. Нажмите F4 (или RB + крестовина влево) в игре, чтобы открыть его. Устанавливается при нажатии «Играть» и удаляется, когда вы выключаете эту опцию. Только сюжетный режим."
++  "Adds Kerosene, an all-in-one story-mode mod menu: god mode, vehicles, weapons, outfits, teleport, weather and more. Press F4 (or RB + d-pad left) in the game to open it. Installed when you press Play, removed when you turn this off. Story mode only.": "Добавляет Kerosene — универсальное меню модов для сюжетного режима: режим бога, транспорт, оружие, одежда, телепорт, погода и многое другое. Нажмите F4 (или RB + крестовина влево) в игре, чтобы открыть его. Устанавливается при нажатии «Играть» и удаляется, когда вы выключаете эту опцию. Только сюжетный режим.",
++  "TrueKeys (native keyboard and mouse)": "TrueKeys (родные клавиатура и мышь)",
++  "Keyboard and mouse use the game's own controls for each situation (on foot, aiming, driving, flying, menus) instead of a pretend controller, with keyboard icons in button prompts. Turns VODKA's own keyboard mode off while it is on. Installed in the game folder when you press Play, removed when you turn this off; your key bindings are kept. Supports one game build only: the log says if yours is not it.": "Клавиатура и мышь используют собственное управление игры для каждой ситуации (пешком, прицеливание, вождение, полёт, меню) вместо виртуального контроллера, с иконками клавиш в подсказках. Пока включено, отключает режим клавиатуры VODKA. Устанавливается в папку игры при нажатии «Играть» и удаляется при отключении; ваши назначения клавиш сохраняются. Поддерживает только одну сборку игры: если ваша не подходит, это будет видно в журнале."
  } satisfies Record<string, string>
 diff --git a/launcher/src/locales/tr.ts b/launcher/src/locales/tr.ts
-index 4de1021..96c6328 100644
+index 4de1021..db6bccd 100644
 --- a/launcher/src/locales/tr.ts
 +++ b/launcher/src/locales/tr.ts
-@@ -1832,4 +1832,8 @@ export default {
+@@ -1832,4 +1832,10 @@ export default {
    "Mods are off": "Modlar kapalı",
    "Add a mod": "Mod ekle",
    "Open mods folder": "Mod klasörünü aç",
 +  "Discord Rich Presence (GTA VI)": "Discord Zengin Durum (GTA VI)",
 +  "Shows what you are doing in the game on your Discord profile: region, vehicle, radio station and more. Starts with the game and stops when you quit. Discord, Vesktop or Equibop must be open.": "Oyunda ne yaptığını Discord profilinde gösterir: bölge, araç, radyo istasyonu ve daha fazlası. Oyunla birlikte başlar ve çıktığında durur. Discord, Vesktop veya Equibop açık olmalıdır.",
 +  "Kerosene trainer (mod menu)": "Kerosene trainer (mod menüsü)",
-+  "Adds Kerosene, an all-in-one story-mode mod menu: god mode, vehicles, weapons, outfits, teleport, weather and more. Press F4 (or RB + d-pad left) in the game to open it. Installed when you press Play, removed when you turn this off. Story mode only.": "Hikâye modu için hepsi bir arada mod menüsü Kerosene'i ekler: ölümsüzlük modu, araçlar, silahlar, kıyafetler, ışınlanma, hava durumu ve daha fazlası. Açmak için oyunda F4'e (veya RB + yön tuşu sol) basın. Oyna'ya bastığınızda kurulur, bunu kapattığınızda kaldırılır. Yalnızca hikâye modu."
++  "Adds Kerosene, an all-in-one story-mode mod menu: god mode, vehicles, weapons, outfits, teleport, weather and more. Press F4 (or RB + d-pad left) in the game to open it. Installed when you press Play, removed when you turn this off. Story mode only.": "Hikâye modu için hepsi bir arada mod menüsü Kerosene'i ekler: ölümsüzlük modu, araçlar, silahlar, kıyafetler, ışınlanma, hava durumu ve daha fazlası. Açmak için oyunda F4'e (veya RB + yön tuşu sol) basın. Oyna'ya bastığınızda kurulur, bunu kapattığınızda kaldırılır. Yalnızca hikâye modu.",
++  "TrueKeys (native keyboard and mouse)": "TrueKeys (yerel klavye ve fare)",
++  "Keyboard and mouse use the game's own controls for each situation (on foot, aiming, driving, flying, menus) instead of a pretend controller, with keyboard icons in button prompts. Turns VODKA's own keyboard mode off while it is on. Installed in the game folder when you press Play, removed when you turn this off; your key bindings are kept. Supports one game build only: the log says if yours is not it.": "Klavye ve fare, sahte bir kumanda yerine her durumda (yaya, nişan alma, sürüş, uçuş, menüler) oyunun kendi kontrollerini kullanır ve düğme ipuçlarında klavye simgeleri gösterilir. Açıkken VODKA'nın klavye modunu kapatır. Oyna'ya bastığında oyun klasörüne kurulur, bunu kapattığında kaldırılır; tuş atamaların korunur. Yalnızca tek bir oyun sürümünü destekler: seninki değilse günlükte belirtilir."
  } satisfies Record<string, string>
 diff --git a/launcher/src/locales/zh-CN.ts b/launcher/src/locales/zh-CN.ts
-index a752f05..c141847 100644
+index a752f05..81f14b6 100644
 --- a/launcher/src/locales/zh-CN.ts
 +++ b/launcher/src/locales/zh-CN.ts
-@@ -2021,4 +2021,8 @@ export default {
+@@ -2021,4 +2021,10 @@ export default {
    "Mods are off": "模组已关闭",
    "Add a mod": "添加模组",
    "Open mods folder": "打开模组文件夹",
 +  "Discord Rich Presence (GTA VI)": "Discord 丰富状态 (GTA VI)",
 +  "Shows what you are doing in the game on your Discord profile: region, vehicle, radio station and more. Starts with the game and stops when you quit. Discord, Vesktop or Equibop must be open.": "在你的 Discord 个人资料上显示你在游戏中的动态：区域、载具、电台等。随游戏启动，退出游戏时停止。需要打开 Discord、Vesktop 或 Equibop。",
 +  "Kerosene trainer (mod menu)": "Kerosene 修改器（模组菜单）",
-+  "Adds Kerosene, an all-in-one story-mode mod menu: god mode, vehicles, weapons, outfits, teleport, weather and more. Press F4 (or RB + d-pad left) in the game to open it. Installed when you press Play, removed when you turn this off. Story mode only.": "添加 Kerosene，一个全能的故事模式模组菜单：无敌模式、载具、武器、服装、传送、天气等。在游戏中按 F4（或 RB + 方向键左）打开。按下“开始游戏”时安装，关闭此选项时移除。仅限故事模式。"
++  "Adds Kerosene, an all-in-one story-mode mod menu: god mode, vehicles, weapons, outfits, teleport, weather and more. Press F4 (or RB + d-pad left) in the game to open it. Installed when you press Play, removed when you turn this off. Story mode only.": "添加 Kerosene，一个全能的故事模式模组菜单：无敌模式、载具、武器、服装、传送、天气等。在游戏中按 F4（或 RB + 方向键左）打开。按下“开始游戏”时安装，关闭此选项时移除。仅限故事模式。",
++  "TrueKeys (native keyboard and mouse)": "TrueKeys（原生键盘和鼠标）",
++  "Keyboard and mouse use the game's own controls for each situation (on foot, aiming, driving, flying, menus) instead of a pretend controller, with keyboard icons in button prompts. Turns VODKA's own keyboard mode off while it is on. Installed in the game folder when you press Play, removed when you turn this off; your key bindings are kept. Supports one game build only: the log says if yours is not it.": "键盘和鼠标在各种情况下（步行、瞄准、驾驶、飞行、菜单）使用游戏自身的操作，而不是模拟手柄，按钮提示也显示键盘图标。开启时会关闭 VODKA 自带的键盘模式。点击“开始游戏”时安装到游戏文件夹，关闭此项时移除；你的按键绑定会保留。仅支持一个游戏版本：如果你的版本不受支持，日志中会注明。"
  } satisfies Record<string, string>
 diff --git a/launcher/src/locales/zh-TW.ts b/launcher/src/locales/zh-TW.ts
-index be0f886..28ddddf 100644
+index be0f886..7deafec 100644
 --- a/launcher/src/locales/zh-TW.ts
 +++ b/launcher/src/locales/zh-TW.ts
-@@ -2061,4 +2061,8 @@ export default {
+@@ -2061,4 +2061,10 @@ export default {
    "Mods are off": "模組已關閉",
    "Add a mod": "新增模組",
    "Open mods folder": "開啟模組資料夾",
 +  "Discord Rich Presence (GTA VI)": "Discord 豐富狀態 (GTA VI)",
 +  "Shows what you are doing in the game on your Discord profile: region, vehicle, radio station and more. Starts with the game and stops when you quit. Discord, Vesktop or Equibop must be open.": "在你的 Discord 個人檔案上顯示你在遊戲中的動態：區域、載具、電台等。隨遊戲啟動，離開遊戲時停止。需要開啟 Discord、Vesktop 或 Equibop。",
 +  "Kerosene trainer (mod menu)": "Kerosene 修改器（模組選單）",
-+  "Adds Kerosene, an all-in-one story-mode mod menu: god mode, vehicles, weapons, outfits, teleport, weather and more. Press F4 (or RB + d-pad left) in the game to open it. Installed when you press Play, removed when you turn this off. Story mode only.": "加入 Kerosene，一個全能的故事模式模組選單：無敵模式、載具、武器、服裝、傳送、天氣等。在遊戲中按 F4（或 RB + 方向鍵左）開啟。按下「啟動遊戲」時安裝，關閉此選項時移除。僅限故事模式。"
++  "Adds Kerosene, an all-in-one story-mode mod menu: god mode, vehicles, weapons, outfits, teleport, weather and more. Press F4 (or RB + d-pad left) in the game to open it. Installed when you press Play, removed when you turn this off. Story mode only.": "加入 Kerosene，一個全能的故事模式模組選單：無敵模式、載具、武器、服裝、傳送、天氣等。在遊戲中按 F4（或 RB + 方向鍵左）開啟。按下「啟動遊戲」時安裝，關閉此選項時移除。僅限故事模式。",
++  "TrueKeys (native keyboard and mouse)": "TrueKeys（原生鍵盤與滑鼠）",
++  "Keyboard and mouse use the game's own controls for each situation (on foot, aiming, driving, flying, menus) instead of a pretend controller, with keyboard icons in button prompts. Turns VODKA's own keyboard mode off while it is on. Installed in the game folder when you press Play, removed when you turn this off; your key bindings are kept. Supports one game build only: the log says if yours is not it.": "鍵盤與滑鼠在各種情況下（步行、瞄準、駕駛、飛行、選單）使用遊戲本身的操作，而非模擬控制器，按鈕提示也會顯示鍵盤圖示。開啟時會關閉 VODKA 自帶的鍵盤模式。按下「開始遊戲」時安裝到遊戲資料夾，關閉此項時移除；你的按鍵綁定會保留。僅支援一個遊戲版本：若你的版本不受支援，記錄中會註明。"
  } satisfies Record<string, string>
 diff --git a/launcher/src/pages/settings/graphics-top.ts b/launcher/src/pages/settings/graphics-top.ts
 index fdefb2f..4d4834b 100644
@@ -3232,7 +3576,7 @@ index fdefb2f..4d4834b 100644
  function drawArt(): void {
    const path = new Path2D(letter)
 diff --git a/launcher/src/pages/settings/sections.ts b/launcher/src/pages/settings/sections.ts
-index e479c97..b721280 100644
+index e479c97..2143809 100644
 --- a/launcher/src/pages/settings/sections.ts
 +++ b/launcher/src/pages/settings/sections.ts
 @@ -29,7 +29,8 @@ export const groups: Partial<Record<SettingsTab, Group[]>> = {
@@ -3241,7 +3585,7 @@ index e479c97..b721280 100644
    game: [
 -    ['General', ['gameLanguage', 'skipIntro']],
 +    // Arak Bali: its two add-ons sit with the game's general options.
-+    ['General', ['gameLanguage', 'skipIntro', 'discordRpc', 'keroseneTrainer']],
++    ['General', ['gameLanguage', 'skipIntro', 'discordRpc', 'keroseneTrainer', 'trueKeys']],
      ['Camera', ['first_person', 'first_person_fov']],
      ['Fixes', ['weatherFix', 'rainFix', 'rain_fix']],
      ['Owned content', ['ultimateEdition', 'viceCityPack']],
@@ -3261,23 +3605,53 @@ index 2045189..76fcd9a 100644
  
  export function isValidHex(value: string): boolean {
 diff --git a/launcher/src/persistence.ts b/launcher/src/persistence.ts
-index 3ae59f1..5a57e0e 100644
+index 3ae59f1..5cb97c4 100644
 --- a/launcher/src/persistence.ts
 +++ b/launcher/src/persistence.ts
-@@ -44,6 +44,8 @@ function saveConfig(flashLabel?: string, edit?: ConfigEdit, retryEdit?: () => Pr
+@@ -44,6 +44,9 @@ function saveConfig(flashLabel?: string, edit?: ConfigEdit, retryEdit?: () => Pr
      'autoMinimize',
      'autoRuntimes',
      'gpuCrashDiagnostics',
 +    'discordRpc',
 +    'keroseneTrainer',
++    'trueKeys',
    ])
    if (state.config.activeProfile === 'Default' && Object.keys(state.boot.defaultLaunch)
      .some(key => !localLaunchKeys.has(key) && isLaunchModified(key as keyof LaunchOptions))) forkDefaultProfile()
+diff --git a/launcher/src/render.ts b/launcher/src/render.ts
+index ba174a1..c068289 100644
+--- a/launcher/src/render.ts
++++ b/launcher/src/render.ts
+@@ -652,6 +652,10 @@ function renderLaunchFieldRow(field: LaunchFieldMeta, customControl?: string): s
+   } else if (field.control === 'toggle') {
+     const checked = Boolean(val) && !(field.key === 'useMfgUnlocker' && dim.disabled)
+     controlHtml = renderSwitch('option', field.key, field.label, checked, dim.disabled)
++    // Arak Bali: TrueKeys' own key bindings editor.
++    if (field.key === 'trueKeys' && checked) {
++      controlHtml = `<button type="button" class="btn sm" data-action="truekeys-bindings">${tx('Key bindings')}</button>` + controlHtml
++    }
+   } else {
+     cellClass += field.key === 'mipBias' ? ' wide' : ' num-cell'
+     controlHtml = `
 diff --git a/launcher/src/shell.ts b/launcher/src/shell.ts
-index fca313f..8eb94b4 100644
+index fca313f..1a9a077 100644
 --- a/launcher/src/shell.ts
 +++ b/launcher/src/shell.ts
-@@ -977,7 +977,9 @@ function mountShell(): void {
+@@ -885,6 +885,13 @@ async function runAction(name: string, triggerBtn?: HTMLButtonElement): Promise<
+     case 'open-logs':
+       await invoke<void>('open_logs')
+       break
++    case 'truekeys-bindings':
++      await invoke<void>('open_truekeys_editor', {
++        enabled: state.config.launch.trueKeys,
++        gameDir: state.config.paths.gameDir,
++        dataDir: state.config.paths.dataDir,
++      })
++      break
+     case 'open-link':
+       await invoke<void>('open_link', { name: triggerBtn?.dataset.link ?? '' })
+       break
+@@ -977,7 +984,9 @@ function mountShell(): void {
    listenForClose()
    window.addEventListener('resize', fitShell)
    void document.fonts.ready.then(fitShell)
@@ -3288,7 +3662,7 @@ index fca313f..8eb94b4 100644
    app.innerHTML = `
      <div class="app-frame" id="app-frame">
        <div class="titlebar" data-tauri-drag-region>
-@@ -989,7 +991,7 @@ function mountShell(): void {
+@@ -989,7 +998,7 @@ function mountShell(): void {
        </div>
  
        <header class="top" data-tauri-drag-region>
@@ -3297,7 +3671,7 @@ index fca313f..8eb94b4 100644
          <nav class="nav" role="tablist" aria-label="${tx('Primary views')}">
            <span class="slab"></span>
            ${primary.map(id => `<button class="nv" id="tab-${id}" role="tab" data-tab="${id}" aria-controls="pane"
-@@ -998,16 +1000,6 @@ function mountShell(): void {
+@@ -998,16 +1007,6 @@ function mountShell(): void {
            </button>`).join('')}
          </nav>
          <div class="grow" data-tauri-drag-region></div>
@@ -3315,15 +3689,16 @@ index fca313f..8eb94b4 100644
        <div id="section-tabs" class="tabs" hidden></div>
        <main class="canvas" id="canvas">
 diff --git a/launcher/src/types.ts b/launcher/src/types.ts
-index 578dd30..922aa9b 100644
+index 578dd30..cc4e216 100644
 --- a/launcher/src/types.ts
 +++ b/launcher/src/types.ts
-@@ -64,6 +64,8 @@ export interface LaunchOptions {
+@@ -64,6 +64,9 @@ export interface LaunchOptions {
    weatherFix: boolean
    rainFix: boolean
    gpuCrashDiagnostics: boolean
 +  discordRpc: boolean
 +  keroseneTrainer: boolean
++  trueKeys: boolean
    dsInput: 'auto' | 'native' | 'sdl'
    dsTriggers: boolean
    dsTriggerStrength: string

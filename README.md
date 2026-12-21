@@ -6,7 +6,7 @@
 
 Arak Bali is a rebranded build of **[VODKA](https://github.com/skuza-oss/vodka)** by skuza
 (a Windows D3D12 Xbox Series compatibility layer and desktop launcher), with GTA VI Discord Rich Presence and the
-Kerosene trainer built in.
+Kerosene trainer built in, and TrueKeys (native keyboard and mouse) on Windows.
 **The game runs exactly as with VODKA**: `vodka.exe` and `shader-replace` are the official files of the
 matching VODKA release. The only change in `vodka.exe` is the title of the F9 performance overlay, VODKA → ARAK:
 five bytes of one text string, no code ([`scripts/arak-bali/overlay_title.py`](scripts/arak-bali/overlay_title.py)).
@@ -33,6 +33,7 @@ skuza: [☕ Ko-fi](https://ko-fi.com/skuza) · [💬 VODKA on Fluxer](https://fl
 | Data folder (saves, `settings.ini`, shader cache, launcher settings) | `%APPDATA%\app.skuza.vodka` | **the same folder**: switching from VODKA keeps everything |
 | Discord Rich Presence | – | **Settings → Game → General → Discord Rich Presence (GTA VI)** |
 | Trainer / mod menu | – | **Settings → Game → General → Kerosene trainer (mod menu)**, F4 in game |
+| Native keyboard and mouse (Windows) | VODKA's own keyboard mode | optional **Settings → Game → General → TrueKeys**, with **Key bindings** to remap |
 
 Discord Rich Presence is the official, unmodified release of
 [michaelpopi1/GTA-VI-Rich-Presence](https://github.com/michaelpopi1/GTA-VI-Rich-Presence)
@@ -45,6 +46,13 @@ The trainer is the official, unmodified release of [ACDevkit/Kerosene](https://g
 model changer, teleport to 1,414 places, time and weather, spawner, Spooner and 24 sandbox toys, in 9 languages.
 Turn it on, press **Play**, then press **F4** (or **RB + d-pad left**) in the game. Story mode only.
 Details: [trainer/README.md](trainer/README.md).
+
+TrueKeys is the official, unmodified Windows release of [FiveNine/truekeys](https://github.com/FiveNine/truekeys)
+(GPL-3.0): every key sends the game's own control action for what you are doing (on foot, aiming, driving, flying,
+menus) instead of a pretend controller, and button prompts show keycaps. Turn it on and press **Play**: the launcher
+runs TrueKeys' own installer on the game folder (it switches VODKA's keyboard mode off while it is on). **Key
+bindings** next to the toggle opens TrueKeys' editor. TrueKeys supports one build of the game only.
+Details: [truekeys/README.md](truekeys/README.md).
 
 ## Downloads
 
@@ -72,6 +80,8 @@ Everything runs in one workflow, **Arak Bali** (`.github/workflows/arak-bali.yml
 - When Michael publishes a new Rich Presence release it updates `rpc/pin.json` and rebuilds the newest release.
 - When Kerosene publishes a new release (checked against Kerosene's own SHA-256 list) it updates `trainer/pin.json`
   and rebuilds the newest release.
+- When TrueKeys publishes a new release (checked against the SHA-256 in its release notes) it updates
+  `truekeys/pin.json` and rebuilds the newest release.
 - **Only two releases are kept**: publishing a new Latest deletes the oldest (release and tag).
   Change `KEEP_RELEASES` in the workflow to keep more.
 - **Release descriptions** are the official VODKA release descriptions, unchanged; titles say Arak Bali instead of VODKA.
@@ -85,6 +95,7 @@ Everything runs in one workflow, **Arak Bali** (`.github/workflows/arak-bali.yml
 | `patches/<tag>.patch` | the launcher changes for each upstream tag (what CI applies) |
 | `rpc/pin.json` | the pinned official Rich Presence release and its SHA-256 |
 | `trainer/pin.json` | the pinned official Kerosene release and its SHA-256 |
+| `truekeys/pin.json` | the pinned official TrueKeys release and its SHA-256 |
 | `scripts/arak-bali/` | prepare, port, brand, packaging, installer and release-notes scripts |
 | `.github/workflows-upstream-archive/` | VODKA's own workflows, disabled |
 
@@ -97,9 +108,11 @@ Everything runs in one workflow, **Arak Bali** (`.github/workflows/arak-bali.yml
 | [skuza](https://github.com/skuza-oss/vodka) and VODKA contributors | VODKA: the runtime and launcher Arak Bali is built on, and all of the work that makes the game run |
 | [michaelpopi1](https://github.com/michaelpopi1/GTA-VI-Rich-Presence) | GTA VI Discord Rich Presence |
 | [ACDevkit and the Kerosene contributors](https://github.com/ACDevkit/Kerosene) | Kerosene trainer (built on [ViceHook](https://github.com/0x000NULL/vicehook)) |
+| [FiveNine](https://github.com/FiveNine/truekeys) and ClearW0lf | TrueKeys native keyboard and mouse, and its bindings editor |
 
 ## License
 
 GPL-3.0, like VODKA and GTA-VI-Rich-Presence. See [LICENSE](LICENSE); the Rich Presence license ships as
 `rpc/LICENSE` in every release. Kerosene is MIT-licensed; its license and third-party notices ship unchanged in
-`trainer/kerosene/licenses/`. VODKA is a fork of larp by larpcity.
+`trainer/kerosene/licenses/`. TrueKeys is GPL-3.0; its license and third-party notices ship unchanged as
+`trainer/truekeys/LICENSE.txt` and `THIRD-PARTY.txt`. VODKA is a fork of larp by larpcity.

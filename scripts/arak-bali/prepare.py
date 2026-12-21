@@ -8,7 +8,8 @@
    check the hash and unpack it into <work>/stage (Windows ZIP) or keep the tarball (Linux).
 3. Download the official GTA VI Rich Presence package pinned in rpc/pin.json and check it.
    Download the official Kerosene trainer release pinned in trainer/pin.json and check it
-   against the pin and Kerosene's own published SHA-256 list.
+   against the pin and Kerosene's own published SHA-256 list. Windows: download the official
+   TrueKeys release pinned in truekeys/pin.json and check it.
 4. Read the build ID from the official vodka.exe so the launcher can be paired with it.
 5. Windows: rename the F9 overlay title in the unpacked vodka.exe from VODKA to ARAK
    (overlay_title.py: five bytes of one string, no code). Linux does it in package_linux.py.
@@ -146,6 +147,15 @@ def main() -> int:
 
     env = {"TAG": a.tag, "SOURCE_COMMIT": commit, "VODKA_BUILD_ID": build_id, "RPC_VERSION": pin["version"],
            "TRAINER_VERSION": trainer["version"]}
+
+    # Official TrueKeys release (Windows only), pinned in truekeys/pin.json.
+    if a.kind == "windows":
+        tk = json.loads((repo / "truekeys" / "pin.json").read_text())
+        tkzip = download(f"https://github.com/{tk['repo']}/releases/download/{tk['version']}/{tk['asset']}",
+                         dl / "truekeys-windows.zip")
+        if sha256(tkzip) != tk["sha256"].lower():
+            sys.exit(f"{tk['asset']} SHA-256 does not match truekeys/pin.json")
+        env["TRUEKEYS_VERSION"] = tk["version"]
     if path := os.environ.get("GITHUB_ENV"):
         with open(path, "a", encoding="utf-8") as f:
             f.writelines(f"{k}={v}\n" for k, v in env.items())

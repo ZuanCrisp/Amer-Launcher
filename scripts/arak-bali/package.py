@@ -4,7 +4,8 @@ The official shader-replace and support files stay byte-for-byte as published,
 and vodka.exe too except the five bytes of the F9 overlay title (VODKA -> ARAK,
 done by prepare.py with overlay_title.py). Only the launcher is swapped for "Arak Bali.exe" and the
 official GTA VI Discord Rich Presence release is added, unchanged, under rpc/,
-and the official Kerosene trainer release (larp/Vodka zip), unchanged, under trainer/kerosene/.
+and the official Kerosene trainer release (larp/Vodka zip), unchanged, under trainer/kerosene/,
+and the official TrueKeys Windows release, unchanged, under trainer/truekeys/.
 """
 
 from __future__ import annotations
@@ -26,6 +27,24 @@ RPC_FILES = {"gta6_rpc.exe", "config.json", "map_regions.json", "places.json", "
 TRAINER_DIR = "trainer/kerosene"
 TRAINER_REQUIRED = {"bin/xinput1_4.dll", "mods/ViceHook.dll", "mods/Kerosene.asi", "licenses/Kerosene-LICENSE.txt"}
 SAFE_NAME = re.compile(r"[A-Za-z0-9_.-]+")
+TRUEKEYS_DIR = "trainer/truekeys"
+TRUEKEYS_REQUIRED = {"truekeys.exe", "truekeys.dll", "LICENSE.txt", "THIRD-PARTY.txt"}
+
+
+def add_truekeys(zip_path: Path, dest: Path) -> int:
+    """Unpack the official truekeys-<version>-windows.zip (one top folder) byte for byte into dest."""
+    with zipfile.ZipFile(zip_path) as z:
+        names = [n for n in z.namelist() if not n.endswith("/")]
+        tops = {n.split("/", 1)[0] for n in names}
+        if len(tops) != 1 or any(n.count("/") != 1 for n in names):
+            sys.exit(f"unexpected TrueKeys release layout: {sorted(names)}")
+        files = {n.split("/", 1)[1]: n for n in names}
+        if set(files) != TRUEKEYS_REQUIRED:
+            sys.exit(f"unexpected TrueKeys release files: {sorted(files)}")
+        dest.mkdir(parents=True, exist_ok=True)
+        for rel, n in files.items():
+            (dest / rel).write_bytes(z.read(n))
+    return len(files)
 
 
 def add_trainer(zip_path: Path, dest: Path) -> int:
@@ -52,6 +71,7 @@ def main() -> int:
     ap.add_argument("--launcher", type=Path, required=True)
     ap.add_argument("--rpc-zip", type=Path, required=True, help="official gta6-discord-rpc-windows-x64.zip")
     ap.add_argument("--kerosene-zip", type=Path, required=True, help="official Kerosene-<version>-larp.zip")
+    ap.add_argument("--truekeys-zip", type=Path, required=True, help="official truekeys-<version>-windows.zip")
     ap.add_argument("--readme", type=Path, required=True)
     ap.add_argument("--out", type=Path, required=True)
     a = ap.parse_args()
@@ -81,6 +101,8 @@ def main() -> int:
 
     count = add_trainer(a.kerosene_zip, stage / TRAINER_DIR)
     print(f"Kerosene trainer: {count} files under {TRAINER_DIR}/")
+    count = add_truekeys(a.truekeys_zip, stage / TRUEKEYS_DIR)
+    print(f"TrueKeys: {count} files under {TRUEKEYS_DIR}/")
 
     a.out.mkdir(parents=True, exist_ok=True)
     zpath = a.out / "arak-bali-win64.zip"
@@ -93,7 +115,8 @@ def main() -> int:
     with zipfile.ZipFile(zpath) as z:
         names = set(z.namelist())
     for required in ["vodka.exe", LAUNCHER, "rpc/gta6_rpc.exe", "rpc/config.json",
-                     *(f"{TRAINER_DIR}/{n}" for n in sorted(TRAINER_REQUIRED))]:
+                     *(f"{TRAINER_DIR}/{n}" for n in sorted(TRAINER_REQUIRED)),
+                     *(f"{TRUEKEYS_DIR}/{n}" for n in sorted(TRUEKEYS_REQUIRED))]:
         if required not in names:
             sys.exit(f"zip is missing {required}")
     if "vodka-launcher.exe" in names or any("\\" in n for n in names):

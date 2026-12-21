@@ -6,13 +6,15 @@ name: Arak Bali
 #    merge + launcher UI tests, committed as patches/<new tag>.patch), or an issue if that fails.
 #    A new GTA VI Rich Presence release (michaelpopi1) updates rpc/pin.json and rebuilds the newest.
 #    A new Kerosene trainer release (ACDevkit) updates trainer/pin.json and rebuilds the newest.
+#    A new TrueKeys release (FiveNine) updates truekeys/pin.json and rebuilds the newest.
 # 2. windows / linux: build each release like VODKA's own set of files, rebranded:
 #      Arak-Bali-Setup.exe, arak-bali-win64.zip, arak-bali-linux-x86_64.tar.gz (when VODKA has one).
 #    vodka.exe and shader-replace are the official files, unchanged except the F9 overlay title in
 #    vodka.exe (VODKA -> ARAK: five bytes of one string, scripts/arak-bali/overlay_title.py); the launcher is rebuilt
 #    ("Arak Bali.exe": name, icon, own updates, Discord Rich Presence toggle), and
 #    the official, unmodified Rich Presence release pinned in rpc/pin.json is added under rpc/,
-#    and the official, unmodified Kerosene release pinned in trainer/pin.json under trainer/kerosene/.
+#    and the official, unmodified Kerosene release pinned in trainer/pin.json under trainer/kerosene/,
+#    and (Windows) the official, unmodified TrueKeys release pinned in truekeys/pin.json under trainer/truekeys/.
 # 3. publish: release with the VODKA release description, newest as Latest.
 # 4. prune: only the newest two releases are kept (publishing v0.7.8 deletes v0.7.6).
 on:
@@ -144,6 +146,33 @@ jobs:
           echo "changed=yes" >> "$GITHUB_OUTPUT"
           echo "version=$latest" >> "$GITHUB_OUTPUT"
 
+      - name: Newest TrueKeys release
+        id: truekeys
+        run: |
+          repo=$(jq -r .repo truekeys/pin.json)
+          pinned=$(jq -r .version truekeys/pin.json)
+          gh api "repos/$repo/releases/latest" > "$RUNNER_TEMP/tk.json" || { echo "changed=no" >> "$GITHUB_OUTPUT"; exit 0; }
+          latest=$(jq -r '.tag_name // empty' "$RUNNER_TEMP/tk.json")
+          zip=$(jq -r '[.assets[].name | select(test("^truekeys-.+-windows\\.zip$"))][0] // empty' "$RUNNER_TEMP/tk.json")
+          echo "TrueKeys pinned $pinned, latest ${latest:-none}"
+          if [ -z "$latest" ] || [ "$latest" = "$pinned" ] || [ -z "$zip" ]; then echo "changed=no" >> "$GITHUB_OUTPUT"; exit 0; fi
+          if ! curl -fsSL -o "$RUNNER_TEMP/tkz" "https://github.com/$repo/releases/download/$latest/$zip"; then
+            echo "TrueKeys $latest: $zip not downloadable yet; trying again next run."; echo "changed=no" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          sha=$(sha256sum "$RUNNER_TEMP/tkz" | cut -d' ' -f1)
+          # TrueKeys lists every file's SHA-256 in its release notes.
+          if ! jq -r '.body // ""' "$RUNNER_TEMP/tk.json" | tr 'A-F' 'a-f' | grep -q "$sha"; then
+            echo "TrueKeys $latest: $zip is not the SHA-256 its release notes list; keeping $pinned."; echo "changed=no" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          # The launcher runs truekeys.exe with truekeys.dll beside it.
+          for need in truekeys.exe truekeys.dll LICENSE.txt THIRD-PARTY.txt; do
+            unzip -Z1 "$RUNNER_TEMP/tkz" | grep -qx "[^/]*/$need" || { echo "TrueKeys $latest has no $need; keeping $pinned."; echo "changed=no" >> "$GITHUB_OUTPUT"; exit 0; }
+          done
+          jq --arg v "$latest" --arg a "$zip" --arg h "$sha" '.version=$v | .asset=$a | .sha256=$h' truekeys/pin.json > "$RUNNER_TEMP/tkpin.json"
+          mv "$RUNNER_TEMP/tkpin.json" truekeys/pin.json
+          echo "changed=yes" >> "$GITHUB_OUTPUT"
+          echo "version=$latest" >> "$GITHUB_OUTPUT"
+
       - name: Port the Arak Bali patch to new VODKA releases
         id: port
         env:
@@ -172,7 +201,7 @@ jobs:
 
       - name: Commit
         run: |
-          git add patches rpc/pin.json trainer/pin.json
+          git add patches rpc/pin.json trainer/pin.json truekeys/pin.json
           if git diff --cached --quiet; then echo "Nothing to commit."; exit 0; fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
@@ -181,6 +210,7 @@ jobs:
           [ -n "$added" ] && msg="$msg patch for VODKA $added"
           [ "${{ steps.rpc.outputs.changed }}" = "yes" ] && msg="$msg Rich Presence ${{ steps.rpc.outputs.version }}"
           [ "${{ steps.trainer.outputs.changed }}" = "yes" ] && msg="$msg Kerosene ${{ steps.trainer.outputs.version }}"
+          [ "${{ steps.truekeys.outputs.changed }}" = "yes" ] && msg="$msg TrueKeys ${{ steps.truekeys.outputs.version }}"
           git commit -q -m "$msg"
           git push
 
@@ -191,8 +221,8 @@ jobs:
           NEWEST: ${{ steps.vodka.outputs.newest }}
         run: |
           build="$BUILD"
-          # A new Rich Presence or Kerosene release: rebuild the newest release too.
-          if { [ "${{ steps.rpc.outputs.changed }}" = "yes" ] || [ "${{ steps.trainer.outputs.changed }}" = "yes" ]; } && [ -f "patches/$NEWEST.patch" ] && [[ " $build " != *" $NEWEST "* ]]; then
+          # A new Rich Presence, Kerosene or TrueKeys release: rebuild the newest release too.
+          if { [ "${{ steps.rpc.outputs.changed }}" = "yes" ] || [ "${{ steps.trainer.outputs.changed }}" = "yes" ] || [ "${{ steps.truekeys.outputs.changed }}" = "yes" ]; } && [ -f "patches/$NEWEST.patch" ] && [[ " $build " != *" $NEWEST "* ]]; then
             build="$build $NEWEST"
           fi
           matrix=$(for tag in $build; do echo "$tag"; done | sort -V | jq -R -s -c --arg n "$NEWEST" \
@@ -270,6 +300,7 @@ jobs:
             --launcher upstream/launcher/src-tauri/target/release/larp-launcher.exe `
             --rpc-zip "dl/gta6-discord-rpc-windows-x64.zip" `
             --kerosene-zip "dl/kerosene-larp.zip" `
+            --truekeys-zip "dl/truekeys-windows.zip" `
             --readme arak/README.md `
             --out dist
           if ($LASTEXITCODE) { throw "packaging failed" }
