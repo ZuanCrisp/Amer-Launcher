@@ -71,8 +71,8 @@ def main() -> int:
     ap.add_argument("--repo", type=Path, required=True)
     ap.add_argument("--work", type=Path, required=True)
     a = ap.parse_args()
-    if not re.fullmatch(r"v\d+\.\d+\.\d+", a.tag):
-        sys.exit("tag must look like v1.2.3")
+    if not re.fullmatch(r"v\d+\.\d+\.\d+(-[0-9A-Za-z.]+)?", a.tag):
+        sys.exit("tag must look like v1.2.3 or v1.2.3-rc.1")
     repo, work = a.repo.resolve(), a.work.resolve()
     work.mkdir(parents=True, exist_ok=True)
     dl = work / "dl"
