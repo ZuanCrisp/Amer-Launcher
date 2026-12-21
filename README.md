@@ -95,6 +95,9 @@ Everything runs in one workflow, **Arak Bali** (`.github/workflows/arak-bali.yml
   Change `KEEP_RELEASES` in the workflow to keep more.
 - **Release descriptions** are the official VODKA release descriptions, unchanged; titles say Arak Bali instead of VODKA.
 - Run it by hand with a tag to build only that release, or tick **Rebuild** to rebuild releases that are up to date.
+- A VODKA **pre-release** (for example `v0.9.0-rc.2`) is built only when you run it with that tag (and
+  `patches/<tag>.patch`). It is published as a pre-release, never as Latest, and does not count toward the two kept
+  releases.
 
 ## Repository layout
 

@@ -76,7 +76,9 @@ jobs:
             targets=$(awk '$1 ~ /^v[0-9]+\.[0-9]+\.[0-9]+$/ && $2 ~ /(^|,)vodka-win64\.zip(,|$)/ && $2 ~ /(^|,)SHA256SUMS\.txt(,|$)/ { print $1 }' upstream.txt \
               | sort -V | tail -n "$KEEP" | tr '\n' ' ')
           fi
-          for t in $targets; do [[ "$t" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "Unexpected tag '$t'"; exit 1; }; done
+          # A VODKA pre-release (v0.9.0-rc.2) is built only when asked for by tag; it is published as a
+          # pre-release, never as Latest, and the newest-two rule below ignores it.
+          for t in $targets; do [[ "$t" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$ ]] || { echo "Unexpected tag '$t'"; exit 1; }; done
           newest=$(echo $targets | tr ' ' '\n' | sort -V | tail -1)
           build=""
           for t in $targets; do
@@ -276,7 +278,7 @@ jobs:
             build="$build $NEWEST"
           fi
           matrix=$(for tag in $build; do echo "$tag"; done | sort -V | jq -R -s -c --arg n "$NEWEST" \
-            'split("\n") | map(select(length > 0)) | map({tag: ., latest: (. == $n)})')
+            'split("\n") | map(select(length > 0)) | map({tag: ., latest: (. == $n and (contains("-") | not))})')
           echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
           echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
           echo "To build: $matrix"
@@ -493,6 +495,7 @@ jobs:
         working-directory: art
         run: |
           latest=${{ matrix.latest && 'true' || 'false' }}
+          case "$TAG" in *-*) pre=true ;; *) pre=false ;; esac
           assets="$ASSETS"
           title=$(cat title.txt 2>/dev/null || echo "Arak Bali $TAG")
           if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
@@ -501,10 +504,10 @@ jobs:
             for old in $(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name'); do
               case " $assets " in *" $old "*) ;; *) gh release delete-asset "$TAG" "$old" --repo "$GITHUB_REPOSITORY" --yes ;; esac
             done
-            gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --title "$title" --notes-file notes.md --latest="$latest"
+            gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --title "$title" --notes-file notes.md --latest="$latest" --prerelease="$pre"
           else
             gh release create "$TAG" $assets --repo "$GITHUB_REPOSITORY" \
-              --title "$title" --notes-file notes.md --latest="$latest"
+              --title "$title" --notes-file notes.md --latest="$latest" --prerelease="$pre"
           fi
 
   prune:
