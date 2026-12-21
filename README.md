@@ -8,8 +8,9 @@ Arak Bali is a rebranded build of **[VODKA](https://github.com/skuza-oss/vodka)*
 (a Windows D3D12 Xbox Series compatibility layer and desktop launcher), with GTA VI Discord Rich Presence and the
 Kerosene trainer built in, and TrueKeys (native keyboard and mouse) on Windows.
 **The game runs exactly as with VODKA**: `vodka.exe` and `shader-replace` are the official files of the
-matching VODKA release. The only change in `vodka.exe` is the title of the F9 performance overlay, VODKA → ARAK:
-five bytes of one text string, no code ([`scripts/arak-bali/overlay_title.py`](scripts/arak-bali/overlay_title.py)).
+matching VODKA release. The only change in `vodka.exe` is the F9 performance overlay's brand: its title VODKA → ARAK
+(five bytes of one text string) and its V logo → the Arak Bali gate (one table of logo coordinates). Data only, no
+code ([`scripts/arak-bali/overlay_title.py`](scripts/arak-bali/overlay_title.py)).
 The launcher is rebuilt.
 
 **This repository and its releases contain no game files, game code, game assets, saves or caches.**
@@ -27,7 +28,7 @@ skuza: [☕ Ko-fi](https://ko-fi.com/skuza) · [💬 VODKA on Fluxer](https://fl
 | | VODKA | Arak Bali |
 | --- | --- | --- |
 | Launcher | `vodka-launcher.exe` | `Arak Bali.exe` (Linux: `arak-bali-launcher`), new name and icon |
-| Runtime (`vodka.exe`, `shader-replace`) | official | **the same official files**; only the F9 overlay title reads ARAK |
+| Runtime (`vodka.exe`, `shader-replace`) | official | **the same official files**; only the F9 overlay shows ARAK and the gate logo |
 | Logo and themes | VODKA "V", 6 themes | Arak Bali gate, 9 themes (VODKA 0.8's six plus Zinc, Chalk and Ink from 0.7) |
 | Updates | skuza-oss/vodka + mirror | this repository, so the launcher always matches the bundled runtime |
 | Data folder (saves, `settings.ini`, shader cache, launcher settings) | `%APPDATA%\app.skuza.vodka` | **the same folder**: switching from VODKA keeps everything |

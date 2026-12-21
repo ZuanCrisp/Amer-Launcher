@@ -1,7 +1,7 @@
 """Repackage an official VODKA release folder as arak-bali-win64.zip.
 
 The official shader-replace and support files stay byte-for-byte as published,
-and vodka.exe too except the five bytes of the F9 overlay title (VODKA -> ARAK,
+and vodka.exe too except the F9 overlay's title and logo data (VODKA -> ARAK, V -> gate,
 done by prepare.py with overlay_title.py). Only the launcher is swapped for "Arak Bali.exe" and the
 official GTA VI Discord Rich Presence release is added, unchanged, under rpc/,
 and the official Kerosene trainer release (larp/Vodka zip), unchanged, under trainer/kerosene/,
@@ -92,8 +92,11 @@ def main() -> int:
     rpc = stage / "rpc"
     with zipfile.ZipFile(a.rpc_zip) as z:
         names = {n for n in z.namelist() if not n.endswith("/")}
-        if names != RPC_FILES:
-            sys.exit(f"unexpected Rich Presence release layout: {sorted(names ^ RPC_FILES)}")
+        # From v1.1.1 the helper is a PyInstaller folder build: its runtime sits in _internal/.
+        internal = {n for n in names if n.startswith("_internal/")}
+        if names - internal != RPC_FILES or any(
+                n.count("/") != 1 or not SAFE_NAME.fullmatch(n.split("/")[1]) for n in internal):
+            sys.exit(f"unexpected Rich Presence release layout: {sorted((names - internal) ^ RPC_FILES)}")
         for n in sorted(names):
             dest = rpc / n
             dest.parent.mkdir(parents=True, exist_ok=True)
@@ -130,6 +133,8 @@ def main() -> int:
         lines.append('Delete "$INSTDIR\\' + n.replace("/", "\\") + '"')
     if "shader-replace/nvidia-od" in {n.rsplit("/", 1)[0] for n in names}:
         lines.append('RMDir "$INSTDIR\\shader-replace\\nvidia-od"')
+    if any(n.startswith("rpc/_internal/") for n in names):
+        lines.append('RMDir "$INSTDIR\\rpc\\_internal"')
     # The trainer's folders, deepest first, then trainer\ itself (only when empty).
     tdirs = {"/".join(n.split("/")[:i]) for n in names if n.startswith("trainer/") for i in range(1, n.count("/") + 1)}
     for d in sorted(tdirs, key=lambda d: (-d.count("/"), d)):

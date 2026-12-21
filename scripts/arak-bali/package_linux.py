@@ -1,7 +1,7 @@
 """Repackage the official vodka-linux-x86_64.tar.gz as arak-bali-linux-x86_64.tar.gz.
 
 shader-replace and the Linux scripts stay byte-for-byte as published; vodka.exe too,
-except the five bytes of the F9 overlay title (VODKA -> ARAK, overlay_title.py).
+except the F9 overlay's title and logo data (VODKA -> ARAK, V -> gate; overlay_title.py).
 The native launcher is swapped for arak-bali-launcher and the official Linux
 release of GTA VI Rich Presence is added, unchanged, under rpc/, and the official
 Kerosene trainer release (larp/Vodka zip, the same files Kerosene ships for Wine and
@@ -63,8 +63,8 @@ def main() -> int:
     overlay_title = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(overlay_title)
     exe, mode, mtime = files["vodka.exe"]
-    files["vodka.exe"] = (overlay_title.retitle(exe), mode, mtime)
-    print("overlay title VODKA -> ARAK in vodka.exe")
+    files["vodka.exe"] = (overlay_title.regate(overlay_title.retitle(exe)), mode, mtime)
+    print("overlay title VODKA -> ARAK and V logo -> Arak Bali gate in vodka.exe")
     old_mtime = files["vodka-launcher"][2]
     del files["vodka-launcher"]
     if "README.md" in files:

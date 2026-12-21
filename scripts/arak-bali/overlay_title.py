@@ -1,4 +1,4 @@
-"""Rename the F9 performance overlay title in the official vodka.exe from VODKA to ARAK.
+"""Rebrand the F9 performance overlay in the official vodka.exe: title VODKA -> ARAK, V logo -> Arak Bali gate.
 
   python overlay_title.py <vodka.exe>          (rewrites the file in place)
 
@@ -10,6 +10,12 @@ that draws it: a call that passes the length 5 and the 15 px italic black face
 (15.0f = 0x41700000), then loads the literal into r9 with a RIP-relative lea.
 Anything other than exactly one such site, with no other reference to the
 literal, stops the build instead of guessing.
+
+The logo beside the title is drawn from a constant table of 18 path edges
+(each 10 bytes: a u16 kind, 0 = line, 1 = quadratic curve, then four i16
+coordinates in the logo's 360 x 363 box). That table is replaced, edge for
+edge and byte for byte, with the Arak Bali gate and sun of the launcher's
+header mark. Again only data changes; the table must be found exactly once.
 """
 
 from __future__ import annotations
@@ -30,6 +36,38 @@ SITE = re.compile(
     rb"\x4c\x8d\x0d(.{4})",
     re.S,
 )
+
+
+# The V, as VODKA's crates/larp-overlay/src/widgets.rs has it (GLYPH).
+V_GLYPH = [
+    (0, 622, 644, 0, 0), (1, 615, 621, 636, 621), (0, 690, 621, 0, 0), (1, 708, 621, 715, 640),
+    (0, 766, 780, 0, 0), (0, 825, 655, 0, 0), (1, 852, 585, 916, 612), (1, 929, 619, 922, 632),
+    (1, 858, 618, 835, 671), (1, 882, 637, 907, 666), (1, 868, 655, 814, 716), (1, 865, 681, 893, 696),
+    (1, 853, 696, 798, 766), (1, 830, 734, 875, 732), (0, 818, 841, 0, 0), (1, 807, 861, 790, 861),
+    (0, 749, 861, 0, 0), (1, 721, 861, 708, 831),
+]
+# The Arak Bali gate: the sun (four curves, starting on the left half's inner edge), then the
+# two tapered halves, joined along the bottom by edges that cover no area. One closed path.
+GATE_GLYPH = [
+    (0, 744, 690, 0, 0), (1, 744, 668, 766, 668), (1, 788, 668, 788, 690), (1, 788, 712, 766, 712),
+    (1, 744, 712, 744, 690), (0, 744, 860, 0, 0), (0, 792, 860, 0, 0), (0, 792, 605, 0, 0),
+    (0, 824, 605, 0, 0), (0, 852, 745, 0, 0), (0, 870, 745, 0, 0), (0, 896, 860, 0, 0),
+    (0, 640, 860, 0, 0), (0, 666, 745, 0, 0), (0, 684, 745, 0, 0), (0, 712, 605, 0, 0),
+    (0, 744, 605, 0, 0), (0, 744, 605, 0, 0),
+]
+
+
+def table(edges: list[tuple[int, int, int, int, int]]) -> bytes:
+    return b"".join(struct.pack("<Hhhhh", *e) for e in edges)
+
+
+def regate(d: bytes) -> bytes:
+    old, new = table(V_GLYPH), table(GATE_GLYPH)
+    assert len(old) == len(new) == 180
+    found = d.count(old)
+    if found != 1:
+        sys.exit(f"expected one overlay V logo table in vodka.exe, found {found}")
+    return d.replace(old, new)
 
 
 def sections(d: bytes) -> tuple[int, list[tuple[str, int, int, int, int]]]:
@@ -92,12 +130,12 @@ def main() -> None:
         sys.exit(__doc__)
     path = Path(sys.argv[1])
     before = path.read_bytes()
-    after = retitle(before)
+    after = regate(retitle(before))
     changed = sum(a != b for a, b in zip(before, after))
-    if len(after) != len(before) or changed > len(OLD):
+    if len(after) != len(before) or changed > len(OLD) + 180:
         sys.exit("unexpected change size")
     path.write_bytes(after)
-    print(f"overlay title VODKA -> ARAK: {changed} bytes changed; "
+    print(f"overlay title VODKA -> ARAK and V logo -> Arak Bali gate: {changed} bytes changed; "
           f"official {hashlib.sha256(before).hexdigest()} -> {hashlib.sha256(after).hexdigest()}")
 
 

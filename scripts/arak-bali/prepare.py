@@ -11,8 +11,8 @@
    against the pin and Kerosene's own published SHA-256 list. Windows: download the official
    TrueKeys release pinned in truekeys/pin.json and check it.
 4. Read the build ID from the official vodka.exe so the launcher can be paired with it.
-5. Windows: rename the F9 overlay title in the unpacked vodka.exe from VODKA to ARAK
-   (overlay_title.py: five bytes of one string, no code). Linux does it in package_linux.py.
+5. Windows: rebrand the F9 overlay in the unpacked vodka.exe (overlay_title.py: title VODKA -> ARAK,
+   V logo -> Arak Bali gate; data only, no code). Linux does it in package_linux.py.
 
 Writes TAG, SOURCE_COMMIT, VODKA_BUILD_ID, RPC_VERSION and TRAINER_VERSION to $GITHUB_ENV when set.
 """
