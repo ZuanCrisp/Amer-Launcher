@@ -3814,10 +3814,10 @@ index 8ff35c3..ebd7a8f 100644
      key: 'skipIntro',
      label: 'Skip Intro Movies',
 diff --git a/launcher/src/i18n.ts b/launcher/src/i18n.ts
-index 3a19942..1fc0ec7 100644
+index 3a19942..289b562 100644
 --- a/launcher/src/i18n.ts
 +++ b/launcher/src/i18n.ts
-@@ -82,8 +82,22 @@ export function listSeparator(): string {
+@@ -82,8 +82,26 @@ export function listSeparator(): string {
    return language === 'ar' ? '، ' : /^(zh|ja)/.test(language) ? '、' : ', '
  }
  
@@ -3827,7 +3827,11 @@ index 3a19942..1fc0ec7 100644
 +// Only the product word: never a folder name inside a path (\\VODKA\\), an
 +// environment variable (VODKA_...) or a build stamp (VODKA-BUILD-ID). A hyphenated
 +// word such as "VODKA-Quellverzeichnis" is still the product name.
-+const BRAND_WORD = /(?<![\\/\w-])VODKA(?![\\/\w]|-BUILD-ID)/g
++// "VODKA core" is vodka.exe, VODKA's own runtime: it keeps its name, in every locale's
++// wording ("VODKA Core", "Núcleo de VODKA", "Ядро VODKA", "VODKA コア", ...).
++const CORE_AFTER = ' (?:[Cc]ore\\b|コア|코어|çekirdeğ|核心)'
++const CORE_BEFORE = '(?:نواة|[Nn]úcleo d[eo]|[Cc]œur|[Rr]dzeń|[Яя]дро) '
++const BRAND_WORD = new RegExp(`(?<![\\\\/\\w-])(?<!${CORE_BEFORE})VODKA(?![\\\\/\\w]|-BUILD-ID|${CORE_AFTER})`, 'g')
 +export const rebrand = (text: string): string => text.replace(BRAND_WORD, BRAND)
 +
 +/** A catalog lookup without the brand swap, for callers that match English patterns afterwards. */
@@ -4206,7 +4210,7 @@ index 578dd30..ac1c63c 100644
    dsTriggers: boolean
    dsTriggerStrength: string
 diff --git a/launcher/tests/localization.test.mjs b/launcher/tests/localization.test.mjs
-index 8368756..1c40dcf 100644
+index 8368756..5f218c0 100644
 --- a/launcher/tests/localization.test.mjs
 +++ b/launcher/tests/localization.test.mjs
 @@ -1187,7 +1187,7 @@ test('Play: the first shader scan line is not shown as raw tool output', async (
@@ -4228,6 +4232,22 @@ index 8368756..1c40dcf 100644
      }
      const error = state.profileError('profile-field:' + JSON.stringify([
        'invalid', 'settings.crowd_density', '"55%"', '"50%", "65%"',
+@@ -1304,3 +1305,15 @@ test('profile labels, dialogs and errors use all 13 catalogs and keep stable opt
+   }
+   await setLanguage('en', null)
+ })
++
++test('Arak Bali: "VODKA core" keeps VODKA\'s name in every locale, the rest says Arak Bali', async () => {
++  const { rebrand } = await import('../src/i18n.ts')
++  for (const kept of [
++    'VODKA core found', 'Check the VODKA core in Settings', 'VODKA Core gefunden', 'Núcleo de VODKA encontrado',
++    'Cœur VODKA détecté', 'Znaleziono rdzeń VODKA', 'Ядро VODKA найдено', 'VODKA コアが見つかりました',
++    'VODKA 코어 찾음', 'VODKA çekirdeği bulundu', '已找到 VODKA 核心', 'تم العثور على نواة VODKA',
++  ]) assert.equal(rebrand(kept), kept)
++  assert.equal(rebrand('Installing VODKA v0.9.0…'), 'Installing Arak Bali v0.9.0…')
++  assert.equal(rebrand('Launcher and core builds differ'), 'Launcher and core builds differ')
++  assert.equal(rebrand('VODKA-BUILD-ID:abc'), 'VODKA-BUILD-ID:abc')
++})
 diff --git a/launcher/tests/theme-contrast.test.mjs b/launcher/tests/theme-contrast.test.mjs
 index 7457924..823682a 100644
 --- a/launcher/tests/theme-contrast.test.mjs
