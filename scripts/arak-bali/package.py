@@ -15,6 +15,7 @@ import hashlib
 import json
 import re
 import shutil
+import struct
 import sys
 import zipfile
 from pathlib import Path
@@ -30,8 +31,62 @@ TRAINER_REQUIRED = {"bin/xinput1_4.dll", "mods/ViceHook.dll", "mods/Kerosene.asi
 SAFE_NAME = re.compile(r"[A-Za-z0-9_.-]+")
 TRUEKEYS_DIR = "trainer/truekeys"
 VISE_DIR = "trainer/vise"
-VISE_REQUIRED = {"Install-VISE.cmd", "xinput1_4.dll", "vise_core.dll", "vise-bundle.json", "SHA256SUMS.txt"}
+VISE_REQUIRED = {"Install-VISE.cmd", "xinput1_4.dll", "vise_core.dll", "ViceHook.dll", "vise-bundle.json", "SHA256SUMS.txt"}
 EMOTES_PIN = "trainer/vi-emotes/pin.json"
+# The official Kerosene zip for VISE's installer (VISE_KEROSENE_ZIP), in place of the older one in its bundle.
+VISE_KEROSENE = "trainer/vise-kerosene.zip"
+
+
+def pe_symbols(data: bytes, kind: str) -> dict[str, set[str]]:
+    """The export names (kind "exports", under "") or the imports per DLL (kind "imports") of an x64 PE file."""
+    pe = struct.unpack_from("<I", data, 0x3C)[0]
+    if data[pe:pe + 4] != b"PE\0\0" or struct.unpack_from("<H", data, pe + 24)[0] != 0x20B:
+        raise ValueError("not an x64 PE file")
+    count, opt = struct.unpack_from("<H", data, pe + 6)[0], struct.unpack_from("<H", data, pe + 20)[0]
+    sections = [struct.unpack_from("<IIII", data, pe + 24 + opt + 40 * i + 8) for i in range(count)]
+
+    def at(rva: int) -> int:
+        for size, start, raw_size, raw in sections:
+            if start <= rva < start + max(size, raw_size):
+                return raw + rva - start
+        raise ValueError("bad address")
+
+    def name(rva: int) -> str:
+        o = at(rva)
+        return data[o:data.index(b"\0", o)].decode("latin-1")
+
+    def directory(i: int) -> int:
+        return struct.unpack_from("<I", data, pe + 24 + 112 + 8 * i)[0]
+
+    if kind == "exports":
+        table = at(directory(0))
+        n, names = struct.unpack_from("<I", data, table + 24)[0], at(struct.unpack_from("<I", data, table + 32)[0])
+        return {"": {name(struct.unpack_from("<I", data, names + 4 * i)[0]) for i in range(n)}}
+    out: dict[str, set[str]] = {}
+    # Normal imports, then delay-loaded ones: (directory, entry size, DLL name, name table).
+    for index, step, dll_at, table_at in ((1, 20, 12, 0), (13, 32, 4, 16)):
+        if not directory(index):
+            continue
+        entry = at(directory(index))
+        while dll := struct.unpack_from("<I", data, entry + dll_at)[0]:
+            thunk = at(struct.unpack_from("<I", data, entry + table_at)[0] or struct.unpack_from("<I", data, entry + 16)[0])
+            wanted = out.setdefault(name(dll).lower(), set())
+            while value := struct.unpack_from("<Q", data, thunk)[0]:
+                wanted.add(f"#{value & 0xFFFF}" if value >> 63 else name(value + 2))
+                thunk += 8
+            entry += step
+    return out
+
+
+def add_vise_kerosene(zip_path: Path, stage: Path) -> str:
+    """Add the Kerosene zip for VISE when VISE's ViceHook.dll has every function this Kerosene needs."""
+    with zipfile.ZipFile(zip_path) as z:
+        wanted = pe_symbols(z.read("mods/Kerosene.asi"), "imports").get("vicehook.dll", set())
+    missing = wanted - pe_symbols((stage / VISE_DIR / "ViceHook.dll").read_bytes(), "exports")[""]
+    if missing or not wanted:
+        return f"not used through VISE, its bundled one stays (missing: {', '.join(sorted(missing)[:5]) or 'no ViceHook imports'})"
+    shutil.copyfile(zip_path, stage / VISE_KEROSENE)
+    return f"used through VISE too ({len(wanted)} ViceHook functions, all present)"
 
 
 def add_vise(zip_path: Path, dest: Path) -> int:
@@ -148,6 +203,7 @@ def main() -> int:
     print(f"TrueKeys: {count} files under {TRUEKEYS_DIR}/")
     count = add_vise(a.vise_zip, stage / VISE_DIR)
     print(f"VISE: {count} files under {VISE_DIR}/")
+    print(f"Kerosene {add_vise_kerosene(a.kerosene_zip, stage)}")
     pin = json.loads(a.emotes_pin.read_text())
     if not all(k in pin for k in ("repo", "version", "asset", "sha256", "size")):
         sys.exit("vi-emotes/pin.json is incomplete")
@@ -164,6 +220,8 @@ def main() -> int:
 
     with zipfile.ZipFile(zpath) as z:
         names = set(z.namelist())
+    if (stage / VISE_KEROSENE).is_file() and VISE_KEROSENE not in names:
+        sys.exit(f"zip is missing {VISE_KEROSENE}")
     for required in ["vodka.exe", LAUNCHER, "rpc/gta6_rpc.exe", "rpc/config.json",
                      *(f"{TRAINER_DIR}/{n}" for n in sorted(TRAINER_REQUIRED)),
                      *(f"{TRUEKEYS_DIR}/{n}" for n in sorted(TRUEKEYS_REQUIRED)),

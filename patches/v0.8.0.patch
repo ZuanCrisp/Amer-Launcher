@@ -2200,10 +2200,10 @@ index 0000000..ac9d5f8
 +}
 diff --git a/launcher/src-tauri/src/emotes.rs b/launcher/src-tauri/src/emotes.rs
 new file mode 100644
-index 0000000..223d023
+index 0000000..92e332b
 --- /dev/null
 +++ b/launcher/src-tauri/src/emotes.rs
-@@ -0,0 +1,429 @@
+@@ -0,0 +1,479 @@
 +//! Arak Bali Launcher: optional VI Emotes (emote wheel), on VISE.
 +//!
 +//! VI Emotes (skicarver522/VI-Emotes, MIT code) needs VISE (letilav0/VISE,
@@ -2233,6 +2233,9 @@ index 0000000..223d023
 +
 +/// The official VISE runner bundle, unpacked, beside the launcher.
 +const VISE_DIR: &str = "trainer/vise";
++/// The official Kerosene release beside it, for VISE's installer in place of the older
++/// one inside the bundle. Only packaged when VISE provides everything it needs.
++const VISE_KEROSENE: &str = "trainer/vise-kerosene.zip";
 +/// The pinned VI Emotes release (metadata only) beside the launcher.
 +const PIN: &str = "trainer/vi-emotes/pin.json";
 +const STATE_DIR: &str = "arak-bali";
@@ -2256,6 +2259,9 @@ index 0000000..223d023
 +    root: PathBuf,
 +    /// The `--menu` VISE was installed with: `kerosene` or `vise`.
 +    vise_menu: String,
++    /// The VISE (and Kerosene) release installed; missing before Arak Bali recorded it.
++    #[serde(default)]
++    vise_build: String,
 +    /// The VI Emotes release unpacked, empty before it is.
 +    version: String,
 +    /// The files VI Emotes put there, relative to `root`, with their SHA-256.
@@ -2322,13 +2328,16 @@ index 0000000..223d023
 +            }
 +            None => State::default(),
 +        };
-+        if state.vise_menu != menu || !vise_present(root) {
-+            if vise_present(root) && !state.vise_menu.is_empty() {
++        // A newer Arak Bali brings a newer VISE or Kerosene: VISE's installer upgrades in place.
++        let build = vise_build(&launcher_dir()?, kerosene)?;
++        if state.vise_menu != menu || state.vise_build != build || !vise_present(root) {
++            if vise_present(root) && !state.vise_menu.is_empty() && state.vise_menu != menu {
 +                vise_installer(&["/uninstall"], root, &mut note)?;
 +            }
 +            vise_installer(&["/install", &format!("--menu={menu}")], root, &mut note)?;
 +            state.root = root.to_owned();
 +            state.vise_menu = menu.to_owned();
++            state.vise_build = build;
 +            write_state(&dir, Some(&state))?;
 +        }
 +        let pin = read_pin()?;
@@ -2405,6 +2414,23 @@ index 0000000..223d023
 +    Ok(pin)
 +}
 +
++/// Names the bundled VISE release, and with `kerosene` the Kerosene it installs.
++fn vise_build(launcher: &Path, kerosene: bool) -> Result<String> {
++    #[derive(Deserialize)]
++    struct Bundle {
++        version: String,
++    }
++    let path = launcher.join(VISE_DIR).join("vise-bundle.json");
++    let bytes = fs::read(&path)
++        .with_context(|| format!("{} is missing. Reinstall Arak Bali from its release", path.display()))?;
++    let bundle: Bundle = serde_json::from_slice(&bytes).with_context(|| format!("Reading {}", path.display()))?;
++    let own = if kerosene { file_sha256(&launcher.join(VISE_KEROSENE))? } else { None };
++    Ok(match own {
++        Some(sha) => format!("{}+kerosene-{}", bundle.version, &sha[..12]),
++        None => bundle.version,
++    })
++}
++
 +/// Runs VISE's own installer (from the bundled runner bundle) on `root`, without a window.
 +fn vise_installer(args: &[&str], root: &Path, note: &mut impl FnMut(String)) -> Result<()> {
 +    let bundle = launcher_dir()?.join(VISE_DIR);
@@ -2416,6 +2442,11 @@ index 0000000..223d023
 +    );
 +    let mut command = std::process::Command::new("cmd.exe");
 +    command.arg("/d").arg("/c").arg(&script).arg(args[0]).arg(root).args(&args[1..]).current_dir(&bundle);
++    let kerosene = launcher_dir()?.join(VISE_KEROSENE);
++    if kerosene.is_file() {
++        // The installer's own setting for a local Kerosene archive; it only reads it with a Kerosene menu.
++        command.env("VISE_KEROSENE_ZIP", &kerosene);
++    }
 +    #[cfg(windows)]
 +    {
 +        use std::os::windows::process::CommandExt;
@@ -2591,6 +2622,25 @@ index 0000000..223d023
 +        for bad in ["../vodka.exe", "/abs", "scripts//x", "scripts/x.", "C:/x", "scripts/x:stream", "a/./b"] {
 +            assert!(!safe_relative(bad), "{bad}");
 +        }
++    }
++
++    #[test]
++    fn a_newer_vise_or_kerosene_changes_the_recorded_build() {
++        let dir = tempfile::tempdir().unwrap();
++        let bundle = dir.path().join(VISE_DIR);
++        assert!(vise_build(dir.path(), true).is_err());
++        fs::create_dir_all(&bundle).unwrap();
++        fs::write(bundle.join("vise-bundle.json"), r#"{"version":"0.9.7","platform":"windows-x64"}"#).unwrap();
++        assert_eq!(vise_build(dir.path(), true).unwrap(), "0.9.7");
++        fs::write(dir.path().join(VISE_KEROSENE), "a").unwrap();
++        let first = vise_build(dir.path(), true).unwrap();
++        assert!(first.starts_with("0.9.7+kerosene-"), "{first}");
++        assert_eq!(vise_build(dir.path(), false).unwrap(), "0.9.7");
++        fs::write(dir.path().join(VISE_KEROSENE), "b").unwrap();
++        assert_ne!(vise_build(dir.path(), true).unwrap(), first);
++        // Installed before the build was recorded: upgraded once.
++        let old: State = serde_json::from_str(r#"{"root":"x","viseMenu":"kerosene","version":"v2","files":{}}"#).unwrap();
++        assert_eq!(old.vise_build, "");
 +    }
 +
 +    #[test]

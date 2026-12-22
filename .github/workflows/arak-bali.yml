@@ -1,13 +1,14 @@
 name: Arak Bali
 
-# One workflow for everything, run by hand only (Actions -> Arak Bali -> Run workflow):
+# One workflow for everything, daily and by hand (Actions -> Arak Bali -> Run workflow):
 # 1. plan: makes sure every stable VODKA release (skuza-oss/vodka) from v0.8.0 on, and VODKA's newest
 #    pre-release, exist here with the current set of files. A new VODKA release gets the newest patches/<tag>.patch ported to it (three-way
 #    merge + launcher UI tests, committed as patches/<new tag>.patch), or an issue if that fails.
-#    A new GTA VI Rich Presence release (michaelpopi1) updates rpc/pin.json and rebuilds the newest.
-#    A new Kerosene trainer release (ACDevkit) updates trainer/pin.json and rebuilds the newest.
-#    A new TrueKeys release (FiveNine) updates truekeys/pin.json and rebuilds the newest.
-#    New VISE / VI Emotes releases update vise/pin.json / vi-emotes/pin.json and rebuild the newest.
+#    A new GTA VI Rich Presence release (michaelpopi1) updates rpc/pin.json.
+#    A new Kerosene trainer release (ACDevkit) updates trainer/pin.json.
+#    A new TrueKeys release (FiveNine) updates truekeys/pin.json.
+#    New VISE / VI Emotes releases update vise/pin.json / vi-emotes/pin.json.
+#    Every release above that was published before its patch, a pin or the build scripts last changed is rebuilt.
 # 2. windows / linux: build each release like VODKA's own set of files, rebranded:
 #      Arak-Bali-Setup.exe, arak-bali-win64.zip, arak-bali-linux-x86_64.tar.gz (when VODKA has one).
 #    vodka.exe and shader-replace are the official files, unchanged except the F9 overlay title in
@@ -21,6 +22,8 @@ name: Arak Bali
 # 3. publish: release with the VODKA release description, newest as Latest.
 #    Pre-releases are published as pre-releases. Older releases stay; nothing is deleted.
 on:
+  schedule:
+    - cron: "17 22 * * *" # daily, 05:17 in Jakarta
   workflow_dispatch:
     inputs:
       tag:
@@ -53,6 +56,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: main
+          fetch-depth: 0 # "Release matrix" compares commit dates with release dates
 
       - uses: actions/setup-node@v4
         with:
@@ -278,15 +282,18 @@ jobs:
         env:
           BUILD: ${{ steps.port.outputs.build }}
           NEWEST: ${{ steps.vodka.outputs.newest }}
-          PRE: ${{ steps.vodka.outputs.pre }}
+          TARGETS: ${{ steps.vodka.outputs.targets }}
         run: |
           build="$BUILD"
-          # A new Rich Presence, Kerosene or TrueKeys release: rebuild the newest release and pre-release too.
-          if { [ "${{ steps.rpc.outputs.changed }}" = "yes" ] || [ "${{ steps.trainer.outputs.changed }}" = "yes" ] || [ "${{ steps.truekeys.outputs.changed }}" = "yes" ] || [ "${{ steps.emotes.outputs.changed }}" = "yes" ]; }; then
-            for t in $NEWEST $PRE; do
-              if [ -f "patches/$t.patch" ] && [[ " $build " != *" $t "* ]]; then build="$build $t"; fi
-            done
-          fi
+          # Rebuild what was published before its patch, a pinned mod or the build scripts last changed.
+          # This also retries a release whose earlier build failed.
+          if [ -n "${{ inputs.tag }}" ]; then TARGETS=""; fi
+          for t in $TARGETS; do
+            [ -f "patches/$t.patch" ] && [[ " $build " != *" $t "* ]] || continue
+            changed=$(git log -1 --format=%ct -- "patches/$t.patch" rpc/pin.json trainer/pin.json truekeys/pin.json vise/pin.json vi-emotes/pin.json scripts/arak-bali)
+            published=$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$t" --jq '[.assets[] | select(.name == "arak-bali-win64.zip") | .updated_at | fromdate][0] // 0')
+            if [ "$changed" -gt "$published" ]; then echo "$t: older than its patch, mods or build scripts, rebuild"; build="$build $t"; fi
+          done
           matrix=$(for tag in $build; do echo "$tag"; done | sort -V | jq -R -s -c --arg n "$NEWEST" \
             'split("\n") | map(select(length > 0)) | map({tag: ., latest: (. == $n and (contains("-") | not))})')
           echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
@@ -368,6 +375,28 @@ jobs:
             --readme arak/README.md `
             --out dist
           if ($LASTEXITCODE) { throw "packaging failed" }
+
+      - name: Try VISE's installer the way the launcher runs it
+        timeout-minutes: 10
+        run: |
+          # Fresh install with VISE's own Kerosene, then the upgrade to the packaged one, then uninstall.
+          $root = Join-Path $env:RUNNER_TEMP 'vise test'
+          New-Item -ItemType Directory $root | Out-Null
+          Copy-Item stage/vodka.exe $root
+          $cmd = (Resolve-Path stage/trainer/vise/Install-VISE.cmd).Path
+          $zip = Join-Path (Resolve-Path stage).Path 'trainer\vise-kerosene.zip'
+          function Vise([string[]]$more) { & cmd.exe /d /c $cmd @more | Select-Object -Last 6; if ($LASTEXITCODE) { throw "Install-VISE $($more[0]) failed: $LASTEXITCODE" } }
+          Vise '/install', $root, '--menu=kerosene'
+          if (Test-Path $zip) {
+            $env:VISE_KEROSENE_ZIP = $zip
+            Vise '/install', $root, '--menu=kerosene'
+            $want = (Get-FileHash stage/trainer/kerosene/mods/Kerosene.asi).Hash
+            if ((Get-FileHash "$root/plugins/Kerosene.asi").Hash -ne $want) { throw "VISE did not install the packaged Kerosene" }
+          }
+          foreach ($f in 'vise_core.dll', 'xinput1_4.dll', 'ViceHook.dll', 'plugins/Kerosene.asi') { if (-not (Test-Path "$root/$f")) { throw "VISE did not install $f" } }
+          Vise '/uninstall', $root
+          foreach ($f in 'vise_core.dll', 'xinput1_4.dll', 'plugins/Kerosene.asi') { if (Test-Path "$root/$f") { throw "VISE left $f behind" } }
+          if (-not (Test-Path "$root/vodka.exe")) { throw "vodka.exe is gone" }
 
       - name: Build Arak-Bali-Setup.exe
         run: |

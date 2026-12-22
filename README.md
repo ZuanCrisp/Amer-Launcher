@@ -79,20 +79,24 @@ Requirements and game setup are the same as VODKA: see [README-VODKA.md](README-
 
 ## Building releases
 
-Everything runs in one workflow, **Arak Bali** (`.github/workflows/arak-bali.yml`), started by hand only
-(Actions → Arak Bali → Run workflow; it has no schedule):
+Everything runs in one workflow, **Arak Bali** (`.github/workflows/arak-bali.yml`), once a day and by hand
+(Actions → Arak Bali → Run workflow). A run with nothing new builds nothing:
 
 - It follows VODKA: every stable release from v0.8.0 on, plus VODKA's newest pre-release while it is ahead of the
   newest stable one. Any that are missing or outdated here are built, the newest stable one as Latest.
 - When skuza publishes a new VODKA release it first ports the newest `patches/<tag>.patch` to it (three-way merge +
   launcher UI tests) and commits `patches/<new tag>.patch`. If the launcher changed too much for an automatic port,
   it opens an issue instead and the current release stays.
-- When Michael publishes a new Rich Presence release it updates `rpc/pin.json` and rebuilds the newest release and pre-release.
-- When Kerosene publishes a new release (checked against Kerosene's own SHA-256 list) it updates `trainer/pin.json`
-  and rebuilds the newest release.
+- When Michael publishes a new Rich Presence release it updates `rpc/pin.json`.
+- When Kerosene publishes a new release (checked against Kerosene's own SHA-256 list) it updates `trainer/pin.json`.
 - When TrueKeys publishes a new release (checked against the SHA-256 in its release notes) it updates
-  `truekeys/pin.json` and rebuilds the newest release. New VISE and VI Emotes releases update `vise/pin.json` and
+  `truekeys/pin.json`. New VISE and VI Emotes releases update `vise/pin.json` and
   `vi-emotes/pin.json` the same way.
+- **Every release above gets the new mods**: one published before its patch, a pinned mod or the build scripts last
+  changed is rebuilt, which also retries a failed build.
+- With VI Emotes on, Kerosene runs through VISE. The build adds the newest Kerosene for it when VISE's `ViceHook.dll`
+  has every function that Kerosene needs; otherwise VISE's own bundled Kerosene is used. VISE's installer is tried on
+  Windows in every build.
 - **Nothing is deleted**: older releases and pre-releases stay available.
 - **Release descriptions** are the official VODKA release descriptions, unchanged; titles say Arak Bali instead of VODKA.
 - Run it by hand with a tag to build only that release, or tick **Rebuild** to rebuild releases that are up to date.
