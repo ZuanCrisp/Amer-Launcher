@@ -124,6 +124,10 @@ bash scripts/amer/dev.sh save <tag> /tmp/<tag>
 - The folder `data\arak-bali\` and `mods\Kerosene\arak-bali-installed.json` keep the old name on purpose. They record
   which add-ons are installed; renaming them orphans those installs.
 - `Amer.exe` has CompanyName "skuza": Tauri takes it from the identifier. The maintainer chose to leave it.
+- Prepare Shaders fails with 0x887E0003: the Direct3D 12 Agility SDK beside `vodka.exe` is missing or old. It is not in
+  the packages, as with VODKA; players install it in the launcher under System → Runtimes.
+- "The launcher and VODKA core builds differ": the settings still point at an older `vodka.exe`. Players fix it in
+  Settings → Launcher → Folders → VODKA core.
 - `Amer.exe` is not signed, so SmartScreen says "Unknown publisher".
 - The F9 overlay cannot show watts or temperatures: it would need new code in `vodka.exe` (rule 1).
 - TrueKeys and VI Emotes support one build of the game each. With another build they refuse and the game starts anyway.
