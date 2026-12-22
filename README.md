@@ -23,12 +23,6 @@ Amer problems here, not to VODKA.
 All the hard work, the runtime that makes the game run, is VODKA's. If Amer is useful to you, please support
 skuza: [☕ Ko-fi](https://ko-fi.com/skuza) · [💬 VODKA on Fluxer](https://fluxer.gg/KWtkSeP9).
 
-## Coming from Arak Bali
-
-Amer is the new name of Arak Bali. The Arak Bali launcher cannot update itself to it, because the files have new names:
-extract `amer-win64.zip` over the old folder once, start `Amer.exe` and delete `Arak Bali.exe`. Updates work again from
-there. Saves, settings, shader cache and installed mods stay where they are.
-
 ## What is different from VODKA
 
 | | VODKA | Amer |
