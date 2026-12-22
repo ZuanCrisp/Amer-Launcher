@@ -1,6 +1,6 @@
-# Kerosene trainer in Arak Bali Launcher
+# Kerosene trainer in Amer Launcher
 
-Arak Bali ships the **official, unmodified** release of [ACDevkit/Kerosene](https://github.com/ACDevkit/Kerosene)
+Amer ships the **official, unmodified** release of [ACDevkit/Kerosene](https://github.com/ACDevkit/Kerosene)
 (MIT, copyright ACDevkit and the Kerosene contributors; the version pinned in `trainer/pin.json`)
 in the `trainer/kerosene/` folder of every release: the `Kerosene-<version>-larp.zip` that Kerosene publishes for
 larp and its forks, Vodka included. The release workflow checks its SHA-256 against `trainer/pin.json` and against
@@ -33,10 +33,10 @@ Only files the launcher installed and that are still unchanged are replaced or r
 - `ViceHook.dll` and `xinput1_4.dll` while other ViceHook plugins (`.asi`) are in `mods`.
 
 Kerosene's **Vehicle Pictures** finds the game folder through the launcher's settings in
-`%APPDATA%\app.skuza.vodka`, which Arak Bali shares with VODKA, so it works without setup.
+`%APPDATA%\app.skuza.vodka`, which Amer shares with VODKA, so it works without setup.
 
 ## Updating to a newer Kerosene release
 
-Automatic: the Arak Bali workflow updates `trainer/pin.json` when Kerosene publishes a release with a larp zip and a
+Automatic: the Amer workflow updates `trainer/pin.json` when Kerosene publishes a release with a larp zip and a
 SHA-256 list that matches it, and rebuilds the newest release. By hand: change `version`, `asset`, `sums` and
 `sha256` in `trainer/pin.json` and run the release workflow.

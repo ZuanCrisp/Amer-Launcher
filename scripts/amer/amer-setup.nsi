@@ -1,10 +1,10 @@
-; Arak Bali per-user Windows installer (NSIS 3.x / MUI2), adapted from VODKA's scripts/vodka-setup.nsi.
+; Amer per-user Windows installer (NSIS 3.x / MUI2), adapted from VODKA's scripts/vodka-setup.nsi.
 ; Built by .github/workflows/build-release.yml with:
-;   /DVERSION=x.y.z /DPAYLOAD=<staged-arak-bali-win64-dir> /DICON=<icon.ico> /DOUTFILE=<Arak-Bali-Setup.exe>
+;   /DVERSION=x.y.z /DPAYLOAD=<staged-amer-win64-dir> /DICON=<icon.ico> /DOUTFILE=<Amer-Setup.exe>
 ;   /DUNINSTALL_FILES=<generated list of the payload files>
 ;
-; Installs into %LOCALAPPDATA%\Arak Bali (no admin / UAC required) so the
-; launcher's built-in self-updater can update "Arak Bali.exe" and vodka.exe in place.
+; Installs into %LOCALAPPDATA%\Amer (no admin / UAC required) so the
+; launcher's built-in self-updater can update "Amer.exe" and vodka.exe in place.
 
 Unicode True
 
@@ -23,9 +23,9 @@ Unicode True
   !error "OUTFILE must be defined (/DOUTFILE=path)"
 !endif
 
-!define APP_NAME "Arak Bali"
+!define APP_NAME "Amer"
 !define PUBLISHER "ZuanCrisp"
-!define LAUNCHER "Arak Bali.exe"
+!define LAUNCHER "Amer.exe"
 !define UNINSTALL_KEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\${APP_NAME}"
 !define APP_KEY "Software\${APP_NAME}"
 
@@ -109,7 +109,7 @@ Section "Uninstall"
   Delete "$SMPROGRAMS\${APP_NAME}\Uninstall ${APP_NAME}.lnk"
   RMDir "$SMPROGRAMS\${APP_NAME}"
 
-  ; Remove only files/folders installed by Arak Bali (preserve user files if any)
+  ; Remove only files/folders installed by Amer (preserve user files if any)
   !include "${UNINSTALL_FILES}"
   Delete "$INSTDIR\Uninstall.exe"
   RMDir "$INSTDIR\shader-replace"

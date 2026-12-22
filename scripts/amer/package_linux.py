@@ -1,8 +1,8 @@
-"""Repackage the official vodka-linux-x86_64.tar.gz as arak-bali-linux-x86_64.tar.gz.
+"""Repackage the official vodka-linux-x86_64.tar.gz as amer-linux-x86_64.tar.gz.
 
 shader-replace and the Linux scripts stay byte-for-byte as published; vodka.exe too,
-except the F9 overlay's title and logo data (VODKA -> ARAK, V -> gate; overlay_title.py).
-The native launcher is swapped for arak-bali-launcher and the official Linux
+except the F9 overlay's title and logo data (VODKA -> AMER, V -> wine glass; overlay_title.py).
+The native launcher is swapped for amer-launcher and the official Linux
 release of GTA VI Rich Presence is added, unchanged, under rpc/, and the official
 Kerosene trainer release (larp/Vodka zip, the same files Kerosene ships for Wine and
 Proton), unchanged, under trainer/kerosene/.
@@ -21,8 +21,8 @@ import time
 import zipfile
 from pathlib import Path
 
-TOP = "arak-bali"
-LAUNCHER = "arak-bali-launcher"
+TOP = "amer"
+LAUNCHER = "amer-launcher"
 RPC_FILES = {"gta6_rpc.py", "config.json", "map_regions.json", "places.json", "radio_tracks.json",
              "vehicles.json", "LICENSE", "README.md", "install.sh", "uninstall.sh",
              "scripts/discord_rpc.luau"}
@@ -40,7 +40,7 @@ def add(out: tarfile.TarFile, name: str, data: bytes, mode: int, mtime: int) -> 
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--upstream", type=Path, required=True, help="official vodka-linux-x86_64.tar.gz")
-    ap.add_argument("--launcher", type=Path, required=True, help="native Arak Bali launcher")
+    ap.add_argument("--launcher", type=Path, required=True, help="native Amer launcher")
     ap.add_argument("--rpc-tar", type=Path, required=True, help="official gta6-discord-rpc-linux.tar.gz")
     ap.add_argument("--kerosene-zip", type=Path, required=True, help="official Kerosene-<version>-larp.zip")
     ap.add_argument("--readme", type=Path, required=True)
@@ -63,8 +63,8 @@ def main() -> int:
     overlay_title = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(overlay_title)
     exe, mode, mtime = files["vodka.exe"]
-    files["vodka.exe"] = (overlay_title.regate(overlay_title.retitle(exe)), mode, mtime)
-    print("overlay title VODKA -> ARAK and V logo -> Arak Bali gate in vodka.exe")
+    files["vodka.exe"] = (overlay_title.relogo(overlay_title.retitle(exe)), mode, mtime)
+    print("overlay title VODKA -> AMER and V logo -> Amer wine glass in vodka.exe")
     old_mtime = files["vodka-launcher"][2]
     del files["vodka-launcher"]
     if "README.md" in files:

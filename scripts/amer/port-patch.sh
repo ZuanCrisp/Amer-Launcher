@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Port the newest Arak Bali patch to a new upstream VODKA tag.
+# Port the newest Amer patch to a new upstream VODKA tag.
 #
 #   port-patch.sh <new-tag> <patches-dir> <work-dir>
 #
@@ -26,7 +26,7 @@ src="$work/upstream"
 git -c advice.detachedHead=false clone -q --depth 1 --branch "$new" "$upstream_url" "$src"
 # The base tag's blobs let git apply fall back to a three-way merge.
 git -C "$src" fetch -q --depth 1 origin tag "$base"
-git -C "$src" config user.name "Arak Bali auto-update"
+git -C "$src" config user.name "Amer auto-update"
 git -C "$src" config user.email "actions@users.noreply.github.com"
 
 fail() {

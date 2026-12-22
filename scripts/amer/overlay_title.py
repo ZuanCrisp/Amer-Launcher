@@ -1,9 +1,9 @@
-"""Rebrand the F9 performance overlay in the official vodka.exe: title VODKA -> ARAK, V logo -> Arak Bali gate.
+"""Rebrand the F9 performance overlay in the official vodka.exe: title VODKA -> AMER, V logo -> Amer wine glass.
 
   python overlay_title.py <vodka.exe>          (rewrites the file in place)
 
 The overlay draws its title from a five-byte string literal ("VODKA") that one
-instruction loads. Only those five bytes change, to "ARAK " (the trailing space
+instruction loads. Only those five bytes change, to "AMER " (the trailing space
 does not show). No instruction, length or other string changes, so the game
 runs the same code as the official release. The literal is found by the code
 that draws it: a call that passes the length 5 and the 15 px italic black face
@@ -14,7 +14,7 @@ literal, stops the build instead of guessing.
 The logo beside the title is drawn from a constant table of 18 path edges
 (each 10 bytes: a u16 kind, 0 = line, 1 = quadratic curve, then four i16
 coordinates in the logo's 360 x 363 box). That table is replaced, edge for
-edge and byte for byte, with the Arak Bali gate and sun of the launcher's
+edge and byte for byte, with the wine glass of the launcher's
 header mark. Again only data changes; the table must be found exactly once.
 """
 
@@ -27,7 +27,7 @@ import sys
 from pathlib import Path
 
 OLD = b"VODKA"
-NEW = b"ARAK "
+NEW = b"AMER "
 # movl $0x41700000,0x28(%rsp) ... movq $5,0x20(%rsp) ... lea disp32(%rip),%r9
 SITE = re.compile(
     rb"\xc7\x44\x24\x28\x00\x00\x70\x41"
@@ -46,14 +46,14 @@ V_GLYPH = [
     (1, 853, 696, 798, 766), (1, 830, 734, 875, 732), (0, 818, 841, 0, 0), (1, 807, 861, 790, 861),
     (0, 749, 861, 0, 0), (1, 721, 861, 708, 831),
 ]
-# The Arak Bali gate: the sun (four curves, starting on the left half's inner edge), then the
-# two tapered halves, joined along the bottom by edges that cover no area. One closed path.
-GATE_GLYPH = [
-    (0, 744, 690, 0, 0), (1, 744, 668, 766, 668), (1, 788, 668, 788, 690), (1, 788, 712, 766, 712),
-    (1, 744, 712, 744, 690), (0, 744, 860, 0, 0), (0, 792, 860, 0, 0), (0, 792, 605, 0, 0),
-    (0, 824, 605, 0, 0), (0, 852, 745, 0, 0), (0, 870, 745, 0, 0), (0, 896, 860, 0, 0),
-    (0, 640, 860, 0, 0), (0, 666, 745, 0, 0), (0, 684, 745, 0, 0), (0, 712, 605, 0, 0),
-    (0, 744, 605, 0, 0), (0, 744, 605, 0, 0),
+# The wine glass and its splash: the bowl and stem, then the wine line with one drop joined to
+# its crest. One closed path of 18 edges.
+WINE_GLYPH = [
+    (0, 636, 634, 0, 0), (1, 649, 799, 758, 804), (0, 764, 844, 0, 0), (1, 760, 854, 714, 877),
+    (0, 861, 856, 0, 0), (1, 811, 847, 804, 838), (0, 798, 798, 0, 0), (1, 902, 764, 869, 601),
+    (0, 849, 603, 0, 0), (0, 855, 659, 0, 0), (1, 816, 683, 787, 630), (0, 768, 558, 0, 0),
+    (1, 815, 604, 780, 613), (1, 744, 614, 768, 558), (0, 787, 630, 0, 0), (1, 772, 699, 729, 695),
+    (1, 688, 693, 668, 716), (0, 655, 631, 0, 0),
 ]
 
 
@@ -61,8 +61,8 @@ def table(edges: list[tuple[int, int, int, int, int]]) -> bytes:
     return b"".join(struct.pack("<Hhhhh", *e) for e in edges)
 
 
-def regate(d: bytes) -> bytes:
-    old, new = table(V_GLYPH), table(GATE_GLYPH)
+def relogo(d: bytes) -> bytes:
+    old, new = table(V_GLYPH), table(WINE_GLYPH)
     assert len(old) == len(new) == 180
     found = d.count(old)
     if found != 1:
@@ -130,12 +130,12 @@ def main() -> None:
         sys.exit(__doc__)
     path = Path(sys.argv[1])
     before = path.read_bytes()
-    after = regate(retitle(before))
+    after = relogo(retitle(before))
     changed = sum(a != b for a, b in zip(before, after))
     if len(after) != len(before) or changed > len(OLD) + 180:
         sys.exit("unexpected change size")
     path.write_bytes(after)
-    print(f"overlay title VODKA -> ARAK and V logo -> Arak Bali gate: {changed} bytes changed; "
+    print(f"overlay title VODKA -> AMER and V logo -> Amer wine glass: {changed} bytes changed; "
           f"official {hashlib.sha256(before).hexdigest()} -> {hashlib.sha256(after).hexdigest()}")
 
 

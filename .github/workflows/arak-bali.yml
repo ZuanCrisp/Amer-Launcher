@@ -1,6 +1,6 @@
-name: Arak Bali
+name: Amer
 
-# One workflow for everything, daily and by hand (Actions -> Arak Bali -> Run workflow):
+# One workflow for everything, daily and by hand (Actions -> Amer -> Run workflow):
 # 1. plan: makes sure every stable VODKA release (skuza-oss/vodka) from v0.8.0 on, and VODKA's newest
 #    pre-release, exist here with the current set of files. A new VODKA release gets the newest patches/<tag>.patch ported to it (three-way
 #    merge + launcher UI tests, committed as patches/<new tag>.patch), or an issue if that fails.
@@ -10,10 +10,10 @@ name: Arak Bali
 #    New VISE / VI Emotes releases update vise/pin.json / vi-emotes/pin.json.
 #    Every release above that was published before its patch, a pin or the build scripts last changed is rebuilt.
 # 2. windows / linux: build each release like VODKA's own set of files, rebranded:
-#      Arak-Bali-Setup.exe, arak-bali-win64.zip, arak-bali-linux-x86_64.tar.gz (when VODKA has one).
+#      Amer-Setup.exe, amer-win64.zip, amer-linux-x86_64.tar.gz (when VODKA has one).
 #    vodka.exe and shader-replace are the official files, unchanged except the F9 overlay title in
-#    vodka.exe (VODKA -> ARAK and V logo -> gate: data only, scripts/arak-bali/overlay_title.py); the launcher is rebuilt
-#    ("Arak Bali.exe": name, icon, own updates, Discord Rich Presence toggle), and
+#    vodka.exe (VODKA -> AMER and V logo -> wine glass: data only, scripts/amer/overlay_title.py); the launcher is rebuilt
+#    ("Amer.exe": name, icon, own updates, Discord Rich Presence toggle), and
 #    the official, unmodified Rich Presence release pinned in rpc/pin.json is added under rpc/,
 #    and the official, unmodified Kerosene release pinned in trainer/pin.json under trainer/kerosene/,
 #    and (Windows) the official, unmodified TrueKeys release pinned in truekeys/pin.json under trainer/truekeys/,
@@ -40,7 +40,7 @@ permissions:
   issues: write
 
 concurrency:
-  group: arak-bali
+  group: amer
   cancel-in-progress: false
 
 jobs:
@@ -70,7 +70,7 @@ jobs:
       - name: Plan which VODKA releases to build
         id: vodka
         run: |
-          # Arak Bali follows VODKA: every stable release from $FROM on, and VODKA's newest pre-release
+          # Amer follows VODKA: every stable release from $FROM on, and VODKA's newest pre-release
           # while it is ahead of the newest stable one. Nothing is deleted.
           # A release is (re)built when it is missing here or still has an old set of files.
           FROM=v0.8.0
@@ -94,7 +94,7 @@ jobs:
           build=""
           for t in $targets; do
             if assets=$(gh release view "$t" --repo "$GITHUB_REPOSITORY" --json assets --jq '[.assets[].name] | join(" ")' 2>/dev/null); then
-              if [[ " $assets " == *" Arak-Bali-Setup.exe "* ]] && [ "${{ inputs.rebuild }}" != "true" ]; then echo "$t: up to date"; continue; fi
+              if [[ " $assets " == *" Amer-Setup.exe "* ]] && [ "${{ inputs.rebuild }}" != "true" ]; then echo "$t: up to date"; continue; fi
               echo "$t: old set of files, rebuild"
             else
               echo "$t: missing, build"
@@ -236,7 +236,7 @@ jobs:
           fi
           if [ -n "$changed" ]; then echo "changed=yes" >> "$GITHUB_OUTPUT"; echo "version=$changed" >> "$GITHUB_OUTPUT"; else echo "changed=no" >> "$GITHUB_OUTPUT"; fi
 
-      - name: Port the Arak Bali patch to new VODKA releases
+      - name: Port the Amer patch to new VODKA releases
         id: port
         env:
           BUILD: ${{ steps.vodka.outputs.build }}
@@ -245,7 +245,7 @@ jobs:
           for TAG in $BUILD; do
             if [ -f "patches/$TAG.patch" ]; then ok="$ok $TAG"; continue; fi
             set +e
-            bash scripts/arak-bali/port-patch.sh "$TAG" patches "$RUNNER_TEMP/port-$TAG"
+            bash scripts/amer/port-patch.sh "$TAG" patches "$RUNNER_TEMP/port-$TAG"
             code=$?
             set -e
             if [ $code -eq 0 ]; then ok="$ok $TAG"; continue; fi
@@ -254,7 +254,7 @@ jobs:
             if [ "$open" = "0" ]; then
               report="$RUNNER_TEMP/port-$TAG/report.md"
               [ -f "$report" ] || echo "port-patch.sh stopped with exit code $code. See the workflow log." > "$report"
-              printf '\n\nLog: %s/%s/actions/runs/%s\n\nArak Bali stays on the current release until patches/%s.patch exists.\n' \
+              printf '\n\nLog: %s/%s/actions/runs/%s\n\nAmer stays on the current release until patches/%s.patch exists.\n' \
                 "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID" "$TAG" >> "$report"
               gh issue create --repo "$GITHUB_REPOSITORY" --title "$title" --body-file "$report"
             fi
@@ -291,15 +291,15 @@ jobs:
           if [ -n "${{ inputs.tag }}" ]; then TARGETS=""; fi
           for t in $TARGETS; do
             [ -f "patches/$t.patch" ] && [[ " $build " != *" $t "* ]] || continue
-            changed=$(git log -1 --format=%ct -- "patches/$t.patch" rpc/pin.json trainer/pin.json truekeys/pin.json vise/pin.json vi-emotes/pin.json scripts/arak-bali)
-            published=$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$t" --jq '[.assets[] | select(.name == "arak-bali-win64.zip") | .updated_at | fromdate][0] // 0')
+            changed=$(git log -1 --format=%ct -- "patches/$t.patch" rpc/pin.json trainer/pin.json truekeys/pin.json vise/pin.json vi-emotes/pin.json scripts/amer)
+            published=$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$t" --jq '[.assets[] | select(.name == "amer-win64.zip") | .updated_at | fromdate][0] // 0')
             if [ "$changed" -gt "$published" ]; then echo "$t: older than its patch, mods or build scripts, rebuild"; build="$build $t"; fi
           done
           matrix=$(for tag in $build; do echo "$tag"; done | sort -V | jq -R -s -c --arg n "$NEWEST" \
             'split("\n") | map(select(length > 0)) | map({tag: ., latest: (. == $n and (contains("-") | not))})')
           echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
           echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
-          # In "Arak Bali.exe" and, hidden, in the release notes: how the launcher sees a newer build of its version.
+          # In "Amer.exe" and, hidden, in the release notes: how the launcher sees a newer build of its version.
           echo "build=$(date +%s)" >> "$GITHUB_OUTPUT"
           echo "To build: $matrix"
 
@@ -322,7 +322,7 @@ jobs:
 
       - uses: actions/checkout@v4
         with:
-          path: arak
+          path: amer
           ref: ${{ needs.plan.outputs.sha }}
 
       - uses: actions/setup-python@v5
@@ -331,7 +331,7 @@ jobs:
 
       - name: Source, official VODKA package, Rich Presence and Kerosene releases
         run: |
-          python -I arak/scripts/arak-bali/prepare.py --tag "${{ matrix.tag }}" --kind windows --repo arak --work .
+          python -I amer/scripts/amer/prepare.py --tag "${{ matrix.tag }}" --kind windows --repo amer --work .
           if ($LASTEXITCODE) { throw "prepare failed" }
 
       - uses: actions/setup-node@v4
@@ -356,27 +356,27 @@ jobs:
           pnpm test; if ($LASTEXITCODE) { throw "launcher UI tests failed" }
           pnpm run build; if ($LASTEXITCODE) { throw "launcher UI build failed" }
 
-      - name: Build "Arak Bali.exe"
+      - name: Build "Amer.exe"
         working-directory: upstream/launcher/src-tauri
         run: |
           $env:VODKA_SOURCE_COMMIT = $env:SOURCE_COMMIT
-          $env:ARAK_BALI_BUILD = "${{ needs.plan.outputs.build }}"
+          $env:AMER_BUILD = "${{ needs.plan.outputs.build }}"
           cargo build --release --locked
           if ($LASTEXITCODE) { throw "cargo build failed" }
           $text = [Text.Encoding]::ASCII.GetString([IO.File]::ReadAllBytes("target/release/larp-launcher.exe"))
           if (-not $text.Contains("VODKA-BUILD-ID:$($env:VODKA_BUILD_ID);")) { throw "Launcher is not paired with vodka.exe" }
 
-      - name: Package arak-bali-win64.zip
+      - name: Package amer-win64.zip
         run: |
-          python -I arak/scripts/arak-bali/package.py `
+          python -I amer/scripts/amer/package.py `
             --stage stage `
             --launcher upstream/launcher/src-tauri/target/release/larp-launcher.exe `
             --rpc-zip "dl/gta6-discord-rpc-windows-x64.zip" `
             --kerosene-zip "dl/kerosene-larp.zip" `
             --truekeys-zip "dl/truekeys-windows.zip" `
             --vise-zip "dl/vise-windows.zip" `
-            --emotes-pin arak/vi-emotes/pin.json `
-            --readme arak/README.md `
+            --emotes-pin amer/vi-emotes/pin.json `
+            --readme amer/README.md `
             --out dist
           if ($LASTEXITCODE) { throw "packaging failed" }
 
@@ -402,7 +402,7 @@ jobs:
           foreach ($f in 'vise_core.dll', 'xinput1_4.dll', 'plugins/Kerosene.asi') { if (Test-Path "$root/$f") { throw "VISE left $f behind" } }
           if (-not (Test-Path "$root/vodka.exe")) { throw "vodka.exe is gone" }
 
-      - name: Build Arak-Bali-Setup.exe
+      - name: Build Amer-Setup.exe
         run: |
           $makensis = (Get-Command makensis.exe -ErrorAction SilentlyContinue).Source
           if (-not $makensis) {
@@ -412,9 +412,9 @@ jobs:
           $version = $env:TAG.TrimStart('v')
           $payload = (Resolve-Path stage).Path
           $icon = (Resolve-Path upstream/launcher/src-tauri/icons/icon.ico).Path
-          $out = Join-Path (Resolve-Path dist).Path 'Arak-Bali-Setup.exe'
+          $out = Join-Path (Resolve-Path dist).Path 'Amer-Setup.exe'
           $files = (Resolve-Path dist/uninstall-files.nsh).Path
-          & $makensis /V2 "/DVERSION=$version" "/DPAYLOAD=$payload" "/DICON=$icon" "/DOUTFILE=$out" "/DUNINSTALL_FILES=$files" arak/scripts/arak-bali/arak-bali-setup.nsi
+          & $makensis /V2 "/DVERSION=$version" "/DPAYLOAD=$payload" "/DICON=$icon" "/DOUTFILE=$out" "/DUNINSTALL_FILES=$files" amer/scripts/amer/amer-setup.nsi
           if ($LASTEXITCODE) { throw "makensis failed" }
           if ((Get-Item $out).Length -lt 1MB) { throw "Installer is unexpectedly small" }
           Remove-Item dist/uninstall-files.nsh
@@ -424,8 +424,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           # Fallback first, then the official VODKA description and title replace it when readable.
-          python -I arak/scripts/arak-bali/notes.py --tag $env:TAG --changelog upstream/CHANGELOG.md --out dist/notes.md --rpc-version $env:RPC_VERSION
-          python -I arak/scripts/arak-bali/upstream_notes.py --tag $env:TAG --out dist
+          python -I amer/scripts/amer/notes.py --tag $env:TAG --changelog upstream/CHANGELOG.md --out dist/notes.md --rpc-version $env:RPC_VERSION
+          python -I amer/scripts/amer/upstream_notes.py --tag $env:TAG --out dist
 
       - uses: actions/upload-artifact@v4
         with:
@@ -445,7 +445,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          path: arak
+          path: amer
           ref: ${{ needs.plan.outputs.sha }}
 
       - name: Tauri build dependencies
@@ -458,7 +458,7 @@ jobs:
           python-version: "3.12"
 
       - name: Source, official VODKA package, Rich Presence and Kerosene releases
-        run: python -I arak/scripts/arak-bali/prepare.py --tag "${{ matrix.tag }}" --kind linux --repo arak --work .
+        run: python -I amer/scripts/amer/prepare.py --tag "${{ matrix.tag }}" --kind linux --repo amer --work .
 
       - uses: actions/setup-node@v4
         if: env.SKIP != '1'
@@ -476,7 +476,7 @@ jobs:
           workspaces: upstream/launcher/src-tauri -> target
           key: linux-${{ matrix.tag }}
 
-      - name: Build arak-bali-launcher
+      - name: Build amer-launcher
         if: env.SKIP != '1'
         env:
           COREPACK_ENABLE_AUTO_PIN: "0"
@@ -487,16 +487,16 @@ jobs:
           grep -aq "VODKA-BUILD-ID:${VODKA_BUILD_ID};" upstream/launcher/src-tauri/target/release/larp-launcher \
             || { echo "Launcher is not paired with vodka.exe" >&2; exit 1; }
 
-      - name: Package arak-bali-linux-x86_64.tar.gz
+      - name: Package amer-linux-x86_64.tar.gz
         if: env.SKIP != '1'
         run: |
-          python -I arak/scripts/arak-bali/package_linux.py \
+          python -I amer/scripts/amer/package_linux.py \
             --upstream dl/vodka-linux-x86_64.tar.gz \
             --launcher upstream/launcher/src-tauri/target/release/larp-launcher \
             --rpc-tar dl/gta6-discord-rpc-linux.tar.gz \
             --kerosene-zip dl/kerosene-larp.zip \
-            --readme arak/README.md \
-            --out dist/arak-bali-linux-x86_64.tar.gz
+            --readme amer/README.md \
+            --out dist/amer-linux-x86_64.tar.gz
 
       - uses: actions/upload-artifact@v4
         if: env.SKIP != '1'
@@ -527,9 +527,9 @@ jobs:
         working-directory: art
         run: |
           # Same set as the VODKA release: the Linux package only when VODKA has one.
-          files="arak-bali-win64.zip Arak-Bali-Setup.exe"
+          files="amer-win64.zip Amer-Setup.exe"
           for f in $files; do [ -s "$f" ] || { echo "missing $f" >&2; exit 1; }; done
-          [ -s arak-bali-linux-x86_64.tar.gz ] && files="$files arak-bali-linux-x86_64.tar.gz"
+          [ -s amer-linux-x86_64.tar.gz ] && files="$files amer-linux-x86_64.tar.gz"
           sha256sum $files > SHA256SUMS.txt
           cat SHA256SUMS.txt
           echo "ASSETS=SHA256SUMS.txt $files" >> "$GITHUB_ENV"
@@ -541,8 +541,8 @@ jobs:
           case "$TAG" in *-*) pre=true ;; *) pre=false ;; esac
           assets="$ASSETS"
           # The notes change after the files are uploaded, so the launcher never offers a half-published build.
-          printf '\n\n<!-- arak-bali-build: %s -->\n' "${{ needs.plan.outputs.build }}" >> notes.md
-          title=$(cat title.txt 2>/dev/null || echo "Arak Bali $TAG")
+          printf '\n\n<!-- amer-build: %s -->\n' "${{ needs.plan.outputs.build }}" >> notes.md
+          title=$(cat title.txt 2>/dev/null || echo "Amer $TAG")
           if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             # Rebuild: replace the files and drop any asset that is no longer part of the set.
             gh release upload "$TAG" $assets --repo "$GITHUB_REPOSITORY" --clobber
@@ -564,7 +564,7 @@ jobs:
     steps:
       - name: Open an issue
         run: |
-          title="Arak Bali workflow failed"
+          title="Amer workflow failed"
           open=$(gh issue list --repo "$GITHUB_REPOSITORY" --state open --search "in:title \"$title\"" --json number --jq length)
           if [ "$open" = "0" ]; then
             gh issue create --repo "$GITHUB_REPOSITORY" --title "$title" --body "A build or publish step failed, so that release was not updated.

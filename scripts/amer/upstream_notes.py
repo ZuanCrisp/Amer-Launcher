@@ -1,9 +1,9 @@
-"""Use the official VODKA release description for the Arak Bali release.
+"""Use the official VODKA release description for the Amer release.
 
   python upstream_notes.py --tag v0.7.7 --out dist [--fallback dist/notes.md]
 
 Writes <out>/notes.md (the VODKA release description, unchanged) and
-<out>/title.txt (the VODKA release title with "VODKA" replaced by "Arak Bali").
+<out>/title.txt (the VODKA release title with "VODKA" replaced by "Amer").
 If the description cannot be read, the --fallback notes are kept.
 """
 
@@ -24,8 +24,8 @@ def main() -> int:
     ap.add_argument("--out", type=Path, required=True)
     a = ap.parse_args()
     a.out.mkdir(parents=True, exist_ok=True)
-    title = f"Arak Bali {a.tag}"
-    headers = {"Accept": "application/vnd.github+json", "User-Agent": "arak-bali-ci"}
+    title = f"Amer {a.tag}"
+    headers = {"Accept": "application/vnd.github+json", "User-Agent": "amer-ci"}
     if token := os.environ.get("GH_TOKEN") or os.environ.get("GITHUB_TOKEN"):
         headers["Authorization"] = f"Bearer {token}"
     url = f"https://api.github.com/repos/skuza-oss/vodka/releases/tags/{a.tag}"
@@ -44,9 +44,9 @@ def main() -> int:
         print("warning: the VODKA release has no description; keeping the generated notes")
     name = (release.get("name") or "").strip()
     if name:
-        title = re.sub(r"\bVODKA\b", "Arak Bali", name)
-        if "Arak Bali" not in title:
-            title = f"Arak Bali {title}"
+        title = re.sub(r"\bVODKA\b", "Amer", name)
+        if "Amer" not in title:
+            title = f"Amer {title}"
     (a.out / "title.txt").write_text(title[:250], encoding="utf-8")
     print(f"title: {title}")
     return 0

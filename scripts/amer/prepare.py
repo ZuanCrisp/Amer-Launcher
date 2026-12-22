@@ -1,6 +1,6 @@
-"""Prepare one Arak Bali build on a CI runner (Windows or Linux).
+"""Prepare one Amer build on a CI runner (Windows or Linux).
 
-  python prepare.py --tag v0.7.7 --kind windows|linux --repo <arak checkout> --work <dir>
+  python prepare.py --tag v0.7.7 --kind windows|linux --repo <amer checkout> --work <dir>
 
 1. Clone skuza-oss/vodka at the tag into <work>/upstream, apply
    patches/<tag>.patch (without tauri.conf.json) and brand tauri.conf.json.
@@ -13,8 +13,8 @@
    vise/pin.json, and check them. (VI Emotes itself is not downloaded here: the launcher fetches
    the release pinned in vi-emotes/pin.json on the player's PC.)
 4. Read the build ID from the official vodka.exe so the launcher can be paired with it.
-5. Windows: rebrand the F9 overlay in the unpacked vodka.exe (overlay_title.py: title VODKA -> ARAK,
-   V logo -> Arak Bali gate; data only, no code). Linux does it in package_linux.py.
+5. Windows: rebrand the F9 overlay in the unpacked vodka.exe (overlay_title.py: title VODKA -> AMER,
+   V logo -> Amer wine glass; data only, no code). Linux does it in package_linux.py.
 
 Writes TAG, SOURCE_COMMIT, VODKA_BUILD_ID, RPC_VERSION and TRAINER_VERSION to $GITHUB_ENV when set.
 """
@@ -45,7 +45,7 @@ def run(*cmd: str, cwd: Path | None = None) -> str:
 
 def download(url: str, dest: Path) -> Path:
     print(f"download {url}", flush=True)
-    req = urllib.request.Request(url, headers={"User-Agent": "arak-bali-ci"})
+    req = urllib.request.Request(url, headers={"User-Agent": "amer-ci"})
     with urllib.request.urlopen(req, timeout=300) as resp, open(dest, "wb") as out:
         while chunk := resp.read(1 << 20):
             out.write(chunk)
@@ -79,13 +79,13 @@ def main() -> int:
     dl.mkdir(exist_ok=True)
 
     # VODKA does not publish a Linux package for every release (v0.7.6 has none);
-    # Arak Bali then ships the same set as VODKA: no Linux package either.
+    # Amer then ships the same set as VODKA: no Linux package either.
     base = f"https://github.com/{UPSTREAM}/releases/download/{a.tag}"
     name = OFFICIAL[a.kind]
     if a.kind == "linux":
         try:
             urllib.request.urlopen(urllib.request.Request(f"{base}/{name}", method="HEAD",
-                                                          headers={"User-Agent": "arak-bali-ci"}), timeout=60)
+                                                          headers={"User-Agent": "amer-ci"}), timeout=60)
         except urllib.error.HTTPError as error:
             if error.code != 404:
                 raise
@@ -95,15 +95,15 @@ def main() -> int:
                     f.write("SKIP=1\n")
             return 0
 
-    # 1. Source with the Arak Bali patch.
+    # 1. Source with the Amer patch.
     patch = repo / "patches" / f"{a.tag}.patch"
     if not patch.is_file():
-        sys.exit(f"No patches/{a.tag}.patch. The Arak Bali workflow ports the newest patch to new tags.")
+        sys.exit(f"No patches/{a.tag}.patch. The Amer workflow ports the newest patch to new tags.")
     upstream = work / "upstream"
     run("git", "-c", "advice.detachedHead=false", "clone", "--depth", "1", "--branch", a.tag,
         f"https://github.com/{UPSTREAM}.git", str(upstream))
     run("git", "apply", "--whitespace=nowarn", "--exclude=launcher/src-tauri/tauri.conf.json", str(patch), cwd=upstream)
-    run(sys.executable, "-I", str(repo / "scripts" / "arak-bali" / "brand.py"), str(upstream))
+    run(sys.executable, "-I", str(repo / "scripts" / "amer" / "brand.py"), str(upstream))
     commit = run("git", "rev-parse", "HEAD", cwd=upstream)
 
     # 2. Official VODKA package.
@@ -125,7 +125,7 @@ def main() -> int:
     build_id = ids.pop()
     print(f"official vodka.exe build ID {build_id}")
     if a.kind == "windows":
-        subprocess.run([sys.executable, "-I", str(repo / "scripts" / "arak-bali" / "overlay_title.py"),
+        subprocess.run([sys.executable, "-I", str(repo / "scripts" / "amer" / "overlay_title.py"),
                         str(work / "stage" / "vodka.exe")], check=True)
 
     # 3. Official GTA VI Rich Presence package.

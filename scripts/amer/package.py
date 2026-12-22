@@ -1,8 +1,8 @@
-"""Repackage an official VODKA release folder as arak-bali-win64.zip.
+"""Repackage an official VODKA release folder as amer-win64.zip.
 
 The official shader-replace and support files stay byte-for-byte as published,
-and vodka.exe too except the F9 overlay's title and logo data (VODKA -> ARAK, V -> gate,
-done by prepare.py with overlay_title.py). Only the launcher is swapped for "Arak Bali.exe" and the
+and vodka.exe too except the F9 overlay's title and logo data (VODKA -> AMER, V -> wine glass,
+done by prepare.py with overlay_title.py). Only the launcher is swapped for "Amer.exe" and the
 official GTA VI Discord Rich Presence release is added, unchanged, under rpc/,
 and the official Kerosene trainer release (larp/Vodka zip), unchanged, under trainer/kerosene/,
 and the official TrueKeys Windows release, unchanged, under trainer/truekeys/.
@@ -21,7 +21,7 @@ import zipfile
 from pathlib import Path
 
 # Files of the official michaelpopi1/GTA-VI-Rich-Presence Windows release (v1.1.0).
-LAUNCHER = "Arak Bali.exe"
+LAUNCHER = "Amer.exe"
 RPC_FILES = {"gta6_rpc.exe", "config.json", "map_regions.json", "places.json", "radio_tracks.json",
              "vehicles.json", "LICENSE", "README.md", "install.cmd", "uninstall.cmd",
              "scripts/discord_rpc.luau"}
@@ -211,7 +211,7 @@ def main() -> int:
     (stage / EMOTES_PIN).write_bytes(a.emotes_pin.read_bytes())
 
     a.out.mkdir(parents=True, exist_ok=True)
-    zpath = a.out / "arak-bali-win64.zip"
+    zpath = a.out / "amer-win64.zip"
     files = sorted(p for p in stage.rglob("*") if p.is_file())
     with zipfile.ZipFile(zpath, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as z:
         for p in files:

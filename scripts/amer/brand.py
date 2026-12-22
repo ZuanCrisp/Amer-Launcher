@@ -1,8 +1,8 @@
-"""Apply the Arak Bali names to tauri.conf.json of an upstream VODKA checkout.
+"""Apply the Amer names to tauri.conf.json of an upstream VODKA checkout.
 
 The identifier stays VODKA's ("app.skuza.vodka") on purpose: it names the launcher's
 data folder (%APPDATA%\\app.skuza.vodka: launcher-config.json, data\\ with the saves and
-settings.ini, cache\\ with the shader cache, logs\\), so Arak Bali uses the same saves,
+settings.ini, cache\\ with the shader cache, logs\\), so Amer uses the same saves,
 settings and shader cache as VODKA, and Kerosene finds the game folder there.
 
 Kept out of patches/*.patch on purpose: these lines sit next to the version
@@ -17,8 +17,8 @@ import sys
 from pathlib import Path
 
 REPLACEMENTS = [
-    (r'"productName":\s*"VODKA"', '"productName": "Arak Bali Launcher"'),
-    (r'"title":\s*"VODKA"', '"title": "Arak Bali Launcher"'),
+    (r'"productName":\s*"VODKA"', '"productName": "Amer Launcher"'),
+    (r'"title":\s*"VODKA"', '"title": "Amer Launcher"'),
 ]
 
 
