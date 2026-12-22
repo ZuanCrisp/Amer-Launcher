@@ -13,7 +13,7 @@ weather, Spooner, sandbox toys, search and favorites, in 9 languages. Full list:
 
 ## How the launcher uses it
 
-- **Settings → Game & Launcher → Kerosene trainer (mod menu)** (off by default).
+- **Settings → Game → General → Kerosene trainer (mod menu)** (off by default).
 - On **Play** with the toggle on, the launcher installs Kerosene the way Kerosene's `INSTALL.txt` describes for Vodka:
   `bin\xinput1_4.dll` beside `vodka.exe` and the `mods` folder (`ViceHook.dll`, `Kerosene.asi`, `Kerosene\`) next to
   it. VODKA's own mods loader loads `mods\ViceHook.dll` as well, as it does for any ViceHook install.

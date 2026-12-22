@@ -79,30 +79,21 @@ Requirements and game setup are the same as VODKA: see [README-VODKA.md](README-
 
 ## Building releases
 
-Everything runs in one workflow, **Amer** (`.github/workflows/arak-bali.yml`), once a day and by hand
-(Actions → Amer → Run workflow). A run with nothing new builds nothing:
+Everything runs in one workflow, **Amer** (`.github/workflows/amer.yml`), started by hand: Actions → Amer → Run
+workflow. Leave both fields as they are to bring everything up to date. A run with nothing new builds nothing.
 
 - It follows VODKA: every stable release from v0.8.0 on, plus VODKA's newest pre-release while it is ahead of the
-  newest stable one. Any that are missing or outdated here are built, the newest stable one as Latest.
-- When skuza publishes a new VODKA release it first ports the newest `patches/<tag>.patch` to it (three-way merge +
-  launcher UI tests) and commits `patches/<new tag>.patch`. If the launcher changed too much for an automatic port,
-  it opens an issue instead and the current release stays.
-- When Michael publishes a new Rich Presence release it updates `rpc/pin.json`.
-- When Kerosene publishes a new release (checked against Kerosene's own SHA-256 list) it updates `trainer/pin.json`.
-- When TrueKeys publishes a new release (checked against the SHA-256 in its release notes) it updates
-  `truekeys/pin.json`. New VISE and VI Emotes releases update `vise/pin.json` and
-  `vi-emotes/pin.json` the same way.
-- **Every release above gets the new mods**: one published before its patch, a pinned mod or the build scripts last
-  changed is rebuilt, which also retries a failed build.
-- With VI Emotes on, Kerosene runs through VISE. The build adds the newest Kerosene for it when VISE's `ViceHook.dll`
-  has every function that Kerosene needs; otherwise VISE's own bundled Kerosene is used. VISE's installer is tried on
-  Windows in every build.
-- The launcher also offers a rebuilt release of the version it already is. Each build carries a number, repeated in the
-  release notes as an invisible comment, and a newer number is an update.
-- **Nothing is deleted**: older releases and pre-releases stay available.
-- **Release descriptions** are the official VODKA release descriptions, unchanged apart from that comment; titles say Amer instead of VODKA.
-- Run it by hand with a tag to build only that release, or tick **Rebuild** to rebuild releases that are up to date.
-- Pre-releases are published as pre-releases, never as Latest. An older one is built only when you run it with its tag.
+  newest stable one. The newest stable one is Latest. Nothing is deleted: older releases stay available.
+- For a new VODKA release it ports the newest `patches/<tag>.patch` (three-way merge + launcher UI tests). If the
+  launcher changed too much, it opens an issue instead, and the current releases stay.
+- The add-ons (Rich Presence, Kerosene, TrueKeys, VISE, VI Emotes) move to their newest official release, checked
+  against the project's own SHA-256 list where there is one.
+- A release published before its patch, an add-on or the packaging last changed is built again, so every release above
+  gets the newest add-ons. The launcher offers such a rebuild of the version it already is as an update.
+- Release descriptions are VODKA's own, unchanged apart from an invisible build number; titles say Amer.
+- **Tag** builds one VODKA release only. **Rebuild** builds it even if it is up to date.
+- When a step fails, an issue has the failing step and the end of its log. [AGENTS.md](AGENTS.md) says how to fix it,
+  for people and AI agents.
 
 ## Repository layout
 
@@ -114,7 +105,8 @@ Everything runs in one workflow, **Amer** (`.github/workflows/arak-bali.yml`), o
 | `trainer/pin.json` | the pinned official Kerosene release and its SHA-256 |
 | `truekeys/pin.json` | the pinned official TrueKeys release and its SHA-256 |
 | `vise/pin.json`, `vi-emotes/pin.json` | the pinned VISE bundle (shipped) and VI Emotes release (downloaded by the launcher) |
-| `scripts/amer/` | prepare, port, brand, packaging, installer and release-notes scripts |
+| `scripts/amer/` | build, port, packaging, installer, release-notes and developer scripts |
+| `AGENTS.md` | how to maintain Amer, for people and AI agents (`AGENTS-VODKA.md` is VODKA's own guide) |
 | `.github/workflows-upstream-archive/` | VODKA's own workflows, disabled |
 
 ## Contributors

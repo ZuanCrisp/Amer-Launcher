@@ -1,32 +1,132 @@
-# Working on VODKA
+# Working on Amer
 
-Make the problem reproducible and keep the change easy to review. For a local checkout, read `AGENTS.local.md` if present. Keep its contents private. Claude reads this same guide through CLAUDE.md.
+Guide for any AI agent (or person) maintaining this repository. `CLAUDE.md` points here. The upstream project's own
+contributor guide is [AGENTS-VODKA.md](AGENTS-VODKA.md); its rules (PRs to skuza, disclosures, performance evidence)
+do not apply here.
 
-## Start with the goal
+## What this is
 
-- Confirm the checkout, branch, local edits and requested outcome. Preserve existing changes and human authorship. Stop work on a paused goal. A status question alone does not change the goal.
-- Read [CONTRIBUTING.md](CONTRIBUTING.md) before proposing a PR. Follow the [architecture map](docs/development/architecture.md) to the producer and every affected consumer. Prefer the smallest fix that covers the actual failure.
-- Delegate independent implementation and verification in parallel when useful and allowed. Give each worker a distinct scope, checkout, constraints and concrete acceptance checks. The coordinator owns integration, decisions and final proof. Keep one owner for hardware, deployment and timing measurements.
-- For a risky change, request a focused independent review. Resolve findings against the code and evidence. Stop on nits. Recheck only changed behavior and open findings. Three rounds normally suffice. Escalate a remaining blocker with its reproduction.
-- Use [project skills](docs/development/agents.md) for recurring tasks. A skill name grants no extra permissions. Respect the user's scope for commits, remote actions, publishing and installs. Default to a human merge.
+Amer is [ZuanCrisp](https://github.com/ZuanCrisp)'s rebrand of [VODKA](https://github.com/skuza-oss/vodka) by skuza
+(GPL-3.0: a Windows D3D12 compatibility layer plus a Tauri launcher). It was called Arak Bali until 2026-12-22.
+The game runs exactly as with VODKA. Amer rebuilds only the **launcher** and adds optional, official add-ons.
 
-## Protect users and prove the change
+## Rules
 
-- Keep personal settings, game files, private reports, dumps, saves and caches out of commits and packages. Use isolated fixtures. Never replace a running installation or interrupt a player's session.
-- Check relevant paths in the launcher, command line, F10, configuration, localization and runtime. For graphics, compare online and offline preparation, driver behavior and fallbacks on NVIDIA RTX and AMD RX 6000+ with at least 8 GB VRAM. For input, verify both the displayed prompt and the emitted action.
-- Run [focused checks](docs/development/testing.md). Report the observed result, untested hardware and any limitations. Keep regression tests for realistic or consequential failures. A build alone cannot establish gameplay behavior.
-- Pair performance measurements with separate [visual checks](docs/development/performance.md). Keep scored runs capture-free, inspect matched reference, unchanged control and candidate frames, and inspect separate motion clips. Missing rendering, mismatched scenes or unexplained regressions disqualify a win. Require both credible speed and visual evidence before changing defaults.
-- For [performance](docs/development/performance.md), compare like-for-like runs, include tails and document confounders. For shader or release work state [cache impact](docs/development/shader-cache.md). Use one normal warm-up for local playtests. Verify a separate warm restart for release.
-- Use "the game" or "the title" in public prose. Do not expose local paths, private reports or unpublished build details.
+1. **Never change what VODKA's runtime does.** `vodka.exe` and `shader-replace` are the official files. The only
+   change allowed in `vodka.exe` is data: the F9 title (`VODKA` → `AMER `, five bytes) and the 18-edge logo table,
+   by `scripts/amer/overlay_title.py`. If its checks stop, find out why. Never loosen them to get a build through.
+   Never rename `vodka.exe`.
+2. **Paths and identifiers stay VODKA's.** The Tauri identifier `app.skuza.vodka` names the data folder
+   (`%APPDATA%\app.skuza.vodka`: settings, shader cache, saves). Changing it makes players lose their saves.
+3. **Add-ons are official and unmodified**, pinned by version and SHA-256 in `*/pin.json`, and off by default.
+   VI Emotes contains other people's music and animations: ship only its pin, never its files.
+4. **One workflow**, `.github/workflows/amer.yml`, started by hand. Add no schedule and no second workflow.
+5. **Do not rename the repository or the release files.** Installed launchers look for `ZuanCrisp/Amer-Launcher`,
+   `amer-win64.zip` and `SHA256SUMS.txt`; anything else breaks their Update button.
+6. Be kind to VODKA in public text: credit skuza, keep the support links in the README, never list what was removed.
+7. Show a mockup before changing how the launcher looks (`scripts/amer/mockup/shots.cjs`). Say plainly what was not
+   tested: nothing here can run the game.
 
-## Command map
+Commits: author `ZuanCrisp <165035502+ZuanCrisp@users.noreply.github.com>`, straight to `main`, no pull request unless
+asked. The maintainer reads Indonesian.
 
-```text
-python -I -B scripts/virage/compare-virage-runs.py A B --review review.json --json-out comparison.json
-.\scripts\release-check.ps1 -Dist dist -Evidence release-input.json -JsonOut release.json
-.\scripts\stage-playtest.ps1 -Package dist\vodka-win64.zip -JsonOut playtest.json
+## Where things are
+
+| Path | What |
+| --- | --- |
+| `patches/<tag>.patch` | **Amer's launcher changes, one patch per VODKA release. This is what builds use.** |
+| `launcher/`, `crates/`, `apps/`, ... | VODKA v0.7.7's source from the first days of this repository. **Not used by builds; editing it changes nothing.** |
+| `rpc/ trainer/ truekeys/ vise/ vi-emotes/` | the pinned add-ons: Rich Presence, Kerosene, TrueKeys, VISE, VI Emotes |
+| `scripts/amer/dev.sh` | open, port, test and save a patch |
+| `scripts/amer/update-pins.sh` | moves the add-ons to their newest release |
+| `scripts/amer/port-patch.sh` | the automatic port in the workflow |
+| `scripts/amer/prepare.py`, `brand.py`, `overlay_title.py`, `package.py`, `package_linux.py`, `amer-setup.nsi` | the build, in that order |
+| `scripts/amer/notes.py`, `upstream_notes.py` | release text: VODKA's own, with the title saying Amer |
+| `scripts/amer/verify-release.sh` | checks a published release from the outside |
+| `scripts/amer/brand/` | sources of the icon and the one-colour logo |
+| `scripts/amer/mockup/` | screenshots of the launcher UI without Windows |
+| `scripts/amer/windows/` | clean-install scripts for players |
+
+## What to do when...
+
+### VODKA or an add-on has an update
+
+Actions → **Amer** → Run workflow, fields left alone. It finds new VODKA releases (every stable one from v0.8.0, plus
+the newest pre-release while it is ahead of the newest stable) and new add-on releases, commits patches and pins, and
+builds what is missing or older than its patch, pins or packaging scripts. About 15 to 20 minutes. With nothing new it
+builds nothing. The run's summary lists what it found. Then:
+
+```bash
+bash scripts/amer/verify-release.sh v0.9.0
 ```
 
-## Pull requests
+`tag` builds one release only (also an older pre-release). `rebuild` builds even if up to date. Launchers offer a
+rebuilt release of the version they have, by the build number in `Amer.exe` (`AMER_BUILD`) and in the release notes
+(`<!-- amer-build: N -->`), so do not rebuild for nothing.
 
-Follow the [PR template](.github/pull_request_template.md). Lead with the problem and provide verification. Credit upstream contributors and link the original work. End every PR with **AI Disclosure**. Name each model and harness that implemented the change, including code-writing delegates. Use reported execution metadata. Separate reviewers and omit a model used only to write the description from implementation credit. Never guess a model. State explicitly when no AI was used.
+### Port to a new VODKA release by hand
+
+For the issue "Auto update needs help: VODKA <tag>": the launcher changed where the patch does.
+
+```bash
+bash scripts/amer/dev.sh port <tag> /tmp/new     # fix the <<<<<<< conflicts it lists, in /tmp/new
+bash scripts/amer/dev.sh test /tmp/new
+bash scripts/amer/dev.sh save <tag> /tmp/new
+```
+
+Read VODKA's changelog and `git diff <old tag> <new tag> -- launcher` first. In a conflict keep VODKA's new behaviour
+and put Amer's change on top. Look for new places that show VODKA's name or colours (the mockup script lists them), and
+for new release files `package.py` must know. Commit the patch, run the workflow with that tag, verify.
+
+### When a run fails
+
+The issue "Amer workflow failed" has the failing step and the end of its log.
+
+| Step | Usually |
+| --- | --- |
+| VODKA source and official package, add-ons | A download or hash. Run it again; if it stays, compare the pin with the add-on's release. |
+| `overlay_title.py` in that step | VODKA's overlay code moved. Compare `crates/larp-overlay/src/widgets.rs` (`GLYPH`) and `perf/draw.rs` with the last working tag, then disassemble. |
+| Test and build the launcher UI | A new VODKA test or text that the patch does not know. `dev.sh open` or `port`, fix, `save`. |
+| Build "Amer.exe" | Rust compile error, or Windows-only code. Linux cannot compile that part, so read the log carefully. |
+| Package amer-win64.zip | A new file in VODKA's or an add-on's package that is not on the allowed list. |
+| Try VISE's installer | VISE changed its installer options. See `launcher/src-tauri/src/emotes.rs` in the patch. |
+
+Releases that are already published are not touched by a failed run. Publishing waits until every build of the run is
+green. The next run tries again by itself, and the issue closes when a run succeeds.
+
+### Change the launcher
+
+Make the change for the newest release first, then for every release the workflow builds (stable ones from v0.8.0):
+
+```bash
+bash scripts/amer/dev.sh open <tag> /tmp/<tag>   # edit /tmp/<tag>/launcher
+bash scripts/amer/dev.sh test /tmp/<tag>
+bash scripts/amer/dev.sh save <tag> /tmp/<tag>
+```
+
+- UI text goes through `t()` / `tx()`, with the English text as key, and into all 13 files in `src/locales/`. A test
+  checks that. `rebrand()` in `src/i18n.ts` turns VODKA into Amer in translated text; text built by hand must use `BRAND`.
+- **"VODKA core" stays VODKA** in every language: it is `vodka.exe`. So does the version under the F10 menu.
+- `tauri.conf.json` is never in a patch: `brand.py` changes it at build time.
+- New files in a release must also be allowed in the updater (`allowed_release_entry` in `src-tauri/src/updater.rs`), or
+  Update refuses the package.
+
+### Change the look
+
+- Default theme (black and maroon, preset id `ember`): `src/palette.ts`, `src/theme.css`, `public/boot-splash.css`,
+  `src/pages/benchmark/report.ts`, `src-tauri/src/window_state.rs` (title bar) and `AMER_THEME` in
+  `src-tauri/src/process/environment.rs`, which sends the colours to F9 and F10. All must agree.
+- Icon: `scripts/amer/brand/icon.svg`, then `make-icons.cjs`. One-colour logo: `wine_glyph.py`, which says where it is used.
+
+## Known facts that look like bugs
+
+- Rust tests on Linux: `profiles::` has 2 failures on v0.8.x and 1 on v0.9.0. VODKA's own source has the same ones.
+- The folder `data\arak-bali\` and `mods\Kerosene\arak-bali-installed.json` keep the old name on purpose. They record
+  which add-ons are installed; renaming them orphans those installs.
+- `Amer.exe` has CompanyName "skuza": Tauri takes it from the identifier. The maintainer chose to leave it.
+- `Amer.exe` is not signed, so SmartScreen says "Unknown publisher".
+- The F9 overlay cannot show watts or temperatures: it would need new code in `vodka.exe` (rule 1).
+- TrueKeys and VI Emotes support one build of the game each. With another build they refuse and the game starts anyway.
+- Save import needs `<any folder>\7952987A\saves\...`.
+- The hidden `hello.asi` in Mods is VISE's sample for plugin authors. `vise-console.asi` is labelled Developer Console.
+- In a sandbox, `gh` may reach only this repository. Use `git ls-remote` and `curl` on github.com for the others.

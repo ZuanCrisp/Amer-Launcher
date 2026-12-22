@@ -16,7 +16,7 @@ Amer ships the official, unmodified Windows release pinned in [`pin.json`](pin.j
 - **Key bindings** (next to the toggle) opens TrueKeys' own app on the Bindings tab: change keys, swap them,
   presets. Saved changes apply within a second while the game runs (`[native]` keys after the game closes).
 - Turning it off runs `truekeys.exe --uninstall <game folder>`: the game's files and VODKA's keyboard mode come back.
-  Your `truekeys.ini` is kept in `%APPDATA%\app.skuza.vodka\data\amer\` and put back the next time.
+  Your `truekeys.ini` is kept in `%APPDATA%\app.skuza.vodka\data\arak-bali\` and put back the next time.
 - TrueKeys supports **one build of the game** (checked by SHA-256). With another build its installer refuses, the
   launcher log says so, and the game starts without it.
 - Windows only.

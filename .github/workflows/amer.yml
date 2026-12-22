@@ -1,41 +1,37 @@
 name: Amer
 
-# One workflow for everything, daily and by hand (Actions -> Amer -> Run workflow):
-# 1. plan: makes sure every stable VODKA release (skuza-oss/vodka) from v0.8.0 on, and VODKA's newest
-#    pre-release, exist here with the current set of files. A new VODKA release gets the newest patches/<tag>.patch ported to it (three-way
-#    merge + launcher UI tests, committed as patches/<new tag>.patch), or an issue if that fails.
-#    A new GTA VI Rich Presence release (michaelpopi1) updates rpc/pin.json.
-#    A new Kerosene trainer release (ACDevkit) updates trainer/pin.json.
-#    A new TrueKeys release (FiveNine) updates truekeys/pin.json.
-#    New VISE / VI Emotes releases update vise/pin.json / vi-emotes/pin.json.
-#    Every release above that was published before its patch, a pin or the build scripts last changed is rebuilt.
-# 2. windows / linux: build each release like VODKA's own set of files, rebranded:
-#      Amer-Setup.exe, amer-win64.zip, amer-linux-x86_64.tar.gz (when VODKA has one).
-#    vodka.exe and shader-replace are the official files, unchanged except the F9 overlay title in
-#    vodka.exe (VODKA -> AMER and V logo -> wine glass: data only, scripts/amer/overlay_title.py); the launcher is rebuilt
-#    ("Amer.exe": name, icon, own updates, Discord Rich Presence toggle), and
-#    the official, unmodified Rich Presence release pinned in rpc/pin.json is added under rpc/,
-#    and the official, unmodified Kerosene release pinned in trainer/pin.json under trainer/kerosene/,
-#    and (Windows) the official, unmodified TrueKeys release pinned in truekeys/pin.json under trainer/truekeys/,
-#    the official VISE runner bundle pinned in vise/pin.json under trainer/vise/, and vi-emotes/pin.json under
-#    trainer/vi-emotes/ (the launcher downloads VI Emotes itself, with its music, from its own release).
-# 3. publish: release with the VODKA release description, newest as Latest.
-#    Pre-releases are published as pre-releases. Older releases stay; nothing is deleted.
+# The only workflow. It runs by hand only: Actions -> Amer -> Run workflow.
+# Leave both fields as they are and it brings everything up to date; when nothing is new it builds nothing.
+#
+# 1. plan     Which VODKA releases (skuza-oss/vodka) to build: every stable one from v0.8.0 on, and the newest
+#             pre-release while it is ahead of the newest stable one. Add-ons move to their newest official release
+#             (scripts/amer/update-pins.sh). A new VODKA release gets the newest patches/<tag>.patch ported to it
+#             (scripts/amer/port-patch.sh: three-way merge + UI tests). Both are committed to main.
+#             A release published before its patch, a pin or the packaging last changed is built again.
+# 2. windows  Amer-Setup.exe and amer-win64.zip. vodka.exe and shader-replace are VODKA's official files; in
+#    linux    vodka.exe only the F9 overlay's title and logo data change. The launcher is rebuilt from source.
+#             amer-linux-x86_64.tar.gz, when VODKA has a Linux package for that release.
+# 3. publish  The release, with VODKA's own description. The newest stable one is Latest. Nothing is deleted.
+# 4. finish   Closes solved issues; red when a VODKA release could not be ported.
+#    report   On a failure: one issue with the failing step and the end of its log, ready to give to an AI agent.
+#
+# How to fix things: AGENTS.md.
+run-name: "${{ inputs.tag != '' && format('Amer {0}', inputs.tag) || 'Amer: everything new' }}${{ inputs.rebuild && ' (rebuild)' || '' }}"
+
 on:
-  schedule:
-    - cron: "17 22 * * *" # daily, 05:17 in Jakarta
   workflow_dispatch:
     inputs:
       tag:
-        description: "Only this upstream VODKA tag (empty = every stable release from v0.8.0 and the newest pre-release)"
+        description: "Satu versi VODKA saja, contoh v0.9.0 (kosongkan = semua yang baru)"
         required: false
         default: ""
       rebuild:
-        description: "Rebuild even if the release is already up to date"
+        description: "Build ulang walaupun sudah yang terbaru"
         type: boolean
         default: false
 
 permissions:
+  actions: read # "report" reads the failed job's log
   contents: write
   issues: write
 
@@ -51,13 +47,15 @@ jobs:
       matrix: ${{ steps.matrix.outputs.matrix }}
       sha: ${{ steps.matrix.outputs.sha }}
       build: ${{ steps.matrix.outputs.build }}
+      stuck: ${{ steps.port.outputs.stuck }}
+      unknown_tag: ${{ steps.vodka.outputs.unknown_tag }}
     env:
       GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v4
         with:
           ref: main
-          fetch-depth: 0 # "Release matrix" compares commit dates with release dates
+          fetch-depth: 0 # "Decide what to build" compares commit dates with release dates
 
       - uses: actions/setup-node@v4
         with:
@@ -67,7 +65,7 @@ jobs:
         with:
           version: 10
 
-      - name: Plan which VODKA releases to build
+      - name: Newest VODKA releases
         id: vodka
         run: |
           # Amer follows VODKA: every stable release from $FROM on, and VODKA's newest pre-release
@@ -90,7 +88,12 @@ jobs:
             targets=$({ echo "$stable"; echo "$FROM"; } | order | sed -n "/^$FROM\$/,\$p" | grep -x -F "$stable" | tr '\n' ' ')$pre
           fi
           # Another pre-release is built only when asked for by tag. Pre-releases are never Latest.
-          for t in $targets; do [[ "$t" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$ ]] || { echo "Unexpected tag '$t'"; exit 1; }; done
+          for t in $targets; do
+            if ! awk '{ print $1 }' upstream.txt | grep -x -F -- "$t" > /dev/null; then
+              echo "unknown_tag=true" >> "$GITHUB_OUTPUT"
+              echo "::error::VODKA has no finished release called '$t'. Tags look like v0.9.0: github.com/skuza-oss/vodka/releases"; exit 1
+            fi
+          done
           build=""
           for t in $targets; do
             if assets=$(gh release view "$t" --repo "$GITHUB_REPOSITORY" --json assets --jq '[.assets[].name] | join(" ")' 2>/dev/null); then
@@ -107,141 +110,16 @@ jobs:
           echo "build=$build" >> "$GITHUB_OUTPUT"
           echo "Targets: $targets | newest: $newest | pre-release: ${pre:-none} | to build:${build:- none}"
 
-      - name: Newest GTA VI Rich Presence release
-        id: rpc
+      - name: Newest add-ons
         run: |
-          repo=$(jq -r .repo rpc/pin.json)
-          pinned=$(jq -r .version rpc/pin.json)
-          latest=$(gh api "repos/$repo/releases/latest" --jq .tag_name)
-          echo "Rich Presence pinned $pinned, latest $latest"
-          if [ "$latest" = "$pinned" ]; then echo "changed=no" >> "$GITHUB_OUTPUT"; exit 0; fi
-          win=$(jq -r .windows.asset rpc/pin.json); lin=$(jq -r .linux.asset rpc/pin.json)
-          base="https://github.com/$repo/releases/download/$latest"
-          if ! curl -fsSL -o "$RUNNER_TEMP/win" "$base/$win" || ! curl -fsSL -o "$RUNNER_TEMP/lin" "$base/$lin"; then
-            echo "Rich Presence $latest has no $win / $lin yet; trying again next run."
-            echo "changed=no" >> "$GITHUB_OUTPUT"; exit 0
-          fi
-          ws=$(sha256sum "$RUNNER_TEMP/win" | cut -d' ' -f1); ls=$(sha256sum "$RUNNER_TEMP/lin" | cut -d' ' -f1)
-          jq --arg v "$latest" --arg w "$ws" --arg l "$ls" \
-            '.version=$v | .windows.sha256=$w | .linux.sha256=$l' rpc/pin.json > "$RUNNER_TEMP/pin.json"
-          mv "$RUNNER_TEMP/pin.json" rpc/pin.json
-          echo "changed=yes" >> "$GITHUB_OUTPUT"
-          echo "version=$latest" >> "$GITHUB_OUTPUT"
-
-      - name: Newest Kerosene trainer release
-        id: trainer
-        run: |
-          repo=$(jq -r .repo trainer/pin.json)
-          pinned=$(jq -r .version trainer/pin.json)
-          # Kerosene tags its releases as alphas: take the newest published one with a larp zip.
-          gh api "repos/$repo/releases?per_page=20" --jq '[.[] | select(.draft | not)
-            | select(any(.assets[]; .name | test("^Kerosene-.+-larp\\.zip$")))][0]
-            | {tag: .tag_name, zip: ([.assets[].name | select(test("^Kerosene-.+-larp\\.zip$"))][0]),
-               sums: ([.assets[].name | select(test("SHA256SUMS\\.txt$"))][0] // "")}' > "$RUNNER_TEMP/kerosene.json"
-          latest=$(jq -r '.tag // empty' "$RUNNER_TEMP/kerosene.json")
-          echo "Kerosene pinned $pinned, latest ${latest:-none}"
-          if [ -z "$latest" ] || [ "$latest" = "$pinned" ]; then echo "changed=no" >> "$GITHUB_OUTPUT"; exit 0; fi
-          zip=$(jq -r .zip "$RUNNER_TEMP/kerosene.json"); sums=$(jq -r .sums "$RUNNER_TEMP/kerosene.json")
-          base="https://github.com/$repo/releases/download/$latest"
-          if [ -z "$sums" ] || ! curl -fsSL -o "$RUNNER_TEMP/kz" "$base/$zip" || ! curl -fsSL -o "$RUNNER_TEMP/ks" "$base/$sums"; then
-            echo "Kerosene $latest has no $zip / SHA-256 list yet; trying again next run."
-            echo "changed=no" >> "$GITHUB_OUTPUT"; exit 0
-          fi
-          sha=$(sha256sum "$RUNNER_TEMP/kz" | cut -d' ' -f1)
-          listed=$(awk -v n="$zip" '{ sub(/\r$/, ""); f=$2; sub(/^\*/, "", f) } f == n { print tolower($1) }' "$RUNNER_TEMP/ks")
-          if [ "$listed" != "$sha" ]; then
-            echo "Kerosene $latest: $zip does not match its own SHA-256 list; keeping $pinned."
-            echo "changed=no" >> "$GITHUB_OUTPUT"; exit 0
-          fi
-          # The launcher needs the same layout (xinput1_4.dll loader, ViceHook, Kerosene.asi).
-          for need in bin/xinput1_4.dll mods/ViceHook.dll mods/Kerosene.asi licenses/Kerosene-LICENSE.txt; do
-            unzip -Z1 "$RUNNER_TEMP/kz" | grep -qx "$need" || { echo "Kerosene $latest has no $need; keeping $pinned."; echo "changed=no" >> "$GITHUB_OUTPUT"; exit 0; }
-          done
-          jq --arg v "$latest" --arg a "$zip" --arg s "$sums" --arg h "$sha" \
-            '.version=$v | .asset=$a | .sums=$s | .sha256=$h' trainer/pin.json > "$RUNNER_TEMP/tpin.json"
-          mv "$RUNNER_TEMP/tpin.json" trainer/pin.json
-          echo "changed=yes" >> "$GITHUB_OUTPUT"
-          echo "version=$latest" >> "$GITHUB_OUTPUT"
-
-      - name: Newest TrueKeys release
-        id: truekeys
-        run: |
-          repo=$(jq -r .repo truekeys/pin.json)
-          pinned=$(jq -r .version truekeys/pin.json)
-          gh api "repos/$repo/releases/latest" > "$RUNNER_TEMP/tk.json" || { echo "changed=no" >> "$GITHUB_OUTPUT"; exit 0; }
-          latest=$(jq -r '.tag_name // empty' "$RUNNER_TEMP/tk.json")
-          zip=$(jq -r '[.assets[].name | select(test("^truekeys-.+-windows\\.zip$"))][0] // empty' "$RUNNER_TEMP/tk.json")
-          echo "TrueKeys pinned $pinned, latest ${latest:-none}"
-          if [ -z "$latest" ] || [ "$latest" = "$pinned" ] || [ -z "$zip" ]; then echo "changed=no" >> "$GITHUB_OUTPUT"; exit 0; fi
-          if ! curl -fsSL -o "$RUNNER_TEMP/tkz" "https://github.com/$repo/releases/download/$latest/$zip"; then
-            echo "TrueKeys $latest: $zip not downloadable yet; trying again next run."; echo "changed=no" >> "$GITHUB_OUTPUT"; exit 0
-          fi
-          sha=$(sha256sum "$RUNNER_TEMP/tkz" | cut -d' ' -f1)
-          # TrueKeys lists every file's SHA-256 in its release notes.
-          if ! jq -r '.body // ""' "$RUNNER_TEMP/tk.json" | tr 'A-F' 'a-f' | grep -q "$sha"; then
-            echo "TrueKeys $latest: $zip is not the SHA-256 its release notes list; keeping $pinned."; echo "changed=no" >> "$GITHUB_OUTPUT"; exit 0
-          fi
-          # The launcher runs truekeys.exe with truekeys.dll beside it.
-          for need in truekeys.exe truekeys.dll LICENSE.txt THIRD-PARTY.txt; do
-            unzip -Z1 "$RUNNER_TEMP/tkz" | grep -qx "[^/]*/$need" || { echo "TrueKeys $latest has no $need; keeping $pinned."; echo "changed=no" >> "$GITHUB_OUTPUT"; exit 0; }
-          done
-          jq --arg v "$latest" --arg a "$zip" --arg h "$sha" '.version=$v | .asset=$a | .sha256=$h' truekeys/pin.json > "$RUNNER_TEMP/tkpin.json"
-          mv "$RUNNER_TEMP/tkpin.json" truekeys/pin.json
-          echo "changed=yes" >> "$GITHUB_OUTPUT"
-          echo "version=$latest" >> "$GITHUB_OUTPUT"
-
-      - name: Newest VISE and VI Emotes releases
-        id: emotes
-        run: |
-          changed=""
-          # VISE runner bundle (bundled under trainer/vise/).
-          repo=$(jq -r .repo vise/pin.json); pinned=$(jq -r .version vise/pin.json)
-          if gh api "repos/$repo/releases/latest" > "$RUNNER_TEMP/vise.json"; then
-            latest=$(jq -r '.tag_name // empty' "$RUNNER_TEMP/vise.json")
-            zip=$(jq -r '[.assets[].name | select(test("^VISE-Runner-Bundle-[0-9.]+-windows-x64\\.zip$"))][0] // empty' "$RUNNER_TEMP/vise.json")
-            echo "VISE pinned $pinned, latest ${latest:-none}"
-            if [ -n "$latest" ] && [ "$latest" != "$pinned" ] && [ -n "$zip" ] \
-              && curl -fsSL -o "$RUNNER_TEMP/vz" "https://github.com/$repo/releases/download/$latest/$zip"; then
-              # The bundle carries its own SHA256SUMS.txt and the files the launcher runs.
-              ok=yes
-              for need in Install-VISE.cmd xinput1_4.dll vise_core.dll vise-bundle.json SHA256SUMS.txt; do
-                unzip -Z1 "$RUNNER_TEMP/vz" | grep -qx "[^/]*/$need" || { echo "VISE $latest has no $need; keeping $pinned."; ok=no; }
-              done
-              if [ "$ok" = yes ]; then
-                sha=$(sha256sum "$RUNNER_TEMP/vz" | cut -d' ' -f1)
-                jq --arg v "$latest" --arg a "$zip" --arg h "$sha" '.version=$v | .asset=$a | .sha256=$h' vise/pin.json > "$RUNNER_TEMP/p.json"
-                mv "$RUNNER_TEMP/p.json" vise/pin.json; changed="$changed VISE $latest"
-              fi
-            fi
-          fi
-          # VI Emotes full package (downloaded by the launcher on the player's PC; only its pin ships).
-          repo=$(jq -r .repo vi-emotes/pin.json); pinned=$(jq -r .version vi-emotes/pin.json)
-          if gh api "repos/$repo/releases/latest" > "$RUNNER_TEMP/em.json"; then
-            latest=$(jq -r '.tag_name // empty' "$RUNNER_TEMP/em.json")
-            asset=$(jq -c '[.assets[] | select(.name | test("^VI-Emotes-v[0-9.]+\\.zip$"))][0] // empty' "$RUNNER_TEMP/em.json")
-            echo "VI Emotes pinned $pinned, latest ${latest:-none}"
-            if [ -n "$latest" ] && [ "$latest" != "$pinned" ] && [ -n "$asset" ]; then
-              zip=$(echo "$asset" | jq -r .name); size=$(echo "$asset" | jq -r .size)
-              if curl -fsSL -o "$RUNNER_TEMP/ez" "https://github.com/$repo/releases/download/$latest/$zip" \
-                && unzip -Z1 "$RUNNER_TEMP/ez" | grep -qx "plugins/vi-emotes-pose.asi"; then
-                sha=$(sha256sum "$RUNNER_TEMP/ez" | cut -d' ' -f1)
-                jq --arg v "$latest" --arg a "$zip" --arg h "$sha" --argjson s "$size" \
-                  '.version=$v | .asset=$a | .sha256=$h | .size=$s' vi-emotes/pin.json > "$RUNNER_TEMP/p.json"
-                mv "$RUNNER_TEMP/p.json" vi-emotes/pin.json; changed="$changed VI Emotes $latest"
-                rm -f "$RUNNER_TEMP/ez"
-              else
-                echo "VI Emotes $latest: $zip not usable yet; keeping $pinned."
-              fi
-            fi
-          fi
-          if [ -n "$changed" ]; then echo "changed=yes" >> "$GITHUB_OUTPUT"; echo "version=$changed" >> "$GITHUB_OUTPUT"; else echo "changed=no" >> "$GITHUB_OUTPUT"; fi
+          PINS_REPORT="$RUNNER_TEMP/pins.md" PINS_CHANGED="$RUNNER_TEMP/pins.txt" bash scripts/amer/update-pins.sh
 
       - name: Port the Amer patch to new VODKA releases
         id: port
         env:
           BUILD: ${{ steps.vodka.outputs.build }}
         run: |
-          ok=""
+          ok=""; stuck=""
           for TAG in $BUILD; do
             if [ -f "patches/$TAG.patch" ]; then ok="$ok $TAG"; continue; fi
             set +e
@@ -249,18 +127,20 @@ jobs:
             code=$?
             set -e
             if [ $code -eq 0 ]; then ok="$ok $TAG"; continue; fi
+            stuck="$stuck $TAG"
+            mkdir -p "$RUNNER_TEMP/port-$TAG"
+            report="$RUNNER_TEMP/port-$TAG/report.md"
+            [ -f "$report" ] || echo "port-patch.sh stopped with exit code $code. See the workflow log." > "$report"
+            printf '\n\nLog: %s/%s/actions/runs/%s\n\nThe other releases are not affected. Amer has no %s until `patches/%s.patch` exists.\nTo fix it, give this issue to an AI agent that can open this repository: the steps are in AGENTS.md, "Port to a new VODKA release by hand".\n' \
+              "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID" "$TAG" "$TAG" >> "$report"
             title="Auto update needs help: VODKA $TAG"
-            open=$(gh issue list --repo "$GITHUB_REPOSITORY" --state open --search "in:title \"$title\"" --json number --jq length)
-            if [ "$open" = "0" ]; then
-              report="$RUNNER_TEMP/port-$TAG/report.md"
-              [ -f "$report" ] || echo "port-patch.sh stopped with exit code $code. See the workflow log." > "$report"
-              printf '\n\nLog: %s/%s/actions/runs/%s\n\nAmer stays on the current release until patches/%s.patch exists.\n' \
-                "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID" "$TAG" >> "$report"
-              gh issue create --repo "$GITHUB_REPOSITORY" --title "$title" --body-file "$report"
-            fi
+            open=$(gh issue list --repo "$GITHUB_REPOSITORY" --state open --limit 100 --json number,title --jq "[.[] | select(.title == \"$title\")][0].number // empty")
+            if [ -z "$open" ]; then gh issue create --repo "$GITHUB_REPOSITORY" --title "$title" --body-file "$report"
+            else gh issue comment "$open" --repo "$GITHUB_REPOSITORY" --body-file "$report"; fi
           done
           echo "build=$ok" >> "$GITHUB_OUTPUT"
-          echo "Ready to build:${ok:- none}"
+          echo "stuck=$stuck" >> "$GITHUB_OUTPUT"
+          echo "Ready to build:${ok:- none} | needs help:${stuck:- none}"
 
       - name: Commit
         run: |
@@ -268,32 +148,31 @@ jobs:
           if git diff --cached --quiet; then echo "Nothing to commit."; exit 0; fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          added=$(git diff --cached --name-only --diff-filter=A -- patches | sed -n 's|^patches/\(.*\)\.patch$|\1|p' | tr '\n' ' ')
-          msg="Auto update:"
-          [ -n "$added" ] && msg="$msg patch for VODKA $added"
-          [ "${{ steps.rpc.outputs.changed }}" = "yes" ] && msg="$msg Rich Presence ${{ steps.rpc.outputs.version }}"
-          [ "${{ steps.trainer.outputs.changed }}" = "yes" ] && msg="$msg Kerosene ${{ steps.trainer.outputs.version }}"
-          [ "${{ steps.truekeys.outputs.changed }}" = "yes" ] && msg="$msg TrueKeys ${{ steps.truekeys.outputs.version }}"
-          [ "${{ steps.emotes.outputs.changed }}" = "yes" ] && msg="$msg${{ steps.emotes.outputs.version }}"
-          git commit -q -m "$msg"
+          news=$({ git diff --cached --name-only --diff-filter=A -- patches | sed -n 's|^patches/\(.*\)\.patch$|patch for VODKA \1|p'
+                   cat "$RUNNER_TEMP/pins.txt" 2>/dev/null || true; } | paste -sd, - | sed 's/,/, /g')
+          git commit -q -m "Auto update: $news"
           git push
 
-      - name: Release matrix
+      - name: Decide what to build
         id: matrix
         env:
           BUILD: ${{ steps.port.outputs.build }}
           NEWEST: ${{ steps.vodka.outputs.newest }}
           TARGETS: ${{ steps.vodka.outputs.targets }}
+          PRE: ${{ steps.vodka.outputs.pre }}
+          STUCK: ${{ steps.port.outputs.stuck }}
         run: |
           build="$BUILD"
-          # Rebuild what was published before its patch, a pinned mod or the build scripts last changed.
-          # This also retries a release whose earlier build failed.
+          # Also what was published before its patch, a pinned add-on or the packaging last changed.
+          # This retries a release whose earlier build failed, too.
           if [ -n "${{ inputs.tag }}" ]; then TARGETS=""; fi
+          s=scripts/amer
           for t in $TARGETS; do
             [ -f "patches/$t.patch" ] && [[ " $build " != *" $t "* ]] || continue
-            changed=$(git log -1 --format=%ct -- "patches/$t.patch" rpc/pin.json trainer/pin.json truekeys/pin.json vise/pin.json vi-emotes/pin.json scripts/amer)
+            changed=$(git log -1 --format=%ct -- "patches/$t.patch" rpc/pin.json trainer/pin.json truekeys/pin.json vise/pin.json vi-emotes/pin.json \
+              $s/prepare.py $s/brand.py $s/overlay_title.py $s/package.py $s/package_linux.py $s/amer-setup.nsi)
             published=$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$t" --jq '[.assets[] | select(.name == "amer-win64.zip") | .updated_at | fromdate][0] // 0')
-            if [ "$changed" -gt "$published" ]; then echo "$t: older than its patch, mods or build scripts, rebuild"; build="$build $t"; fi
+            if [ "$changed" -gt "$published" ]; then echo "$t: older than its patch, add-ons or packaging, build again"; build="$build $t"; fi
           done
           matrix=$(for tag in $build; do echo "$tag"; done | sort -V | jq -R -s -c --arg n "$NEWEST" \
             'split("\n") | map(select(length > 0)) | map({tag: ., latest: (. == $n and (contains("-") | not))})')
@@ -302,6 +181,17 @@ jobs:
           # In "Amer.exe" and, hidden, in the release notes: how the launcher sees a newer build of its version.
           echo "build=$(date +%s)" >> "$GITHUB_OUTPUT"
           echo "To build: $matrix"
+          {
+            echo "## Amer"
+            echo
+            echo "- VODKA: newest stable **$NEWEST**${PRE:+, newest pre-release **$PRE**}"
+            echo "- Building:${build:- nothing, everything is up to date}"
+            [ -z "$STUCK" ] || echo "- ⚠️ Needs help, see Issues:$STUCK"
+            echo
+            echo "| Add-on | Version | |"
+            echo "| --- | --- | --- |"
+            cat "$RUNNER_TEMP/pins.md" 2>/dev/null || true
+          } >> "$GITHUB_STEP_SUMMARY"
 
   windows:
     name: windows (${{ matrix.tag }})
@@ -329,7 +219,7 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Source, official VODKA package, Rich Presence and Kerosene releases
+      - name: VODKA source and official package, add-ons
         run: |
           python -I amer/scripts/amer/prepare.py --tag "${{ matrix.tag }}" --kind windows --repo amer --work .
           if ($LASTEXITCODE) { throw "prepare failed" }
@@ -457,7 +347,7 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Source, official VODKA package, Rich Presence and Kerosene releases
+      - name: VODKA source and official package, add-ons
         run: python -I amer/scripts/amer/prepare.py --tag "${{ matrix.tag }}" --kind linux --repo amer --work .
 
       - uses: actions/setup-node@v4
@@ -555,21 +445,62 @@ jobs:
               --title "$title" --notes-file notes.md --latest="$latest" --prerelease="$pre"
           fi
 
-  report-failure:
+  finish:
     needs: [plan, windows, linux, publish]
-    if: failure()
+    if: ${{ !cancelled() && !failure() }}
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      STUCK: ${{ needs.plan.outputs.stuck }}
+      MATRIX: ${{ needs.plan.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Links, solved issues
+        run: |
+          for t in $(echo "$MATRIX" | jq -r '.[].tag'); do
+            echo "- ✅ [Amer $t]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/tag/$t)" >> "$GITHUB_STEP_SUMMARY"
+          done
+          gh issue list --repo "$GITHUB_REPOSITORY" --state open --limit 100 --json number,title --jq '.[] | "\(.number) \(.title)"' > issues.txt
+          while read -r number title; do
+            case "$title" in
+              "Amer workflow failed") [ -z "$STUCK" ] || continue ;;
+              "Auto update needs help: VODKA "*) [ -f "patches/${title##* }.patch" ] || continue ;;
+              *) continue ;;
+            esac
+            gh issue close "$number" --repo "$GITHUB_REPOSITORY" --comment "Solved: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          done < issues.txt
+          if [ -n "$STUCK" ]; then echo "::error::The Amer patch could not be ported to$STUCK. See Issues. Everything else is published."; exit 1; fi
+
+  report:
+    needs: [plan, windows, linux, publish]
+    if: failure() && needs.plan.outputs.unknown_tag != 'true'
     runs-on: ubuntu-latest
     env:
       GH_TOKEN: ${{ github.token }}
     steps:
-      - name: Open an issue
+      - name: One issue with what failed
         run: |
+          {
+            echo "A step failed, so that release was not updated. What is already published is not affected."
+            echo
+            echo "Run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+            echo "To fix it, give this issue to an AI agent that can open this repository: the steps are in AGENTS.md, \"When a run fails\"."
+            gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/attempts/$GITHUB_RUN_ATTEMPT/jobs?per_page=100" \
+              --jq '.jobs[] | select(.conclusion == "failure") | "\(.id)\t\(.name)\t\([.steps[] | select(.conclusion == "failure") | .name] | join(", "))"' > failed.txt || true
+            while IFS=$'\t' read -r id name step; do
+              echo; echo "### $name: $step"; echo; echo '```'
+              # The end of the log up to the error, without timestamps, colours and clean-up steps.
+              gh api "repos/$GITHUB_REPOSITORY/actions/jobs/$id/logs" 2>/dev/null | sed -E 's/^\xEF?\xBB?\xBF?[0-9TZ:.-]+ //; s/\x1b\[[0-9;]*m//g' \
+                | awk '/^##\[error\]/ { last = NR } { line[NR] = $0 } END { if (!last) last = NR; for (i = (last > 60 ? last - 60 : 1); i <= last; i++) print substr(line[i], 1, 400) }' \
+                | sed 's/```/` ` `/g' || echo "(log not available)"
+              echo '```'
+            done < failed.txt
+          } > body.md
+          head -c 60000 body.md > issue.md
           title="Amer workflow failed"
-          open=$(gh issue list --repo "$GITHUB_REPOSITORY" --state open --search "in:title \"$title\"" --json number --jq length)
-          if [ "$open" = "0" ]; then
-            gh issue create --repo "$GITHUB_REPOSITORY" --title "$title" --body "A build or publish step failed, so that release was not updated.
-
-          Log: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID
-
-          Usually the patch needs adjusting for a new VODKA version."
-          fi
+          open=$(gh issue list --repo "$GITHUB_REPOSITORY" --state open --limit 100 --json number,title --jq "[.[] | select(.title == \"$title\")][0].number // empty")
+          if [ -z "$open" ]; then gh issue create --repo "$GITHUB_REPOSITORY" --title "$title" --body-file issue.md
+          else gh issue comment "$open" --repo "$GITHUB_REPOSITORY" --body-file issue.md; fi

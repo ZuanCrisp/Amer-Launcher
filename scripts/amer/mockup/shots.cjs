@@ -1,0 +1,113 @@
+// Screenshots of the real launcher UI without Windows: mockups before a change, and a check after one.
+//
+//   cd <dir>/launcher && pnpm exec vite build --outDir /tmp/ui --emptyOutDir
+//   node scripts/amer/mockup/shots.cjs /tmp/ui <output folder>
+//
+// The backend is faked: boot.json is what it sends at start (a made-up PC). It also lists every text that
+// still says VODKA or Arak. Expected: "VODKA core" and its path, nothing else.
+// Needs playwright (npm i -g playwright && npx playwright install chromium).
+const { chromium } = require('playwright')
+const fs = require('fs')
+const http = require('http')
+const path = require('path')
+
+const [dist, out] = process.argv.slice(2)
+if (!dist || !out) throw new Error('usage: node shots.cjs <built ui folder> <output folder>')
+const boot = JSON.parse(fs.readFileSync(path.join(__dirname, 'boot.json'), 'utf8'))
+const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.woff2': 'font/woff2' }
+fs.mkdirSync(out, { recursive: true })
+
+const server = http.createServer((req, res) => {
+  const file = path.join(dist, decodeURIComponent(new URL(req.url, 'http://x').pathname))
+  const full = fs.existsSync(file) && fs.statSync(file).isDirectory() ? path.join(file, 'index.html') : file
+  if (!full.startsWith(path.resolve(dist)) && !full.startsWith(dist) || !fs.existsSync(full)) { res.writeHead(404); return res.end() }
+  res.writeHead(200, { 'content-type': types[path.extname(full)] || 'application/octet-stream' })
+  fs.createReadStream(full).pipe(res)
+})
+
+// Runs in the page: answers the commands the UI sends to the Tauri backend.
+function fakeBackend(boot) {
+  let next = 0
+  const release = extra => ({
+    currentVersion: boot.appVersion, latestVersion: boot.appVersion, updateAvailable: false, rebuild: false, build: null,
+    releaseName: 'Amer v' + boot.appVersion, releaseUrl: '', notes: 'Example notes.', assetUrl: null, assetSize: 1,
+    checksumsUrl: null, source: 'GitHub', ...extra,
+  })
+  let prereleases = false
+  window.__TAURI_INTERNALS__ = {
+    metadata: { currentWindow: { label: 'main' }, currentWebview: { windowLabel: 'main', label: 'main' } },
+    transformCallback: f => { const id = ++next; window['_' + id] = f; return id },
+    unregisterCallback() {},
+    convertFileSrc: p => p,
+    async invoke(cmd, args) {
+      switch (cmd) {
+        case 'bootstrap': return boot
+        case 'save_config': prereleases = !!args.config.prereleases; return null
+        case 'hardware_info': return { arch: 'blackwell', gpu: 'NVIDIA GeForce RTX 5060', vendorId: 4318, vramBytes: 8589934592, driverVersion: '621.47' }
+        case 'check_update': return prereleases ? release({ updateAvailable: true, rebuild: true, build: 6 }) : release()
+        case 'clean_sizes': return { cache: 9019431321, settings: 42000, mods: 696254464, logs: 36700160, saves: 1156340, backupDir: 'C:\\Users\\Player\\Downloads' }
+        case 'current_saves': return { dataDir: '', path: '', slots: 3, newest: 1798009140, label: 'Example save' }
+        case 'list_save_backups': return []
+        case 'list_mods': return { folders: [{ path: boot.platform.runtimeDir + '\\mods', exists: true, default: true, fromEnv: false }], mods: [], noMods: false, warnings: [], vise: null }
+        case 'load_settings': return {}
+        case 'runtime_status': return { packages: [], auto: null, scanned: true }
+        case 'load_bindings': return { source: { path: '', digest: null }, bindings: null, error: null }
+        case 'plugin:event|listen': return next++
+        case 'plugin:window|is_maximized': return false
+        case 'plugin:window|scale_factor': return 1
+      }
+      if (cmd.startsWith('plugin:') || cmd === 'inspect_game_dir') return null
+      return /check|runtime|saves|mods|packages|releases/.test(cmd) ? [] : null
+    },
+  }
+  window.__TAURI_EVENT_PLUGIN_INTERNALS__ = { unregisterListener() {} }
+}
+
+;(async () => {
+  await new Promise(done => server.listen(0, '127.0.0.1', done))
+  const url = `http://127.0.0.1:${server.address().port}/`
+  const browser = await chromium.launch()
+  const options = { viewport: { width: 1280, height: 800 }, deviceScaleFactor: 2 }
+
+  const splash = await browser.newPage(options)
+  await splash.route('**/assets/*.js', route => route.abort())
+  await splash.goto(url)
+  await splash.evaluate(() => document.getElementById('boot-splash').classList.add('is-playing'))
+  await splash.waitForTimeout(1500)
+  await splash.screenshot({ path: path.join(out, 'splash.png') })
+
+  const page = await browser.newPage(options)
+  const errors = []
+  page.on('pageerror', e => errors.push(e.message))
+  await page.addInitScript(fakeBackend, boot)
+  await page.goto(url)
+  await page.waitForTimeout(1500)
+  const seen = new Set()
+  const shot = async name => {
+    await page.waitForTimeout(500)
+    await page.screenshot({ path: path.join(out, name + '.png') })
+    for (const text of await page.evaluate(() => {
+      const found = []
+      const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT)
+      while (walk.nextNode()) found.push(walk.currentNode.textContent.trim())
+      for (const e of document.querySelectorAll('[title],[aria-label]')) found.push(e.title, e.getAttribute('aria-label') || '')
+      return found.filter(t => /vodka|\barak\b/i.test(t))
+    })) if (!seen.has(text)) { seen.add(text); console.log(`${name}: ${text.slice(0, 160)}`) }
+  }
+  await shot('settings-graphics')
+  for (const tab of ['Display', 'Controls', 'Game', 'Launcher', 'Advanced']) {
+    await page.getByText(tab, { exact: true }).first().click()
+    await shot('settings-' + tab.toLowerCase())
+  }
+  for (const tab of ['Saves', 'Mods', 'System']) {
+    await page.locator('#tab-' + tab).click()
+    await shot(tab.toLowerCase())
+  }
+  await page.locator('#prereleases').check()
+  await page.locator('.update-banner-actions .primary').click()
+  await shot('update')
+  console.log(errors.length ? 'PAGE ERRORS:\n' + errors.join('\n') : 'no page errors')
+  await browser.close()
+  server.close()
+  process.exitCode = errors.length ? 1 : 0
+})()

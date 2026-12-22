@@ -2,7 +2,7 @@
 
 Amer ships the **official, unmodified** Windows and Linux releases of
 [michaelpopi1/GTA-VI-Rich-Presence](https://github.com/michaelpopi1/GTA-VI-Rich-Presence)
-(GPL-3.0; the version pinned in `rpc/pin.json`, now v1.1.0) in the `rpc/` folder of every release. The release workflow downloads
+(GPL-3.0; the version pinned in `rpc/pin.json`) in the `rpc/` folder of every release. The release workflow downloads
 `gta6-discord-rpc-windows-x64.zip` (Windows ZIP and installer) and `gta6-discord-rpc-linux.tar.gz`
 (Linux, run with the system `python3`) and checks the SHA-256 pinned in `rpc/pin.json` before packaging.
 
@@ -13,7 +13,7 @@ to the Discord Developer Portal.
 
 ## How the launcher uses it
 
-- **Settings → Game & Launcher → Discord Rich Presence (GTA VI)** (off by default).
+- **Settings → Game → General → Discord Rich Presence (GTA VI)** (off by default).
 - On **Play** the launcher starts `rpc/gta6_rpc.exe --config-file rpc/config.json` without a window
   and stops it when the game exits. Discord clears the card when the helper stops.
 - Discord, Vesktop or Equibop must be open, with **Activity Privacy → Share my activity** on.
