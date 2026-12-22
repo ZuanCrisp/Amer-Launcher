@@ -4098,6 +4098,34 @@ index be0f886..2ca8b94 100644
 +  "VI Emotes (emote wheel)": "VI Emotes（表情輪盤）",
 +  "Adds VI Emotes: 157 dances and emotes with music on an emote wheel (hold B, or D-pad left + R3), group emotes and a conga line, on the VISE script extender. The first Play downloads its package (about 600 MB) from its own GitHub release; later Plays start right away. Kerosene then runs through VISE. Removed when you turn this off.": "加入 VI Emotes：在表情輪盤上使用 157 個帶音樂的舞蹈與表情（按住 B，或方向鍵左 + R3），還有多人表情與康加舞隊列，基於腳本擴充 VISE。首次開始遊戲時會從其 GitHub 發佈頁下載資源包（約 600 MB），之後會直接啟動。此時 Kerosene 透過 VISE 執行。關閉此項時移除。"
  } satisfies Record<string, string>
+diff --git a/launcher/src/mods.ts b/launcher/src/mods.ts
+index 4aa049e..9346386 100644
+--- a/launcher/src/mods.ts
++++ b/launcher/src/mods.ts
+@@ -16,6 +16,14 @@ export interface ModList {
+   vise: Vise | null
+ }
+ 
++// Arak Bali Launcher: say what a VISE plugin is beside its file name. Display only:
++// the switch still acts on the file itself.
++const PLUGIN_LABELS: Record<string, string> = { 'vise-console.asi': 'Developer Console' }
++function pluginLabel(name: string): string {
++  const label = PLUGIN_LABELS[name.toLowerCase()]
++  return label ? `${name} (${label})` : name
++}
++
+ // Each row is bound to the exact file shown. A rescan or reordering never
+ // retargets a click to another file at the same position.
+ export type ModChange =
+@@ -59,7 +67,7 @@ export function renderMods(list: ModList | undefined, extra: string, nativeOff:
+     const inactive = !vise?.enabled || (kind === 'script' &&
+       !vise.plugins.some(file => file.enabled && file.name.toLowerCase() === 'vise-luau.asi'))
+     return folder(kind + 's', path, title) + files.map(file =>
+-      row(file.name, { kind, name: file.name }, file.enabled, file.conflict ? conflict : inactive ? paused : '', file.conflict),
++      row(kind === 'plugin' ? pluginLabel(file.name) : file.name, { kind, name: file.name }, file.enabled, file.conflict ? conflict : inactive ? paused : '', file.conflict),
+     ).join('')
+   }
+   const visePanel = vise ? `
 diff --git a/launcher/src/pages/settings/graphics-top.ts b/launcher/src/pages/settings/graphics-top.ts
 index fdefb2f..4d4834b 100644
 --- a/launcher/src/pages/settings/graphics-top.ts
@@ -4286,6 +4314,24 @@ index 8368756..820923a 100644
 +  assert.match(html, /<span class="boot-splash-word">ARAK BALI<\/span>/)
 +  assert.match(html, /class="dawn-gate"/)
 +  assert.doesNotMatch(html, /dawn-feather/)
++})
+diff --git a/launcher/tests/mods.test.mjs b/launcher/tests/mods.test.mjs
+index c8f36f3..48ad04a 100644
+--- a/launcher/tests/mods.test.mjs
++++ b/launcher/tests/mods.test.mjs
+@@ -195,3 +195,13 @@ test('DLSS frame generation alone does not install the DLSS upscaling package',
+     assert.equal(ids.includes('dlss'), ['dlss', 'default'].includes(upscaler))
+   }
+ })
++
++test('Arak Bali: vise-console.asi is labelled, and its switch still names the file', () => {
++  const list = fixture()
++  list.vise.plugins = [{ name: 'vise-console.asi', enabled: false }, { name: 'hello.asi', enabled: false }]
++  const html = renderMods(list, '', false, false)
++  assert.match(html, /<bdi>vise-console\.asi \(Developer Console\)<\/bdi>/)
++  assert.match(html, /<bdi>hello\.asi<\/bdi>/)
++  const keys = inputs(html).map(s => JSON.parse(decodeURIComponent(s.match(/data-mod="([^"]+)"/)[1])))
++  assert.ok(keys.some(k => k.kind === 'plugin' && k.name === 'vise-console.asi'))
 +})
 diff --git a/launcher/tests/theme-contrast.test.mjs b/launcher/tests/theme-contrast.test.mjs
 index 7457924..823682a 100644
