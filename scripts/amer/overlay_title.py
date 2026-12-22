@@ -117,7 +117,9 @@ def retitle(d: bytes) -> bytes:
     users = 0
     for i in range(len(code) - 3):
         disp = int.from_bytes(code[i:i + 4], "little", signed=True)
-        if rva - 4 <= tva + i + 4 + disp <= rva:
+        # A RIP-relative operand always follows a ModRM byte with mod = 00 and rm = 101. Other
+        # bytes that happen to add up (v0.9.0: the middle of a jne) are not references.
+        if rva - 4 <= tva + i + 4 + disp <= rva and i and code[i - 1] & 0xC7 == 0x05:
             users += 1
     if users != 1 or (base + rva).to_bytes(8, "little") in d:
         sys.exit(f"the overlay title literal has {users} code references or a pointer; not changing it")
