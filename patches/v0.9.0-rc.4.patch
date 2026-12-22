@@ -1484,8 +1484,491 @@ z@rcv2BgYqpima0|%klfuuN}v1G|h^D;-0AKMHYpJ4!!WLLgX6#td{!7x=C`ZCRazV
 zL2iSm#(X^5>Wl+p#z$-=1h>$Wf!(QF>`lDypZ9Mk*YLGB`Z6RsI{*yEyoj<W^FEF3
 cKk>{0*yWGN<_yXfGZA2P=8{1P(c$6$0Kk>ivH$=8
 
+diff --git a/launcher/src-tauri/src/clean.rs b/launcher/src-tauri/src/clean.rs
+new file mode 100644
+index 0000000..edeaa7a
+--- /dev/null
++++ b/launcher/src-tauri/src/clean.rs
+@@ -0,0 +1,477 @@
++//! Arak Bali Launcher: **System → Clean install**.
++//!
++//! Deletes what the player ticks: the shader cache, settings, the mods Arak
++//! Bali installed, logs and saves. Saves are always copied to Downloads and
++//! verified first; if that fails, nothing is deleted. The data and cache
++//! folders can be any folder the player chose, and in portable mode the
++//! launcher's own folder is the base, so only names that VODKA or this
++//! launcher creates there are ever removed, never the folder itself. Links
++//! are never followed. Game files and mods added by hand are left alone.
++use std::{
++    fs, io,
++    path::{Path, PathBuf},
++};
++
++use anyhow::{Context, Result, ensure};
++use serde::{Deserialize, Serialize};
++use tauri::{AppHandle, Manager, State, async_runtime};
++
++use crate::{
++    Launcher, Reply, begin_operation,
++    config::Config,
++    freeze_for_update, reply, runtime_root,
++    save_import::{TITLE, export::{self, is_link}},
++};
++
++/// What vodka.exe creates in the cache folder (`Config::cache_subdir`, and
++/// `pipelines` beside `shaders`).
++const CACHE: [&str; 4] = ["shaders", "pipelines", "images", "dstorage"];
++
++#[derive(Debug, Default, Clone, Copy, PartialEq, Deserialize)]
++#[serde(rename_all = "camelCase", deny_unknown_fields)]
++pub(crate) struct Items {
++    cache: bool,
++    settings: bool,
++    mods: bool,
++    logs: bool,
++    saves: bool,
++}
++
++#[derive(Debug, Default, PartialEq, Serialize)]
++#[serde(rename_all = "camelCase")]
++pub(crate) struct Sizes {
++    cache: u64,
++    settings: u64,
++    mods: u64,
++    logs: u64,
++    saves: u64,
++    /// Where the save backup goes.
++    backup_dir: PathBuf,
++}
++
++#[derive(Debug, Default, Serialize)]
++#[serde(rename_all = "camelCase")]
++pub(crate) struct Outcome {
++    freed: u64,
++    backup: Option<export::Exported>,
++    /// What could not be deleted, and why.
++    problems: Vec<String>,
++}
++
++struct Places<'a> {
++    base: &'a Path,
++    root: &'a Path,
++    config: &'a Config,
++}
++
++impl Places<'_> {
++    fn data(&self) -> Option<&Path> {
++        Some(self.config.paths.data_dir.as_path()).filter(|p| p.is_absolute())
++    }
++
++    fn cache(&self) -> Vec<PathBuf> {
++        let dir = &self.config.paths.cache_dir;
++        if !dir.is_absolute() {
++            return Vec::new();
++        }
++        CACHE.iter().map(|name| dir.join(name)).collect()
++    }
++
++    fn settings(&self) -> Vec<PathBuf> {
++        let mut files = vec![self.base.join("launcher-window.json")];
++        files.extend(self.data().map(|d| d.join(TITLE).join("settings.ini")));
++        files
++    }
++
++    fn logs(&self) -> Vec<PathBuf> {
++        let mut dirs = vec![self.base.join("logs")];
++        dirs.extend(self.data().map(|d| d.join("arak-bali").join("downloads")));
++        dirs
++    }
++
++    fn saves(&self) -> Vec<PathBuf> {
++        self.data().map(|d| d.join(TITLE).join("saves")).into_iter().collect()
++    }
++}
++
++/// Bytes under `path`, without following links. Unreadable entries count as 0.
++fn size(path: &Path) -> u64 {
++    let Ok(meta) = fs::symlink_metadata(path) else { return 0 };
++    if is_link(&meta) {
++        return 0;
++    }
++    if !meta.is_dir() {
++        return meta.len();
++    }
++    fs::read_dir(path).into_iter().flatten().flatten().map(|entry| size(&entry.path())).sum()
++}
++
++fn total(paths: &[PathBuf]) -> u64 {
++    paths.iter().map(|p| size(p)).sum()
++}
++
++/// Deletes one file or folder. A link is refused, so nothing outside goes.
++fn delete(path: &Path) -> Result<u64> {
++    let meta = match fs::symlink_metadata(path) {
++        Ok(meta) => meta,
++        Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(0),
++        Err(e) => return Err(e).with_context(|| format!("Checking {}", path.display())),
++    };
++    ensure!(!is_link(&meta), "{} is a link; left alone", path.display());
++    let before = size(path);
++    let result = if meta.is_dir() { fs::remove_dir_all(path) } else { fs::remove_file(path) };
++    result.with_context(|| format!("Deleting {}", path.display()))?;
++    Ok(before)
++}
++
++fn delete_all(paths: &[PathBuf], outcome: &mut Outcome) {
++    for path in paths {
++        let before = size(path);
++        match delete(path) {
++            Ok(bytes) => outcome.freed += bytes,
++            Err(error) => {
++                // Part of a folder can be gone when one file in it is in use.
++                outcome.freed += before.saturating_sub(size(path));
++                outcome.problems.push(format!("{error:#}"));
++            }
++        }
++    }
++}
++
++fn mod_sizes(places: &Places) -> u64 {
++    let mut paths: Vec<PathBuf> = Vec::new();
++    if let Some(data) = places.data() {
++        paths.extend(crate::emotes::installed_files(data));
++    }
++    paths.extend(crate::kerosene::installed_files(places.root));
++    total(&paths)
++}
++
++fn remove_mods(places: &Places, outcome: &mut Outcome) {
++    let paths = &places.config.paths;
++    let before = mod_sizes(places);
++    let mut notes = Vec::new();
++    crate::emotes::apply(false, false, places.root, &paths.data_dir, |line| notes.push(line));
++    crate::kerosene::apply(false, places.root, |line| notes.push(line));
++    crate::truekeys::apply(false, &paths.game_dir, &paths.data_dir, &paths.bindings, |line| notes.push(line));
++    outcome.freed += before.saturating_sub(mod_sizes(places));
++    if let Some(data) = places.data() {
++        // Each keeps its record while it is still installed.
++        for (name, file) in [("VI Emotes", "vi-emotes.json"), ("TrueKeys", "truekeys.json")] {
++            if data.join("arak-bali").join(file).exists() {
++                let why = notes.iter().rev().find(|n| n.starts_with(name)).cloned();
++                outcome.problems.push(why.unwrap_or_else(|| format!("{name} could not be removed.")));
++            }
++        }
++    }
++}
++
++/// The settings after the clean: defaults, but the folders stay, so saves in
++/// a folder the player chose are still found and portable mode stays portable.
++fn fresh_config(current: &Config, items: Items) -> Config {
++    let mut config = if items.settings {
++        let mut config = Config::default();
++        config.paths = current.paths.clone();
++        #[cfg(target_os = "linux")]
++        {
++            config.linux = current.linux.clone();
++        }
++        config
++    } else {
++        current.clone()
++    };
++    if items.mods {
++        for launch in std::iter::once(&mut config.launch)
++            .chain(config.profiles.values_mut().map(|profile| &mut profile.launch))
++        {
++            launch.kerosene_trainer = false;
++            launch.true_keys = false;
++            launch.vi_emotes = false;
++        }
++    }
++    config
++}
++
++fn clean(places: &Places, items: Items, downloads: &Path, date: &str) -> Result<Outcome> {
++    let mut outcome = Outcome::default();
++    // Everything that can refuse comes before the first deletion.
++    if let Some(data) = places.data() {
++        outcome.backup = export::export(data, downloads, date)
++            .context("Your saves could not be backed up. Nothing was deleted")?;
++    }
++    let fresh = fresh_config(places.config, items);
++    if items.settings || items.mods {
++        fresh.save(places.base).context("Nothing was deleted")?;
++    }
++    if items.mods {
++        remove_mods(places, &mut outcome);
++    }
++    if items.cache {
++        delete_all(&places.cache(), &mut outcome);
++    }
++    if items.logs {
++        delete_all(&places.logs(), &mut outcome);
++    }
++    if items.settings {
++        delete_all(&places.settings(), &mut outcome);
++    }
++    // Without saves there is no backup, and nothing to delete either.
++    if items.saves && outcome.backup.is_some() {
++        delete_all(&places.saves(), &mut outcome);
++    }
++    Ok(outcome)
++}
++
++fn saved(state: &Launcher) -> Result<Config> {
++    Ok(Config::read_saved(&state.base)?.unwrap_or_else(|| Config::initial(&state.base)))
++}
++
++fn downloads(app: &AppHandle) -> Result<PathBuf> {
++    app.path().download_dir().context("Finding your Downloads folder")
++}
++
++#[tauri::command]
++pub(crate) async fn clean_sizes(app: AppHandle, state: State<'_, Launcher>) -> Reply<Sizes> {
++    let state = state.inner().clone();
++    async_runtime::spawn_blocking(move || {
++        reply((|| {
++            let config = saved(&state)?;
++            let root = runtime_root(&state, &config);
++            let places = Places { base: &state.base, root: &root, config: &config };
++            Ok(Sizes {
++                cache: total(&places.cache()),
++                settings: total(&places.settings()),
++                mods: mod_sizes(&places),
++                logs: total(&places.logs()),
++                saves: total(&places.saves()),
++                backup_dir: downloads(&app)?,
++            })
++        })())
++    })
++    .await
++    .map_err(|error| error.to_string())?
++}
++
++/// Only the shader cache: no backup, no restart.
++#[tauri::command]
++pub(crate) async fn clean_cache(state: State<'_, Launcher>) -> Reply<Outcome> {
++    let state = state.inner().clone();
++    async_runtime::spawn_blocking(move || {
++        let (_operation, _settings) = begin_operation(&state, "Another launcher operation is in progress")?;
++        reply((|| {
++            ensure!(!state.runner.busy(), "Stop the game first.");
++            let _transaction = crate::updater::begin_file_transaction()?;
++            let config = saved(&state)?;
++            let root = runtime_root(&state, &config);
++            let _installation = crate::instance::lock_install(&root)?;
++            let mut outcome = Outcome::default();
++            delete_all(&Places { base: &state.base, root: &root, config: &config }.cache(), &mut outcome);
++            Ok(outcome)
++        })())
++    })
++    .await
++    .map_err(|error| error.to_string())?
++}
++
++/// After success settings stay frozen: the restarted launcher owns them.
++#[tauri::command]
++pub(crate) async fn clean_install(
++    app: AppHandle,
++    state: State<'_, Launcher>,
++    items: Items,
++    date: String,
++) -> Reply<Outcome> {
++    let state = state.inner().clone();
++    async_runtime::spawn_blocking(move || {
++        reply(freeze_for_update(&state, || {
++            ensure!(items != Items::default(), "Choose what to delete.");
++            let _transaction = crate::updater::begin_file_transaction()?;
++            let config = saved(&state)?;
++            let root = runtime_root(&state, &config);
++            let _installation = crate::instance::lock_install(&root)?;
++            let places = Places { base: &state.base, root: &root, config: &config };
++            clean(&places, items, &downloads(&app)?, &date)
++        }))
++    })
++    .await
++    .map_err(|error| error.to_string())?
++}
++
++#[tauri::command]
++pub(crate) fn clean_restart(app: AppHandle) -> Reply<()> {
++    reply((|| {
++        let exe = std::env::current_exe().context("Locating the launcher")?;
++        crate::instance::restart(&app, &exe)?;
++        app.exit(0);
++        Ok(())
++    })())
++}
++
++/// Opens a backup folder this launcher made in Downloads, nothing else.
++#[tauri::command]
++pub(crate) fn clean_open_backup(app: AppHandle, path: PathBuf) -> Reply<()> {
++    reply((|| {
++        let name = path.file_name().and_then(|n| n.to_str()).unwrap_or_default();
++        ensure!(
++            path.parent() == Some(downloads(&app)?.as_path()) && name.starts_with("Arak Bali Backup ") && path.is_dir(),
++            "The backup folder is not there any more"
++        );
++        crate::open_directory(&path)
++    })())
++}
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++
++    const ALL: Items = Items { cache: true, settings: true, mods: true, logs: true, saves: true };
++
++    struct Fixture {
++        temp: tempfile::TempDir,
++        config: Config,
++    }
++
++    fn write(path: &Path, body: &str) {
++        fs::create_dir_all(path.parent().unwrap()).unwrap();
++        fs::write(path, body).unwrap();
++    }
++
++    impl Fixture {
++        fn new() -> Self {
++            let temp = tempfile::tempdir().unwrap();
++            let base = temp.path().join("base");
++            let mut config = Config::default();
++            config.paths.data_dir = temp.path().join("my games");
++            config.paths.cache_dir = temp.path().join("disk");
++            config.paths.game_dir = temp.path().join("game");
++            config.launch.vi_emotes = true;
++            config.launch.kerosene_trainer = true;
++            config.theme.preset = "vice".into();
++            for name in CACHE {
++                write(&config.paths.cache_dir.join(name).join("a/b"), "12345");
++            }
++            let title = config.paths.data_dir.join(TITLE);
++            write(&title.join("settings.ini"), "fps=60");
++            write(&title.join("saves/user/title/SARC0001/0"), "progress");
++            // Not ours, in folders the player chose.
++            write(&config.paths.cache_dir.join("holiday.jpg"), "photo");
++            write(&config.paths.data_dir.join("notes.txt"), "mine");
++            write(&config.paths.game_dir.join("game.exe"), "game");
++            write(&config.paths.game_dir.join("bindings.ini"), "A = Space");
++            write(&base.join("Arak Bali.exe"), "launcher");
++            write(&base.join("logs/launcher.log"), "log");
++            write(&base.join("launcher-window.json"), "{}");
++            config.save(&base).unwrap();
++            Self { temp, config }
++        }
++
++        fn base(&self) -> PathBuf {
++            self.temp.path().join("base")
++        }
++
++        fn run(&self, items: Items, downloads: &Path) -> Result<Outcome> {
++            let base = self.base();
++            clean(&Places { base: &base, root: &base, config: &self.config }, items, downloads, "2026-12-22")
++        }
++    }
++
++    #[test]
++    fn everything_ticked_deletes_only_known_names_after_a_backup() {
++        let f = Fixture::new();
++        let down = f.temp.path().join("Downloads");
++        let outcome = f.run(ALL, &down).unwrap();
++        assert!(outcome.problems.is_empty(), "{:?}", outcome.problems);
++        let backup = outcome.backup.unwrap();
++        assert_eq!(
++            fs::read_to_string(backup.path.join(TITLE).join("saves/user/title/SARC0001/0")).unwrap(),
++            "progress"
++        );
++        let paths = &f.config.paths;
++        for name in CACHE {
++            assert!(!paths.cache_dir.join(name).exists());
++        }
++        assert!(!paths.data_dir.join(TITLE).join("saves").exists());
++        assert!(!paths.data_dir.join(TITLE).join("settings.ini").exists());
++        assert!(!f.base().join("logs").exists());
++        for kept in [
++            paths.cache_dir.join("holiday.jpg"),
++            paths.data_dir.join("notes.txt"),
++            paths.game_dir.join("game.exe"),
++            paths.game_dir.join("bindings.ini"),
++            f.base().join("Arak Bali.exe"),
++        ] {
++            assert!(kept.is_file(), "{}", kept.display());
++        }
++        let config = Config::read_saved(&f.base()).unwrap().unwrap();
++        assert_eq!(config.paths, *paths);
++        assert_eq!(config.theme.preset, "ember");
++        assert!(!config.launch.vi_emotes && !config.launch.kerosene_trainer);
++        assert!(outcome.freed > 0);
++    }
++
++    #[test]
++    fn a_failed_backup_deletes_nothing() {
++        let f = Fixture::new();
++        let blocked = f.temp.path().join("file");
++        fs::write(&blocked, b"").unwrap();
++        let config = fs::read(f.base().join("launcher-config.json")).unwrap();
++        let error = f.run(ALL, &blocked).unwrap_err();
++        assert!(format!("{error:#}").contains("Nothing was deleted"), "{error:#}");
++        assert!(f.config.paths.cache_dir.join("shaders/a/b").is_file());
++        assert!(f.config.paths.data_dir.join(TITLE).join("saves/user/title/SARC0001/0").is_file());
++        assert!(f.base().join("logs/launcher.log").is_file());
++        assert_eq!(fs::read(f.base().join("launcher-config.json")).unwrap(), config);
++    }
++
++    #[test]
++    fn unticked_items_stay_and_saves_are_still_backed_up() {
++        let f = Fixture::new();
++        let down = f.temp.path().join("Downloads");
++        let config = fs::read(f.base().join("launcher-config.json")).unwrap();
++        let outcome = f.run(Items { cache: true, ..Items::default() }, &down).unwrap();
++        assert!(outcome.backup.is_some());
++        assert!(!f.config.paths.cache_dir.join("shaders").exists());
++        let title = f.config.paths.data_dir.join(TITLE);
++        assert!(title.join("saves/user/title/SARC0001/0").is_file());
++        assert!(title.join("settings.ini").is_file());
++        assert!(f.base().join("logs/launcher.log").is_file());
++        assert_eq!(fs::read(f.base().join("launcher-config.json")).unwrap(), config);
++    }
++
++    #[test]
++    fn mods_only_turns_their_toggles_off_and_keeps_other_settings() {
++        let f = Fixture::new();
++        f.run(Items { mods: true, ..Items::default() }, &f.temp.path().join("Downloads")).unwrap();
++        let config = Config::read_saved(&f.base()).unwrap().unwrap();
++        assert_eq!(config.theme.preset, "vice");
++        assert!(!config.launch.vi_emotes && !config.launch.kerosene_trainer);
++    }
++
++    #[cfg(unix)]
++    #[test]
++    fn links_are_never_followed() {
++        let f = Fixture::new();
++        let outside = f.temp.path().join("outside");
++        write(&outside.join("keep"), "keep");
++        let shaders = f.config.paths.cache_dir.join("shaders");
++        fs::remove_dir_all(&shaders).unwrap();
++        std::os::unix::fs::symlink(&outside, &shaders).unwrap();
++        std::os::unix::fs::symlink(&outside, f.config.paths.cache_dir.join("images/link")).unwrap();
++        let outcome = f.run(Items { cache: true, ..Items::default() }, &f.temp.path().join("Downloads")).unwrap();
++        assert_eq!(outcome.problems.len(), 1, "{:?}", outcome.problems);
++        assert!(outside.join("keep").is_file());
++        assert!(!f.config.paths.cache_dir.join("images").exists());
++    }
++
++    #[test]
++    fn relative_or_unset_folders_are_skipped() {
++        let f = Fixture::new();
++        let mut config = f.config.clone();
++        config.paths.cache_dir = PathBuf::new();
++        config.paths.data_dir = PathBuf::from("data");
++        let base = f.base();
++        let places = Places { base: &base, root: &base, config: &config };
++        assert!(places.cache().is_empty() && places.saves().is_empty());
++        assert_eq!(places.logs(), [base.join("logs")]);
++    }
++}
 diff --git a/launcher/src-tauri/src/config.rs b/launcher/src-tauri/src/config.rs
-index faad25b..2938b82 100644
+index faad25b..cf38ffe 100644
 --- a/launcher/src-tauri/src/config.rs
 +++ b/launcher/src-tauri/src/config.rs
 @@ -120,6 +120,14 @@ pub struct LaunchOptions {
@@ -1536,7 +2019,25 @@ index faad25b..2938b82 100644
          }
      }
  }
-@@ -714,7 +734,9 @@ fn check_runner_names(path: &Path, resolved: Option<&Path>) -> Result<()> {
+@@ -272,6 +292,9 @@ pub struct Config {
+     pub language: String,
+     #[serde(rename = "rememberWindowState")]
+     pub remember_window_state: bool,
++    /// Arak Bali: also offer pre-releases (v0.9.0-rc.4) as updates.
++    #[serde(default)]
++    pub prereleases: bool,
+ }
+ 
+ impl Default for Config {
+@@ -287,6 +310,7 @@ impl Default for Config {
+             theme: Theme::default(),
+             language: default_language(),
+             remember_window_state: true,
++            prereleases: false,
+         }
+     }
+ }
+@@ -714,7 +738,9 @@ fn check_runner_names(path: &Path, resolved: Option<&Path>) -> Result<()> {
                  "Check the VODKA core in Settings → Launcher → Folders."
              );
              ensure!(
@@ -1547,7 +2048,7 @@ index faad25b..2938b82 100644
                      && !name.eq_ignore_ascii_case("larp-launcher.exe"),
                  LAUNCHER
              );
-@@ -881,6 +903,7 @@ mod tests {
+@@ -881,6 +907,7 @@ mod tests {
          assert!(check_runner_names(game, Some(alias)).is_err());
          assert!(check_runner_names(alias, Some(launcher)).is_err());
          assert!(check_runner_names(launcher, None).is_err());
@@ -1699,10 +2200,10 @@ index 0000000..ac9d5f8
 +}
 diff --git a/launcher/src-tauri/src/emotes.rs b/launcher/src-tauri/src/emotes.rs
 new file mode 100644
-index 0000000..ffb637c
+index 0000000..223d023
 --- /dev/null
 +++ b/launcher/src-tauri/src/emotes.rs
-@@ -0,0 +1,422 @@
+@@ -0,0 +1,429 @@
 +//! Arak Bali Launcher: optional VI Emotes (emote wheel), on VISE.
 +//!
 +//! VI Emotes (skicarver522/VI-Emotes, MIT code) needs VISE (letilav0/VISE,
@@ -1784,6 +2285,13 @@ index 0000000..ffb637c
 +        None if path.exists() => fs::remove_file(&path).with_context(|| format!("Removing {}", path.display())),
 +        None => Ok(()),
 +    }
++}
++
++/// Every file VI Emotes put beside vodka.exe, for **Clean install** to size.
++pub(crate) fn installed_files(data_dir: &Path) -> Vec<PathBuf> {
++    read_state(&data_dir.join(STATE_DIR))
++        .map(|state| state.files.keys().map(|rel| state.root.join(rel)).collect())
++        .unwrap_or_default()
 +}
 +
 +/// Whether VISE is in `root` (its core beside vodka.exe).
@@ -2127,10 +2635,10 @@ index 0000000..ffb637c
 +}
 diff --git a/launcher/src-tauri/src/kerosene.rs b/launcher/src-tauri/src/kerosene.rs
 new file mode 100644
-index 0000000..08f08ea
+index 0000000..e615b33
 --- /dev/null
 +++ b/launcher/src-tauri/src/kerosene.rs
-@@ -0,0 +1,399 @@
+@@ -0,0 +1,404 @@
 +//! Arak Bali Launcher: optional Kerosene trainer (story-mode mod menu).
 +//!
 +//! `trainer/kerosene/` beside the launcher holds the official, unmodified
@@ -2190,6 +2698,11 @@ index 0000000..08f08ea
 +    if let Err(error) = result {
 +        note(format!("Kerosene trainer: {error:#}"));
 +    }
++}
++
++/// The files this launcher installed, for **Clean install** to size.
++pub(crate) fn installed_files(root: &Path) -> Vec<PathBuf> {
++    read_manifest(root).keys().filter(|rel| safe_relative(rel)).map(|rel| root.join(rel)).collect()
 +}
 +
 +fn sha256(path: &Path) -> Result<String> {
@@ -2531,10 +3044,10 @@ index 0000000..08f08ea
 +    }
 +}
 diff --git a/launcher/src-tauri/src/main.rs b/launcher/src-tauri/src/main.rs
-index ca1d272..0dceae0 100644
+index ca1d272..8f2e43c 100644
 --- a/launcher/src-tauri/src/main.rs
 +++ b/launcher/src-tauri/src/main.rs
-@@ -6,6 +6,10 @@ mod budget;
+@@ -6,6 +6,11 @@ mod budget;
  mod config;
  mod cpu;
  mod diagnostics;
@@ -2542,10 +3055,24 @@ index ca1d272..0dceae0 100644
 +mod kerosene;
 +mod truekeys;
 +mod emotes;
++mod clean;
  mod first_run;
  mod hardware;
  mod instance;
-@@ -730,11 +734,8 @@ async fn install_update(
+@@ -694,9 +699,10 @@ async fn import_runtime(
+ }
+ 
+ #[tauri::command]
+-async fn check_update() -> Reply<updater::UpdateInfo> {
++async fn check_update(state: State<'_, Launcher>) -> Reply<updater::UpdateInfo> {
+     platform::authorize_update()?;
+-    async_runtime::spawn_blocking(|| reply(updater::check()))
++    let base = state.base.clone();
++    async_runtime::spawn_blocking(move || reply(updater::check(updater::offers_prereleases(&base))))
+         .await
+         .map_err(|error| error.to_string())?
+ }
+@@ -730,11 +736,8 @@ async fn install_update(
  /// Community links the launcher may open. Only these fixed URLs are accepted.
  const COMMUNITY_LINKS: &[(&str, &str)] = &[
      ("sdk-license", "https://learn.microsoft.com/legal/windows-sdk/license"),
@@ -2558,7 +3085,7 @@ index ca1d272..0dceae0 100644
      ("larpcity-releases", "https://github.com/larpcity/larp/releases"),
      ("nvidia-driver", "https://www.nvidia.com/en-us/geforce/drivers/"),
      ("virage", "https://github.com/VIrage-bench/VIrage"),
-@@ -887,6 +888,12 @@ fn open_directory(path: &Path) -> Result<()> {
+@@ -887,6 +890,12 @@ fn open_directory(path: &Path) -> Result<()> {
      platform::open(path.as_os_str())
  }
  
@@ -2571,11 +3098,16 @@ index ca1d272..0dceae0 100644
  #[tauri::command]
  fn open_logs(state: State<'_, Launcher>) -> Reply<()> {
      let logs = state.base.join("logs");
-@@ -1044,6 +1051,7 @@ fn main() {
+@@ -1044,6 +1053,12 @@ fn main() {
              previous_releases,
              install_update,
              open_logs,
 +            open_truekeys_editor,
++            clean::clean_sizes,
++            clean::clean_cache,
++            clean::clean_install,
++            clean::clean_restart,
++            clean::clean_open_backup,
              open_cache,
              list_mods,
              check_mods_dir,
@@ -2745,6 +3277,149 @@ index 1a680c7..ba35b47 100644
      ] {
          fields.remove(local_key);
      }
+diff --git a/launcher/src-tauri/src/save_import.rs b/launcher/src-tauri/src/save_import.rs
+index 1d9fc83..e7cdbaa 100644
+--- a/launcher/src-tauri/src/save_import.rs
++++ b/launcher/src-tauri/src/save_import.rs
+@@ -22,6 +22,7 @@ use serde::{Deserialize, Serialize};
+ 
+ mod backup;
+ pub(crate) mod commands;
++pub(crate) mod export;
+ pub(crate) use backup::before_update;
+ 
+ const IMPORT_BUSY: &str = "Stop the current operation before importing saves.";
+diff --git a/launcher/src-tauri/src/save_import/export.rs b/launcher/src-tauri/src/save_import/export.rs
+new file mode 100644
+index 0000000..e6f62ed
+--- /dev/null
++++ b/launcher/src-tauri/src/save_import/export.rs
+@@ -0,0 +1,125 @@
++//! Arak Bali Launcher: a verified copy of all saves outside the data folder,
++//! made before a clean install deletes anything. The copy keeps the layout of
++//! a data folder (`<title>/saves`), so **Saves** can import it again.
++use super::*;
++use sha2::{Digest, Sha256};
++
++#[derive(Debug, Clone, Serialize)]
++#[serde(rename_all = "camelCase")]
++pub(crate) struct Exported {
++    pub(crate) path: PathBuf,
++    pub(crate) slots: usize,
++}
++
++/// Symbolic links and, on Windows, any other reparse point such as a junction.
++pub(crate) fn is_link(meta: &fs::Metadata) -> bool {
++    linked(meta)
++}
++
++type Contents = BTreeMap<PathBuf, (u64, String)>;
++
++fn contents(root: &Path) -> Result<Contents> {
++    let mut found = Contents::new();
++    let mut pending = vec![root.to_owned()];
++    while let Some(dir) = pending.pop() {
++        for entry in fs::read_dir(&dir).with_context(|| format!("Reading {}", dir.display()))? {
++            let entry = entry?;
++            let path = entry.path();
++            let meta = entry.metadata()?;
++            ensure!(!linked(&meta), "Unexpected link at {}", path.display());
++            if meta.is_dir() {
++                pending.push(path);
++                continue;
++            }
++            let mut file = fs::File::open(&path).with_context(|| format!("Opening {}", path.display()))?;
++            let mut hash = Sha256::new();
++            let size = io::copy(&mut file, &mut hash)?;
++            found.insert(path.strip_prefix(root)?.to_owned(), (size, format!("{:x}", hash.finalize())));
++        }
++    }
++    Ok(found)
++}
++
++/// Copies every save to a new folder in `parent` and compares the copy with
++/// the original byte for byte. `None` when there are no saves. A failed or
++/// different copy is an error, and leaves no folder behind.
++pub(crate) fn export(data_dir: &Path, parent: &Path, date: &str) -> Result<Option<Exported>> {
++    ensure!(
++        date.len() == 10
++            && date.bytes().enumerate().all(|(i, b)| if matches!(i, 4 | 7) { b == b'-' } else { b.is_ascii_digit() }),
++        "Invalid backup date"
++    );
++    let saves = data_dir.join(TITLE).join("saves");
++    if !regular_directory(&saves)? {
++        return Ok(None);
++    }
++    let original = contents(&saves)?;
++    if original.is_empty() {
++        return Ok(None);
++    }
++    ensure!(
++        !parent.starts_with(&saves),
++        "The backup folder is inside the saves folder: {}",
++        parent.display()
++    );
++    fs::create_dir_all(parent).with_context(|| format!("Creating {}", parent.display()))?;
++    let staging = tempfile::tempdir_in(parent)
++        .with_context(|| format!("Creating a backup folder in {}", parent.display()))?;
++    let title = staging.path().join(TITLE);
++    fs::create_dir(&title)?;
++    copy_tree(&saves, &title.join("saves")).context("Backing up your saves")?;
++    ensure!(
++        contents(&title.join("saves"))? == original && contents(&saves)? == original,
++        "The save backup does not match your saves"
++    );
++    let base = format!("Arak Bali Backup {date}");
++    let path = (1..1000)
++        .map(|n| parent.join(if n == 1 { base.clone() } else { format!("{base} ({n})") }))
++        .find(|path| fs::symlink_metadata(path).is_err_and(|e| e.kind() == io::ErrorKind::NotFound))
++        .context("Too many backups for one day")?;
++    fs::rename(staging.path(), &path).with_context(|| format!("Creating {}", path.display()))?;
++    Ok(Some(Exported { slots: story_slots(&saves).0, path }))
++}
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++
++    fn save(data: &Path, slot: &str, body: &str) {
++        let dir = data.join(TITLE).join("saves/user/title").join(slot);
++        fs::create_dir_all(&dir).unwrap();
++        fs::write(dir.join("0"), body).unwrap();
++    }
++
++    #[test]
++    fn exports_a_complete_copy_that_the_importer_accepts() {
++        let temp = tempfile::tempdir().unwrap();
++        let (data, down) = (temp.path().join("data"), temp.path().join("Downloads"));
++        save(&data, "SARC0001", "one");
++        save(&data, "SARC0002", "two");
++        let first = export(&data, &down, "2026-12-22").unwrap().unwrap();
++        assert_eq!(first.path, down.join("Arak Bali Backup 2026-12-22"));
++        let saves = first.path.join(TITLE).join("saves");
++        assert_eq!(contents(&saves).unwrap(), contents(&data.join(TITLE).join("saves")).unwrap());
++        assert!(separate_source(&first.path, &data).is_ok());
++        // A second one the same day never replaces the first.
++        let second = export(&data, &down, "2026-12-22").unwrap().unwrap();
++        assert_eq!(second.path, down.join("Arak Bali Backup 2026-12-22 (2)"));
++        assert_eq!(fs::read_dir(&down).unwrap().count(), 2);
++    }
++
++    #[test]
++    fn no_saves_is_not_a_backup_and_a_bad_target_is_an_error() {
++        let temp = tempfile::tempdir().unwrap();
++        let data = temp.path().join("data");
++        assert!(export(&data, temp.path(), "2026-12-22").unwrap().is_none());
++        fs::create_dir_all(data.join(TITLE).join("saves")).unwrap();
++        assert!(export(&data, temp.path(), "2026-12-22").unwrap().is_none());
++        save(&data, "SARC0001", "one");
++        let file = temp.path().join("file");
++        fs::write(&file, b"").unwrap();
++        assert!(export(&data, &file, "2026-12-22").is_err());
++        assert!(export(&data, temp.path(), "../../../xx").is_err());
++        assert!(export(&data, &data.join(TITLE).join("saves"), "2026-12-22").is_err());
++    }
++}
 diff --git a/launcher/src-tauri/src/shortcut.rs b/launcher/src-tauri/src/shortcut.rs
 index 4251a4c..38469c0 100644
 --- a/launcher/src-tauri/src/shortcut.rs
@@ -2759,10 +3434,18 @@ index 4251a4c..38469c0 100644
          fs::write(&exe, b"fixture").unwrap();
          (desktop, exe)
 diff --git a/launcher/src-tauri/src/tests_contract.rs b/launcher/src-tauri/src/tests_contract.rs
-index 39f41c0..ea2a0f6 100644
+index 39f41c0..ac05f14 100644
 --- a/launcher/src-tauri/src/tests_contract.rs
 +++ b/launcher/src-tauri/src/tests_contract.rs
-@@ -91,7 +91,8 @@ fn empty_config_has_the_windows_wire_defaults() {
+@@ -74,6 +74,7 @@ fn empty_config_has_the_windows_wire_defaults() {
+         "rainFixDefaultV090": true,
+         "language": "auto",
+         "rememberWindowState": true,
++        "prereleases": false,
+         "theme": {"preset": "ember", "colors": {}},
+         "paths": {
+             "gameDir": "", "larpExe": "", "dataDir": "", "cacheDir": "",
+@@ -91,7 +92,8 @@ fn empty_config_has_the_windows_wire_defaults() {
              "weatherFix": false, "rainFix": true, "gpuCrashDiagnostics": false,
              "dsInput": "auto", "dsTriggers": true, "dsTriggerStrength": "strong",
              "dsLightbar": "dynamic", "dsHaptics": true, "dstorageCacheGb": null,
@@ -2772,7 +3455,7 @@ index 39f41c0..ea2a0f6 100644
          }
      }"#,
      )
-@@ -325,7 +326,7 @@ fn path_picker_contract_validates_type_extension_and_writable_ancestors() {
+@@ -325,7 +327,7 @@ fn path_picker_contract_validates_type_extension_and_writable_ancestors() {
          GAME_EXE,
          "custom.EXE",
          "larp-launcher.exe",
@@ -2781,7 +3464,7 @@ index 39f41c0..ea2a0f6 100644
          "file.INI",
          "file.DLL",
      ] {
-@@ -389,7 +390,7 @@ fn path_picker_contract_validates_type_extension_and_writable_ancestors() {
+@@ -389,7 +391,7 @@ fn path_picker_contract_validates_type_extension_and_writable_ancestors() {
      }
      for name in [
          "larp-launcher.exe",
@@ -3055,7 +3738,7 @@ index 0000000..c0adcf2
 +    }
 +}
 diff --git a/launcher/src-tauri/src/updater.rs b/launcher/src-tauri/src/updater.rs
-index 66d8858..5cea183 100644
+index 66d8858..6d9f257 100644
 --- a/launcher/src-tauri/src/updater.rs
 +++ b/launcher/src-tauri/src/updater.rs
 @@ -21,7 +21,7 @@ mod history;
@@ -3167,16 +3850,33 @@ index 66d8858..5cea183 100644
          .build()
          .context("Creating HTTP client for updater")
  }
-@@ -367,7 +346,7 @@ pub fn check() -> Result<UpdateInfo> {
-     match check_source(Source::GitHub) {
+@@ -363,16 +342,20 @@ fn append_suffix(path: &Path, suffix: &str) -> PathBuf {
+ }
+ 
+ /// The latest release, from GitHub or, when GitHub fails, from the mirror.
+-pub fn check() -> Result<UpdateInfo> {
+-    match check_source(Source::GitHub) {
++/// With `prereleases`, the newest of stable releases and pre-releases.
++pub fn check(prereleases: bool) -> Result<UpdateInfo> {
++    match check_source(Source::GitHub, prereleases) {
          Ok(info) => Ok(info),
-         Err(github) => check_source(Source::Mirror).map_err(|mirror| {
+-        Err(github) => check_source(Source::Mirror).map_err(|mirror| {
 -            anyhow!("Could not check for updates. GitHub: {github:#}. git.gtahub.st: {mirror:#}")
++        Err(github) => check_source(Source::Mirror, prereleases).map_err(|mirror| {
 +            anyhow!("Could not check for updates. GitHub: {github:#}. Retry: {mirror:#}")
          }),
      }
  }
-@@ -429,7 +408,7 @@ fn download_verified_zip(
+ 
+-fn check_source(source: Source) -> Result<UpdateInfo> {
++fn check_source(source: Source, prereleases: bool) -> Result<UpdateInfo> {
++    if prereleases {
++        return history::newest(source);
++    }
+     history::release(source, None)
+ }
+ 
+@@ -429,7 +412,7 @@ fn download_verified_zip(
      let asset_url = info
          .asset_url
          .as_deref()
@@ -3185,7 +3885,7 @@ index 66d8858..5cea183 100644
      ensure!(
          allowed_update_url(asset_url),
          "Refusing download from an unknown host"
-@@ -470,7 +449,7 @@ fn download_verified_zip(
+@@ -470,7 +453,7 @@ fn download_verified_zip(
          info.asset_size,
      );
      let mut response = retry_interrupted_get(|| client.get(asset_url).send())
@@ -3194,7 +3894,7 @@ index 66d8858..5cea183 100644
      ensure!(
          response.status().is_success(),
          "Update download returned HTTP {}",
-@@ -593,7 +572,7 @@ fn allowed_release_entry(raw: &str) -> Option<PathBuf> {
+@@ -593,7 +576,7 @@ fn allowed_release_entry(raw: &str) -> Option<PathBuf> {
      let second = iter.next();
      match (first, second) {
          (
@@ -3203,7 +3903,7 @@ index 66d8858..5cea183 100644
              | "CHANGELOG.md",
              None,
          ) => Some(clean),
-@@ -604,6 +583,53 @@ fn allowed_release_entry(raw: &str) -> Option<PathBuf> {
+@@ -604,6 +587,53 @@ fn allowed_release_entry(raw: &str) -> Option<PathBuf> {
              Some(clean)
          }
          ("scripts", Some(file)) if file.as_os_str() == "get-runtimes.ps1" && iter.next().is_none() => Some(clean),
@@ -3257,7 +3957,7 @@ index 66d8858..5cea183 100644
          ("licenses", Some(file)) if iter.next().is_none() && matches!(
              file.as_os_str().to_str()?,
              "Archivo-OFL.txt" | "D3D12MA-LICENSE.txt" | "D3D12MA-NOTICES.txt"
-@@ -884,7 +910,7 @@ fn download_with_fallback<T>(
+@@ -884,18 +914,23 @@ fn download_with_fallback<T>(
                  ..info
              };
              let package = download(&github)
@@ -3266,7 +3966,24 @@ index 66d8858..5cea183 100644
              Ok((github, package))
          }
          Err(error) => Err(error),
-@@ -970,7 +996,7 @@ mod tests {
+     }
+ }
+ 
++/// The saved **Pre-releases** choice. Unreadable settings mean stable only.
++pub fn offers_prereleases(base: &Path) -> bool {
++    matches!(crate::config::Config::read_saved(base), Ok(Some(config)) if config.prereleases)
++}
++
+ /// Resolve the selected tag again. Only the official release hosts determine what to install.
+ pub fn install_and_restart(app: &AppHandle, base: &Path, core_exe: &Path, version: Option<&str>) -> Result<UpdateInfo> {
+     let info = match version {
+         Some(tag) => history::rollback(tag)?,
+-        None => check()?,
++        None => check(offers_prereleases(base))?,
+     };
+     if version.is_none() && !info.update_available {
+         bail!("VODKA v{} is already up to date", info.current_version);
+@@ -970,7 +1005,7 @@ mod tests {
              if attempts.len() == 1 {
                  return Err(std::io::Error::from(std::io::ErrorKind::TimedOut).into());
              }
@@ -3275,7 +3992,7 @@ index 66d8858..5cea183 100644
              assert_eq!(info.asset_url, Some(format!("{base}/{ASSET_NAME}")));
              assert_eq!(info.checksums_url, Some(format!("{base}/{CHECKSUMS_NAME}")));
              assert!(allowed_update_url(info.asset_url.as_deref().unwrap()));
-@@ -979,9 +1005,9 @@ mod tests {
+@@ -979,9 +1014,9 @@ mod tests {
              Ok(())
          })
          .unwrap();
@@ -3287,7 +4004,7 @@ index 66d8858..5cea183 100644
          assert_eq!(info.latest_version, "0.7.7");
          assert_eq!(info.notes, "notes");
      }
-@@ -1087,7 +1113,7 @@ mod tests {
+@@ -1087,7 +1122,7 @@ mod tests {
      #[test]
      fn cleanup_leaves_unrelated_backups_and_runners_untouched() {
          let folder = tempfile::tempdir().unwrap();
@@ -3296,7 +4013,7 @@ index 66d8858..5cea183 100644
          let runner = b"MZ...VODKA-BUILD-ID:123456789abc-20261212000000;";
          for data in [b"manual backup".as_slice(), runner.as_slice()] {
              fs::write(&old, data).unwrap();
-@@ -1154,11 +1180,46 @@ mod tests {
+@@ -1154,11 +1189,46 @@ mod tests {
          assert!(allowed_release_entry("licenses/unknown.txt").is_none());
      }
  
@@ -3344,7 +4061,7 @@ index 66d8858..5cea183 100644
              "scripts/get-runtimes.ps1:stream",
              "scripts./get-runtimes.ps1",
              "scripts/get-runtimes.ps1.",
-@@ -1181,7 +1242,7 @@ mod tests {
+@@ -1181,7 +1251,7 @@ mod tests {
  
      fn update_package() -> install::Package {
          let mut zip = zip::ZipWriter::new(tempfile::tempfile().unwrap());
@@ -3353,7 +4070,7 @@ index 66d8858..5cea183 100644
              zip.start_file(name, SimpleFileOptions::default()).unwrap();
              zip.write_all(b"replacement").unwrap();
          }
-@@ -1232,7 +1293,7 @@ mod tests {
+@@ -1232,7 +1302,7 @@ mod tests {
          fs::create_dir(&runner).unwrap();
          assert!(target.root().is_err());
          assert_eq!(fs::read(&current).unwrap(), b"launcher");
@@ -3362,7 +4079,7 @@ index 66d8858..5cea183 100644
      }
  
      #[test]
-@@ -1281,7 +1342,7 @@ mod tests {
+@@ -1281,7 +1351,7 @@ mod tests {
                  Ok(())
              }).unwrap();
              assert_eq!(fs::read(base.join("vodka.exe")).unwrap(), b"replacement");
@@ -3371,7 +4088,7 @@ index 66d8858..5cea183 100644
              assert!(!base.join("launcher-config.json").exists());
          }
      }
-@@ -1295,7 +1356,7 @@ mod tests {
+@@ -1295,7 +1365,7 @@ mod tests {
              let config = base.join("launcher-config.json");
              let runner = base.join("separate/larp.exe");
              let core = runner.with_file_name("vodka.exe");
@@ -3380,7 +4097,7 @@ index 66d8858..5cea183 100644
              fs::create_dir(base.join("separate")).unwrap();
              fs::write(&runner, b"legacy").unwrap();
              fs::write(&current, b"portable").unwrap();
-@@ -1404,11 +1465,11 @@ mod tests {
+@@ -1404,11 +1474,11 @@ mod tests {
      #[test]
      fn parses_sha256sums_lines() {
          let hash = "6d8e088e9e26c112fccf49f4655b974637f537947412da59fe8942ec71a720ae";
@@ -3395,7 +4112,7 @@ index 66d8858..5cea183 100644
      }
  
      #[test]
-@@ -1430,7 +1491,7 @@ mod tests {
+@@ -1430,7 +1500,7 @@ mod tests {
              writer.start_file("README.md", options).unwrap();
              writer.write_all(b"update").unwrap();
              if let Some(bytes) = launcher {
@@ -3404,7 +4121,7 @@ index 66d8858..5cea183 100644
                  writer.write_all(bytes.as_bytes()).unwrap();
              }
              if let Some(bytes) = core {
-@@ -1453,7 +1514,7 @@ mod tests {
+@@ -1453,7 +1523,7 @@ mod tests {
              SimpleFileOptions::default().compression_method(zip::CompressionMethod::Stored);
          for name in [
              "vodka.exe",
@@ -3413,7 +4130,7 @@ index 66d8858..5cea183 100644
              "scripts/get-runtimes.ps1",
          ] {
              writer.start_file(name, options).unwrap();
-@@ -1530,13 +1591,13 @@ mod tests {
+@@ -1530,13 +1600,13 @@ mod tests {
      fn future_sidecars_install_roll_back_and_retire_with_the_incoming_pack() {
          let temp = tempfile::tempdir().unwrap();
          let root = temp.path();
@@ -3429,7 +4146,7 @@ index 66d8858..5cea183 100644
                  .into_iter()
                  .chain(include.then_some(sidecar))
              {
-@@ -1579,7 +1640,7 @@ mod tests {
+@@ -1579,7 +1649,7 @@ mod tests {
              crate::pcsetup::SHADOW_OD,
              ".shader-pack-version",
          ];
@@ -3438,7 +4155,7 @@ index 66d8858..5cea183 100644
          let new = "2dc364df5d3278b8.compute.dxil";
          for name in stale.into_iter().chain([new, "custom.dxil", "notes.txt"]) {
              fs::write(dir.join(name), name).unwrap();
-@@ -1588,7 +1649,7 @@ mod tests {
+@@ -1588,7 +1658,7 @@ mod tests {
          fs::write(root.join("vodka.exe"), b"original core").unwrap();
          let attempt = |fail: bool| {
              let mut zip = zip::ZipWriter::new(tempfile::tempfile().unwrap());
@@ -3447,7 +4164,7 @@ index 66d8858..5cea183 100644
                  zip.start_file(name, SimpleFileOptions::default()).unwrap();
                  zip.write_all(b"new").unwrap();
              }
-@@ -1633,7 +1694,7 @@ mod tests {
+@@ -1633,7 +1703,7 @@ mod tests {
                  zip.write_all(name.as_bytes()).unwrap();
              };
              add("vodka.exe");
@@ -3456,7 +4173,7 @@ index 66d8858..5cea183 100644
              add(&format!("{stem}.dxil"));
              if promoted {
                  for name in &sidecars {
-@@ -1648,7 +1709,7 @@ mod tests {
+@@ -1648,7 +1718,7 @@ mod tests {
          for name in &sidecars {
              assert_eq!(fs::read(root.join(name)).unwrap(), name.as_bytes());
          }
@@ -3465,7 +4182,7 @@ index 66d8858..5cea183 100644
          fs::write(&current, b"running launcher").unwrap();
          let failed = install::apply(package(false), root, Some(&current), |_| {
              assert!(sidecars.iter().all(|name| !root.join(name).exists()));
-@@ -1685,7 +1746,7 @@ mod tests {
+@@ -1685,7 +1755,7 @@ mod tests {
              let opts = SimpleFileOptions::default();
              zw.start_file("vodka.exe", opts).unwrap();
              zw.write_all(b"NEW-VODKA-CORE").unwrap();
@@ -3474,7 +4191,7 @@ index 66d8858..5cea183 100644
              zw.write_all(b"NEW-LAUNCHER").unwrap();
              zw.start_file("shader-replace/0123456789abcdef.pixel.dxil", opts)
                  .unwrap();
-@@ -1721,17 +1782,17 @@ mod tests {
+@@ -1721,17 +1791,17 @@ mod tests {
      #[test]
      fn allowed_github_hosts_rejects_untrusted_urls() {
          assert!(allowed_update_url(
@@ -3496,7 +4213,7 @@ index 66d8858..5cea183 100644
      }
  
      fn url(value: &str) -> Url {
-@@ -1739,83 +1800,21 @@ mod tests {
+@@ -1739,83 +1809,21 @@ mod tests {
      }
  
      #[test]
@@ -3590,20 +4307,90 @@ index 66d8858..5cea183 100644
      }
  
      #[test]
-@@ -1846,7 +1845,7 @@ mod tests {
+@@ -1845,8 +1853,8 @@ mod tests {
+     #[test]
      #[ignore]
      fn mirror_release_is_usable() {
-         let info = check_source(Source::Mirror).expect("mirror answers");
+-        let info = check_source(Source::Mirror).expect("mirror answers");
 -        assert_eq!(info.source, "git.gtahub.st");
++        let info = check_source(Source::Mirror, false).expect("mirror answers");
 +        assert_eq!(info.source, "GitHub (retry)");
          assert!(info.asset_url.as_deref().is_some_and(allowed_update_url));
          assert!(info.checksums_url.as_deref().is_some_and(allowed_update_url));
          println!("mirror latest v{} {:?}", info.latest_version, info.asset_url);
 diff --git a/launcher/src-tauri/src/updater/history.rs b/launcher/src-tauri/src/updater/history.rs
-index bdeedf8..209ee17 100644
+index bdeedf8..7108836 100644
 --- a/launcher/src-tauri/src/updater/history.rs
 +++ b/launcher/src-tauri/src/updater/history.rs
-@@ -147,7 +147,7 @@ fn eligible(source: Source, releases: Vec<GitHubRelease>) -> Vec<UpdateInfo> {
+@@ -10,6 +10,15 @@ pub(super) fn stable(tag: &str) -> Option<SemVer> {
+     (tag == format!("v{}.{}.{}", version.major, version.minor, version.patch)).then_some(version)
+ }
+ 
++/// A pre-release tag as VODKA writes it, such as `v0.9.0-rc.4`.
++fn candidate(tag: &str) -> Option<SemVer> {
++    let version = parse_semver(tag)?;
++    (!version.pre.is_empty()
++        && version.pre.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b, b'.' | b'-'))
++        && tag == format!("v{}.{}.{}-{}", version.major, version.minor, version.patch, version.pre))
++    .then_some(version)
++}
++
+ fn rollback_version(tag: &str) -> Result<SemVer> {
+     let version = stable(tag).context("Choose a stable release tag such as v0.6.2")?;
+     ensure!(
+@@ -56,10 +65,9 @@ fn fetch<T: DeserializeOwned>(source: Source, suffix: &str) -> Result<T> {
+ 
+ fn info(source: Source, release: GitHubRelease, requested: Option<&str>) -> Result<UpdateInfo> {
+     let tag = release.tag_name.as_str();
+-    ensure!(
+-        !release.draft && !release.prerelease && stable(tag).is_some(),
+-        "Expected a stable release"
+-    );
++    // The tag and GitHub's own mark must agree on which kind it is.
++    let expected = if release.prerelease { candidate(tag) } else { stable(tag) };
++    ensure!(!release.draft && expected.is_some(), "Expected a stable release or a pre-release");
+     if let Some(expected) = requested {
+         ensure!(
+             tag == expected,
+@@ -115,7 +123,7 @@ fn info(source: Source, release: GitHubRelease, requested: Option<&str>) -> Resu
+ pub(super) fn release(source: Source, tag: Option<&str>) -> Result<UpdateInfo> {
+     let suffix = match tag {
+         Some(tag) => {
+-            ensure!(stable(tag).is_some(), "Invalid release tag");
++            ensure!(stable(tag).or_else(|| candidate(tag)).is_some(), "Invalid release tag");
+             format!("/tags/{tag}")
+         }
+         None => "/latest".to_owned(),
+@@ -123,6 +131,28 @@ pub(super) fn release(source: Source, tag: Option<&str>) -> Result<UpdateInfo> {
+     info(source, fetch(source, &suffix)?, tag)
+ }
+ 
++/// The highest version among recent stable releases and pre-releases. One that
++/// is still being published (files missing) is passed over for the next.
++fn highest(source: Source, releases: Vec<GitHubRelease>) -> Result<UpdateInfo> {
++    let mut found: Vec<(SemVer, GitHubRelease)> = releases
++        .into_iter()
++        .filter(|r| !r.draft)
++        .filter_map(|r| {
++            let version = if r.prerelease { candidate(&r.tag_name) } else { stable(&r.tag_name) };
++            version.map(|version| (version, r))
++        })
++        .collect();
++    found.sort_by(|a, b| b.0.cmp(&a.0));
++    found
++        .into_iter()
++        .find_map(|(_, release)| info(source, release, None).ok())
++        .context("No usable release found")
++}
++
++pub(super) fn newest(source: Source) -> Result<UpdateInfo> {
++    highest(source, fetch(source, "?per_page=30")?)
++}
++
+ pub(super) fn rollback(tag: &str) -> Result<UpdateInfo> {
+     rollback_version(tag)?;
+     release(Source::GitHub, Some(tag)).or_else(|github| {
+@@ -147,7 +177,7 @@ fn eligible(source: Source, releases: Vec<GitHubRelease>) -> Vec<UpdateInfo> {
  fn list(source: Source) -> Result<Vec<UpdateInfo>> {
      let suffix = match source {
          Source::GitHub => "?per_page=100",
@@ -3612,7 +4399,37 @@ index bdeedf8..209ee17 100644
      };
      Ok(eligible(source, fetch(source, suffix)?))
  }
-@@ -289,10 +289,9 @@ mod tests {
+@@ -282,6 +312,29 @@ mod tests {
+         );
+     }
+ 
++    #[test]
++    fn prereleases_join_only_when_asked_and_a_stable_release_still_wins() {
++        let source = Source::GitHub;
++        let pre = |tag: &str| GitHubRelease { prerelease: true, ..fixture(source, tag) };
++        let pick = |input| highest(source, input).map(|i| i.latest_version);
++        assert_eq!(
++            pick(vec![fixture(source, "v0.8.1"), pre("v0.9.0-rc.2"), pre("v0.9.0-rc.10"), pre("v0.9.0-rc.4")]).unwrap(),
++            "0.9.0-rc.10"
++        );
++        assert_eq!(pick(vec![pre("v0.9.0-rc.4"), fixture(source, "v0.9.0")]).unwrap(), "0.9.0");
++        // Still uploading, a draft, or a tag and mark that disagree: the next one.
++        let mut partial = pre("v0.9.0-rc.5");
++        partial.assets.pop();
++        let draft = GitHubRelease { draft: true, ..pre("v0.9.0-rc.6") };
++        let odd = [fixture(source, "v0.9.0-rc.7"), pre("v0.9.9"), pre("v0.9.0-rc.8+x"), pre("v0.9.0-rc.9/../x")];
++        let mut input = vec![partial, draft, pre("v0.9.0-rc.4")];
++        input.extend(odd);
++        assert_eq!(pick(input).unwrap(), "0.9.0-rc.4");
++        assert!(pick(vec![]).is_err());
++        // The rollback list stays stable only.
++        assert!(eligible(source, vec![pre("v0.5.0-rc.1")]).is_empty());
++    }
++
+     #[test]
+     fn mirror_must_match_requested_tag_and_all_urls() {
+         let mirror = Source::Mirror;
+@@ -289,10 +342,9 @@ mod tests {
          assert!(info(mirror, fixture(mirror, tag), Some(tag)).is_ok());
          assert!(info(mirror, fixture(mirror, tag), Some("v0.5.1")).is_err());
          let mut bad = fixture(mirror, tag);
@@ -3626,7 +4443,7 @@ index bdeedf8..209ee17 100644
          assert!(info(mirror, bad, Some(tag)).is_err());
          let mut dup = fixture(mirror, tag);
          dup.assets.push(fixture(mirror, tag).assets.remove(0));
-@@ -321,7 +320,7 @@ mod tests {
+@@ -321,7 +373,7 @@ mod tests {
          for nullable in [false, true] {
              let mut json = serde_json::json!({
                  "tag_name":"v0.5.0", "draft":false, "prerelease":false,
@@ -3812,6 +4629,229 @@ index 917efdf..43e9990 100644
 +.boot-splash.is-playing .dawn-gate{transform-box:fill-box;animation:dawn-open 248ms 45ms cubic-bezier(.27,.03,.2,1) backwards}
  }
 \ No newline at end of file
+diff --git a/launcher/src/clean-install.css b/launcher/src/clean-install.css
+new file mode 100644
+index 0000000..de9edac
+--- /dev/null
++++ b/launcher/src/clean-install.css
+@@ -0,0 +1,26 @@
++/* Arak Bali Launcher: System → Clean install. */
++.clean-row { display: flex; align-items: center; justify-content: space-between; gap: 24px; padding-block: 13px; }
++.clean-row p { max-width: 60ch; color: var(--fg-muted); font-size: 14px; line-height: 1.5; }
++.clean-buttons { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
++.clean-dialog { width: min(620px, 92vw); }
++.clean-list { margin-top: 14px; border: 1px solid var(--line); border-radius: var(--radius-md); }
++.clean-item { display: grid; grid-template-columns: 18px 1fr auto; gap: 12px; padding: 10px 14px; cursor: pointer; }
++.clean-item + .clean-item { border-top: 1px solid var(--line); }
++.clean-item input { width: 16px; height: 16px; margin: 3px 0 0; accent-color: var(--accent); }
++.clean-item b { display: block; font-size: 14px; font-weight: 600; }
++.clean-item small, .clean-item em { color: var(--fg-muted); font-size: 13px; font-style: normal; }
++.clean-item:has(input:disabled) { cursor: default; opacity: 0.6; }
++.clean-box { margin-top: 12px; padding: 10px 14px; border: 1px solid var(--line); border-inline-start: 3px solid var(--ok); border-radius: var(--radius-md); }
++.clean-box.warn { border-inline-start-color: var(--warn); }
++.clean-box[hidden], .clean-box [hidden] { display: none; }
++.clean-dialog .clean-box p { margin: 0; }
++.clean-dialog .clean-box p + p { margin-top: 4px; }
++.clean-dialog .clean-box .save-path { color: var(--fg-muted); font-size: 12px; }
++.clean-type { display: flex; align-items: center; gap: 12px; margin-top: 14px; font-size: 14px; }
++.clean-type .input { width: 140px; border: 1px solid var(--line-strong, var(--line)); }
++.clean-dialog .clean-error:empty { display: none; }
++.clean-dialog .clean-error { color: var(--danger); }
++
++.prerelease-option { display: flex; flex: none; align-items: center; gap: 8px; color: var(--fg-muted); font: 500 13px/1.35 var(--font-sans); white-space: nowrap; cursor: pointer; }
++.prerelease-option input { width: 16px; height: 16px; margin: 0; accent-color: var(--accent); }
++.prerelease-option:has(input:disabled) { cursor: default; }
+diff --git a/launcher/src/clean-install.ts b/launcher/src/clean-install.ts
+new file mode 100644
+index 0000000..593940d
+--- /dev/null
++++ b/launcher/src/clean-install.ts
+@@ -0,0 +1,185 @@
++// Arak Bali Launcher: System → Clean install. The backend backs up and verifies
++// saves before the first deletion (src-tauri/src/clean.rs).
++import { currentSaves, type CurrentSaves } from './api/saves'
++import { backendText } from './backend-text'
++import { confirmAction } from './confirm'
++import { setNotice } from './feedback'
++import { t } from './i18n'
++import { flushPendingWrites } from './flush'
++import { saveDate, slotCount } from './pages/saves/confirm'
++import { formatBytes, isBusyProcess, tx } from './render'
++import { state } from './state'
++import { esc } from './ui'
++import { invoke } from '@tauri-apps/api/core'
++import './clean-install.css'
++
++type CleanItem = 'cache' | 'settings' | 'mods' | 'logs' | 'saves'
++type CleanSizes = Record<CleanItem, number> & { backupDir: string }
++interface CleanOutcome {
++  freed: number
++  backup: { path: string, slots: number } | null
++  problems: string[]
++}
++
++// What the player types to confirm. The same in every language.
++const CLEAN_WORD = 'CLEAN'
++const cleanItems: { key: CleanItem, label: string, note: string, on: boolean }[] = [
++  { key: 'cache', label: 'Shader and pipeline cache', note: 'Shaders compile again the next time you play.', on: true },
++  { key: 'settings', label: 'Game and launcher settings', note: 'Back to defaults. Your folders and key bindings stay.', on: true },
++  { key: 'mods', label: 'Mods installed by Arak Bali', note: 'Kerosene, TrueKeys, VI Emotes, VISE', on: true },
++  { key: 'logs', label: 'Logs and leftover downloads', note: '', on: true },
++  { key: 'saves', label: 'Save games', note: 'Deleted only after the backup is verified.', on: false },
++]
++
++function renderCleanInstall(): string {
++  const busy = isBusyProcess() || state.runtimeBusy || state.updateInstalling ? ' disabled' : ''
++  return `<section id="clean-install" aria-labelledby="clean-heading">
++    <div class="card-head"><h2 class="card-title" id="clean-heading">${tx('Clean install')}</h2></div>
++    <div class="clean-row">
++      <p>${tx('Delete caches, settings and mods to start fresh. Your saves are backed up to Downloads first.')}</p>
++      <div class="clean-buttons">
++        <button type="button" class="btn ghost" id="clean-cache" data-action="clean-cache"${busy}>${tx('Clear shader cache')}</button>
++        <button type="button" class="btn" id="clean-start" data-action="clean-install"${busy}>${tx('Clean install')}…</button>
++      </div>
++    </div>
++  </section>`
++}
++
++function cleanBlocked(): boolean {
++  if (!isBusyProcess() && !state.runtimeBusy && !state.modsBusy && !state.setupBusy && !state.updateInstalling && !state.updateChecking) return false
++  setNotice(t('Wait for the current task to finish first.'), true)
++  return true
++}
++
++function cleanDate(): string {
++  const now = new Date()
++  return [now.getFullYear(), now.getMonth() + 1, now.getDate()].map(n => String(n).padStart(2, '0')).join('-')
++}
++
++function problemList(problems: string[]): string {
++  return problems.length ? `<div class="clean-box warn" role="alert"><p>${tx('Some items could not be deleted:')}</p>
++    <ul>${problems.map(p => `<li>${esc(backendText(p))}</li>`).join('')}</ul></div>` : ''
++}
++
++async function clearShaderCache(): Promise<void> {
++  if (cleanBlocked()) return
++  const sizes = await invoke<CleanSizes>('clean_sizes')
++  const ok = await confirmAction(t('Delete the shader cache?'), `<p>${esc(formatBytes(sizes.cache))}</p>
++    <p class="save-warning">${tx('Shaders will compile again. The first session takes longer and may stutter.')}</p>`, t('Clear shader cache'))
++  if (!ok || cleanBlocked()) return
++  setNotice(t('Deleting…'))
++  const outcome = await invoke<CleanOutcome>('clean_cache')
++  if (outcome.problems.length) setNotice([t('Some items could not be deleted:'), ...outcome.problems.map(backendText)].join(' '), true)
++  else setNotice(t('{0} deleted.', formatBytes(outcome.freed)))
++}
++
++function renderCleanDialog(sizes: CleanSizes, saves: CurrentSaves | null): string {
++  const slots = saves?.slots ?? 0
++  const rows = cleanItems.map(({ key, label, note, on }) => {
++    const none = key === 'saves' && !sizes.saves
++    const amount = key === 'saves' ? slotCount(slots) : formatBytes(sizes[key])
++    return `<label class="clean-item"><input type="checkbox" data-clean="${key}"${on && !none ? ' checked' : ''}${none ? ' disabled' : ''}>
++      <span><b>${tx(label)}</b>${note ? `<small>${tx(note)}</small>` : ''}</span><em>${esc(amount)}</em></label>`
++  }).join('')
++  const newest = [saves?.label, saves?.newest ? saveDate(saves.newest) : ''].filter(Boolean).join(' · ') || slotCount(slots)
++  return `<h2 id="clean-title">${tx('Clean install')}</h2>
++    <p>${tx('Choose what to delete. The game files are never touched.')}</p>
++    <div class="clean-list">${rows}</div>
++    <div class="clean-box ok">${sizes.saves
++      ? `<p>${tx('Your saves are backed up first. Latest: {0}', newest)}</p><p class="save-path"><bdi dir="ltr">${esc(sizes.backupDir)}</bdi></p>`
++      : `<p>${tx('No saves to back up.')}</p>`}</div>
++    <div class="clean-box warn" id="clean-warning">
++      <p id="clean-compile">${tx('Shaders will compile again. The first session takes longer and may stutter.')}</p>
++      <p id="clean-shared">${tx('{0} uses the same data folder, so its settings and cache are deleted too.', 'VODKA')}</p>
++    </div>
++    <label class="clean-type"><span>${tx('Type {0} to continue', CLEAN_WORD)}</span>
++      <input class="input" id="clean-word" autocomplete="off" spellcheck="false" maxlength="12" dir="ltr"></label>
++    <p class="clean-error" id="clean-error" role="alert"></p>
++    <div class="version-actions">
++      <button type="button" class="btn sm" id="clean-cancel">${tx('Cancel')}</button>
++      <button type="button" class="btn sm primary" id="clean-go" disabled></button>
++    </div>`
++}
++
++function renderCleanDone(outcome: CleanOutcome): string {
++  return `<h2 id="clean-title">${tx('Clean install finished')}</h2>
++    <p>${tx('{0} deleted.', formatBytes(outcome.freed))}</p>
++    ${outcome.backup ? `<div class="clean-box ok">
++      <p>${tx('Your saves are backed up and verified: {0}', slotCount(outcome.backup.slots))}</p>
++      <p class="save-path"><bdi dir="ltr">${esc(outcome.backup.path)}</bdi></p></div>
++      <p>${tx('To bring them back, open Saves and import this folder.')}</p>` : ''}
++    ${problemList(outcome.problems)}
++    <p class="clean-error" id="clean-error" role="alert"></p>
++    <div class="version-actions">
++      ${outcome.backup ? `<button type="button" class="btn sm" id="clean-open">${tx('Open backup folder')}</button>` : ''}
++      <button type="button" class="btn sm primary" id="clean-restart">${tx('Restart launcher')}</button>
++    </div>`
++}
++
++async function startCleanInstall(): Promise<void> {
++  if (cleanBlocked() || document.querySelector('dialog.clean-dialog')) return
++  await flushPendingWrites()
++  const [sizes, saves] = await Promise.all([
++    invoke<CleanSizes>('clean_sizes'),
++    currentSaves(state.config.paths.dataDir).catch(() => null),
++  ])
++  const dialog = document.createElement('dialog')
++  dialog.className = 'save-confirm clean-dialog'
++  dialog.setAttribute('aria-labelledby', 'clean-title')
++  dialog.innerHTML = renderCleanDialog(sizes, saves)
++  const part = <T extends HTMLElement>(id: string) => dialog.querySelector<T>('#' + id)!
++  const boxes = [...dialog.querySelectorAll<HTMLInputElement>('[data-clean]')]
++  const on = (key: CleanItem) => boxes.some(box => box.dataset.clean === key && box.checked)
++  // Once deletion starts there is no way back: only Restart leaves the dialog.
++  let locked = false
++  dialog.oncancel = event => { if (locked) event.preventDefault() }
++  dialog.onkeydown = event => {
++    if (event.repeat && (event.key === 'Enter' || event.key === ' ')) event.preventDefault()
++  }
++  // Chromium closes on a second Escape even when cancel was prevented.
++  dialog.onclose = () => { if (locked) dialog.showModal(); else dialog.remove() }
++  const word = part<HTMLInputElement>('clean-word')
++  const go = part<HTMLButtonElement>('clean-go')
++  const sync = () => {
++    const sum = boxes.reduce((n, box) => n + (box.checked ? sizes[box.dataset.clean as CleanItem] : 0), 0)
++    go.textContent = t(sizes.saves ? 'Back up and delete ({0})' : 'Delete ({0})', formatBytes(sum))
++    go.disabled = locked || word.value.trim().toUpperCase() !== CLEAN_WORD || !boxes.some(box => box.checked)
++    part('clean-compile').hidden = !on('cache')
++    part('clean-shared').hidden = !on('cache') && !on('settings')
++    part('clean-warning').hidden = !on('cache') && !on('settings')
++  }
++  dialog.addEventListener('input', sync)
++  part('clean-cancel').onclick = () => dialog.close()
++  go.onclick = async () => {
++    if (go.disabled || locked) return
++    const items = Object.fromEntries(cleanItems.map(({ key }) => [key, on(key)]))
++    locked = true
++    for (const field of dialog.querySelectorAll<HTMLInputElement | HTMLButtonElement>('input, button')) field.disabled = true
++    go.textContent = t('Deleting…')
++    part('clean-error').textContent = ''
++    try {
++      if (state.runtimeAuto?.active) await state.runtimeAuto.stop()
++      const outcome = await invoke<CleanOutcome>('clean_install', { items, date: cleanDate() })
++      dialog.innerHTML = renderCleanDone(outcome)
++      const restart = part<HTMLButtonElement>('clean-restart')
++      const attempt = (work: () => Promise<unknown>) => async () => {
++        try { await work() } catch (error) { part('clean-error').textContent = backendText(String(error)) }
++      }
++      restart.onclick = attempt(() => invoke('clean_restart'))
++      const path = outcome.backup?.path
++      if (path) part('clean-open').onclick = attempt(() => invoke('clean_open_backup', { path }))
++      restart.focus()
++    } catch (error) {
++      locked = false
++      for (const field of dialog.querySelectorAll<HTMLInputElement | HTMLButtonElement>('input, button')) field.disabled = false
++      for (const box of boxes) box.disabled = box.dataset.clean === 'saves' && !sizes.saves
++      part('clean-error').textContent = backendText(String(error))
++      sync()
++    }
++  }
++  sync()
++  document.body.append(dialog)
++  dialog.showModal()
++}
++
++export { clearShaderCache, renderCleanDialog, renderCleanDone, renderCleanInstall, startCleanInstall }
 diff --git a/launcher/src/controls.ts b/launcher/src/controls.ts
 index 5db2f73..5116263 100644
 --- a/launcher/src/controls.ts
@@ -3880,10 +4920,10 @@ index 3a19942..289b562 100644
    // Keep the two operands together in an RTL sentence. The inner isolates
    // still protect each operand (including Arabic digits and localized units).
 diff --git a/launcher/src/locales/ar.ts b/launcher/src/locales/ar.ts
-index 1d341b1..cd54b10 100644
+index 1d341b1..152d0fd 100644
 --- a/launcher/src/locales/ar.ts
 +++ b/launcher/src/locales/ar.ts
-@@ -1967,4 +1967,12 @@ export default {
+@@ -1967,4 +1967,43 @@ export default {
    "Report saved.": "تم حفظ التقرير.",
    "Prepare shaders before benchmarking: otherwise VIrage measures shader compilation, not the game.": "جهّز المظللات قبل قياس الأداء: وإلا فسيقيس VIrage تجميع المظللات لا اللعبة.",
    "Wait for shader preparation to finish.": "انتظر حتى ينتهي تجهيز المظللات.",
@@ -3894,13 +4934,44 @@ index 1d341b1..cd54b10 100644
 +  "TrueKeys (native keyboard and mouse)": "TrueKeys (لوحة مفاتيح وفأرة أصلية)",
 +  "Keyboard and mouse use the game's own controls for each situation (on foot, aiming, driving, flying, menus) instead of a pretend controller, with keyboard icons in button prompts. Turns VODKA's own keyboard mode off while it is on. Installed in the game folder when you press Play, removed when you turn this off; your key bindings are kept. Supports one game build only: the log says if yours is not it.": "تستخدم لوحة المفاتيح والفأرة عناصر التحكم الخاصة باللعبة لكل حالة (على الأقدام، التصويب، القيادة، الطيران، القوائم) بدلًا من وحدة تحكم وهمية، مع أيقونات لوحة المفاتيح في تلميحات الأزرار. يوقف وضع لوحة المفاتيح الخاص بـ VODKA أثناء تشغيله. يُثبَّت في مجلد اللعبة عند الضغط على تشغيل، ويُزال عند إيقاف هذا الخيار؛ وتُحفظ اختصارات المفاتيح الخاصة بك. يدعم إصدارًا واحدًا فقط من اللعبة: يوضح السجل إن لم يكن إصدارك.",
 +  "VI Emotes (emote wheel)": "VI Emotes (عجلة الحركات)",
-+  "Adds VI Emotes: 157 dances and emotes with music on an emote wheel (hold B, or D-pad left + R3), group emotes and a conga line, on the VISE script extender. The first Play downloads its package (about 600 MB) from its own GitHub release; later Plays start right away. Kerosene then runs through VISE. Removed when you turn this off.": "يضيف VI Emotes: ‏157 رقصة وحركة مع الموسيقى في عجلة حركات (اضغط مطولًا على B، أو الاتجاه الأيسر + R3)، وحركات جماعية وطابور كونغا، عبر أداة السكربتات VISE. أول تشغيل ينزّل حزمته (نحو 600 ميغابايت) من إصدارها على GitHub؛ ويبدأ التشغيل بعدها مباشرة. ويعمل Kerosene حينها عبر VISE. يُزال عند إيقاف هذا الخيار."
++  "Adds VI Emotes: 157 dances and emotes with music on an emote wheel (hold B, or D-pad left + R3), group emotes and a conga line, on the VISE script extender. The first Play downloads its package (about 600 MB) from its own GitHub release; later Plays start right away. Kerosene then runs through VISE. Removed when you turn this off.": "يضيف VI Emotes: ‏157 رقصة وحركة مع الموسيقى في عجلة حركات (اضغط مطولًا على B، أو الاتجاه الأيسر + R3)، وحركات جماعية وطابور كونغا، عبر أداة السكربتات VISE. أول تشغيل ينزّل حزمته (نحو 600 ميغابايت) من إصدارها على GitHub؛ ويبدأ التشغيل بعدها مباشرة. ويعمل Kerosene حينها عبر VISE. يُزال عند إيقاف هذا الخيار.",
++  "Clean install": "تثبيت نظيف",
++  "Delete caches, settings and mods to start fresh. Your saves are backed up to Downloads first.": "احذف ذاكرات التخزين المؤقت والإعدادات والتعديلات للبدء من جديد. تُنسخ ملفات الحفظ احتياطيًا إلى مجلد التنزيلات أولًا.",
++  "Clear shader cache": "مسح ذاكرة المظللات",
++  "Choose what to delete. The game files are never touched.": "اختر ما تريد حذفه. لن تُمس ملفات اللعبة أبدًا.",
++  "Shader and pipeline cache": "ذاكرة المظللات وخطوط المعالجة",
++  "Shaders compile again the next time you play.": "ستُجمَّع المظللات مجددًا عند اللعب في المرة القادمة.",
++  "Game and launcher settings": "إعدادات اللعبة والمشغّل",
++  "Back to defaults. Your folders and key bindings stay.": "العودة إلى الإعدادات الافتراضية. تبقى مجلداتك واختصارات المفاتيح.",
++  "Mods installed by Arak Bali": "التعديلات التي ثبّتها Arak Bali",
++  "Logs and leftover downloads": "السجلات والتنزيلات المتبقية",
++  "Save games": "ملفات الحفظ",
++  "Deleted only after the backup is verified.": "تُحذف فقط بعد التحقق من النسخة الاحتياطية.",
++  "Your saves are backed up first. Latest: {0}": "تُنسخ ملفات الحفظ احتياطيًا أولًا. الأحدث: {0}",
++  "No saves to back up.": "لا توجد ملفات حفظ لنسخها احتياطيًا.",
++  "Shaders will compile again. The first session takes longer and may stutter.": "ستُجمَّع المظللات مجددًا. ستستغرق الجلسة الأولى وقتًا أطول وقد تتقطع.",
++  "{0} uses the same data folder, so its settings and cache are deleted too.": "يستخدم {0} مجلد البيانات نفسه، لذا ستُحذف إعداداته وذاكرته المؤقتة أيضًا.",
++  "Type {0} to continue": "اكتب {0} للمتابعة",
++  "Back up and delete ({0})": "نسخ احتياطي وحذف ({0})",
++  "Delete ({0})": "حذف ({0})",
++  "Deleting…": "جارٍ الحذف…",
++  "Clean install finished": "اكتمل التثبيت النظيف",
++  "{0} deleted.": "تم حذف {0}.",
++  "Your saves are backed up and verified: {0}": "نُسخت ملفات الحفظ احتياطيًا وتم التحقق منها: {0}",
++  "To bring them back, open Saves and import this folder.": "لاستعادتها، افتح صفحة الحفظ واستورد هذا المجلد.",
++  "Some items could not be deleted:": "تعذّر حذف بعض العناصر:",
++  "Open backup folder": "فتح مجلد النسخة الاحتياطية",
++  "Restart launcher": "إعادة تشغيل المشغّل",
++  "Delete the shader cache?": "حذف ذاكرة المظللات؟",
++  "Wait for the current task to finish first.": "انتظر حتى تنتهي المهمة الحالية أولًا.",
++  "Pre-releases": "إصدارات تجريبية",
++  "Also offer release candidates and other pre-releases. They can be unstable.": "اعرض أيضًا الإصدارات المرشحة وغيرها من الإصدارات التجريبية. قد تكون غير مستقرة."
  } satisfies Record<string, string>
 diff --git a/launcher/src/locales/de.ts b/launcher/src/locales/de.ts
-index 4ae5bfd..6f87b42 100644
+index 4ae5bfd..b827328 100644
 --- a/launcher/src/locales/de.ts
 +++ b/launcher/src/locales/de.ts
-@@ -1967,4 +1967,12 @@ export default {
+@@ -1967,4 +1967,43 @@ export default {
    "Report saved.": "Bericht gespeichert.",
    "Prepare shaders before benchmarking: otherwise VIrage measures shader compilation, not the game.": "Bereite die Shader vor dem Benchmark vor, sonst misst VIrage die Shader-Kompilierung statt des Spiels.",
    "Wait for shader preparation to finish.": "Warte, bis die Shader-Vorbereitung abgeschlossen ist.",
@@ -3911,13 +4982,44 @@ index 4ae5bfd..6f87b42 100644
 +  "TrueKeys (native keyboard and mouse)": "TrueKeys (native Tastatur und Maus)",
 +  "Keyboard and mouse use the game's own controls for each situation (on foot, aiming, driving, flying, menus) instead of a pretend controller, with keyboard icons in button prompts. Turns VODKA's own keyboard mode off while it is on. Installed in the game folder when you press Play, removed when you turn this off; your key bindings are kept. Supports one game build only: the log says if yours is not it.": "Tastatur und Maus nutzen die spieleigenen Steuerungen für jede Situation (zu Fuß, Zielen, Fahren, Fliegen, Menüs) statt eines simulierten Controllers, mit Tastatursymbolen in Tastenhinweisen. Schaltet den Tastaturmodus von VODKA aus, solange es an ist. Wird beim Klick auf Spielen im Spielordner installiert und entfernt, wenn du dies ausschaltest; deine Tastenbelegung bleibt erhalten. Unterstützt nur einen Spiel-Build: Das Protokoll sagt, wenn deiner es nicht ist.",
 +  "VI Emotes (emote wheel)": "VI Emotes (Emote-Rad)",
-+  "Adds VI Emotes: 157 dances and emotes with music on an emote wheel (hold B, or D-pad left + R3), group emotes and a conga line, on the VISE script extender. The first Play downloads its package (about 600 MB) from its own GitHub release; later Plays start right away. Kerosene then runs through VISE. Removed when you turn this off.": "Fügt VI Emotes hinzu: 157 Tänze und Emotes mit Musik auf einem Emote-Rad (B gedrückt halten oder Steuerkreuz links + R3), Gruppen-Emotes und eine Conga-Reihe, auf dem Skript-Extender VISE. Beim ersten Spielen wird das Paket (etwa 600 MB) aus seinem GitHub-Release geladen; danach startet das Spiel sofort. Kerosene läuft dann über VISE. Wird entfernt, wenn du dies ausschaltest."
++  "Adds VI Emotes: 157 dances and emotes with music on an emote wheel (hold B, or D-pad left + R3), group emotes and a conga line, on the VISE script extender. The first Play downloads its package (about 600 MB) from its own GitHub release; later Plays start right away. Kerosene then runs through VISE. Removed when you turn this off.": "Fügt VI Emotes hinzu: 157 Tänze und Emotes mit Musik auf einem Emote-Rad (B gedrückt halten oder Steuerkreuz links + R3), Gruppen-Emotes und eine Conga-Reihe, auf dem Skript-Extender VISE. Beim ersten Spielen wird das Paket (etwa 600 MB) aus seinem GitHub-Release geladen; danach startet das Spiel sofort. Kerosene läuft dann über VISE. Wird entfernt, wenn du dies ausschaltest.",
++  "Clean install": "Neuinstallation",
++  "Delete caches, settings and mods to start fresh. Your saves are backed up to Downloads first.": "Lösche Caches, Einstellungen und Mods für einen Neuanfang. Deine Spielstände werden zuerst in Downloads gesichert.",
++  "Clear shader cache": "Shader-Cache leeren",
++  "Choose what to delete. The game files are never touched.": "Wähle, was gelöscht wird. Die Spieldateien bleiben unberührt.",
++  "Shader and pipeline cache": "Shader- und Pipeline-Cache",
++  "Shaders compile again the next time you play.": "Shader werden beim nächsten Spielen neu kompiliert.",
++  "Game and launcher settings": "Spiel- und Launcher-Einstellungen",
++  "Back to defaults. Your folders and key bindings stay.": "Zurück zu den Standardwerten. Deine Ordner und Tastenbelegung bleiben.",
++  "Mods installed by Arak Bali": "Von Arak Bali installierte Mods",
++  "Logs and leftover downloads": "Protokolle und übrige Downloads",
++  "Save games": "Spielstände",
++  "Deleted only after the backup is verified.": "Werden erst gelöscht, wenn die Sicherung geprüft ist.",
++  "Your saves are backed up first. Latest: {0}": "Deine Spielstände werden zuerst gesichert. Neuester: {0}",
++  "No saves to back up.": "Keine Spielstände zum Sichern.",
++  "Shaders will compile again. The first session takes longer and may stutter.": "Shader werden neu kompiliert. Die erste Sitzung dauert länger und kann ruckeln.",
++  "{0} uses the same data folder, so its settings and cache are deleted too.": "{0} nutzt denselben Datenordner, daher werden auch dessen Einstellungen und Cache gelöscht.",
++  "Type {0} to continue": "Gib {0} ein, um fortzufahren",
++  "Back up and delete ({0})": "Sichern und löschen ({0})",
++  "Delete ({0})": "Löschen ({0})",
++  "Deleting…": "Wird gelöscht…",
++  "Clean install finished": "Neuinstallation abgeschlossen",
++  "{0} deleted.": "{0} gelöscht.",
++  "Your saves are backed up and verified: {0}": "Deine Spielstände sind gesichert und geprüft: {0}",
++  "To bring them back, open Saves and import this folder.": "Um sie zurückzuholen, öffne Spielstände und importiere diesen Ordner.",
++  "Some items could not be deleted:": "Einige Elemente konnten nicht gelöscht werden:",
++  "Open backup folder": "Sicherungsordner öffnen",
++  "Restart launcher": "Launcher neu starten",
++  "Delete the shader cache?": "Shader-Cache löschen?",
++  "Wait for the current task to finish first.": "Warte, bis die aktuelle Aufgabe fertig ist.",
++  "Pre-releases": "Vorabversionen",
++  "Also offer release candidates and other pre-releases. They can be unstable.": "Auch Release Candidates und andere Vorabversionen anbieten. Sie können instabil sein."
  } satisfies Record<string, string>
 diff --git a/launcher/src/locales/es.ts b/launcher/src/locales/es.ts
-index 42d1c78..60704d4 100644
+index 42d1c78..7c9f720 100644
 --- a/launcher/src/locales/es.ts
 +++ b/launcher/src/locales/es.ts
-@@ -1967,4 +1967,12 @@ export default {
+@@ -1967,4 +1967,43 @@ export default {
    "Report saved.": "Informe guardado.",
    "Prepare shaders before benchmarking: otherwise VIrage measures shader compilation, not the game.": "Prepara los shaders antes del benchmark: si no, VIrage mide la compilación de shaders y no el juego.",
    "Wait for shader preparation to finish.": "Espera a que termine la preparación de shaders.",
@@ -3928,13 +5030,44 @@ index 42d1c78..60704d4 100644
 +  "TrueKeys (native keyboard and mouse)": "TrueKeys (teclado y ratón nativos)",
 +  "Keyboard and mouse use the game's own controls for each situation (on foot, aiming, driving, flying, menus) instead of a pretend controller, with keyboard icons in button prompts. Turns VODKA's own keyboard mode off while it is on. Installed in the game folder when you press Play, removed when you turn this off; your key bindings are kept. Supports one game build only: the log says if yours is not it.": "El teclado y el ratón usan los controles propios del juego en cada situación (a pie, apuntando, conduciendo, volando, menús) en lugar de un mando simulado, con iconos de teclado en los avisos de botones. Desactiva el modo de teclado de VODKA mientras está activo. Se instala en la carpeta del juego al pulsar Jugar y se quita al desactivar esto; tus asignaciones de teclas se conservan. Solo admite una versión del juego: el registro indica si la tuya no lo es.",
 +  "VI Emotes (emote wheel)": "VI Emotes (rueda de gestos)",
-+  "Adds VI Emotes: 157 dances and emotes with music on an emote wheel (hold B, or D-pad left + R3), group emotes and a conga line, on the VISE script extender. The first Play downloads its package (about 600 MB) from its own GitHub release; later Plays start right away. Kerosene then runs through VISE. Removed when you turn this off.": "Añade VI Emotes: 157 bailes y gestos con música en una rueda (mantén B, o cruceta izquierda + R3), gestos en grupo y una fila de conga, sobre el extensor de scripts VISE. La primera vez que juegues se descarga su paquete (unos 600 MB) desde su versión en GitHub; después el juego arranca al momento. Kerosene pasa a funcionar a través de VISE. Se quita al desactivar esto."
++  "Adds VI Emotes: 157 dances and emotes with music on an emote wheel (hold B, or D-pad left + R3), group emotes and a conga line, on the VISE script extender. The first Play downloads its package (about 600 MB) from its own GitHub release; later Plays start right away. Kerosene then runs through VISE. Removed when you turn this off.": "Añade VI Emotes: 157 bailes y gestos con música en una rueda (mantén B, o cruceta izquierda + R3), gestos en grupo y una fila de conga, sobre el extensor de scripts VISE. La primera vez que juegues se descarga su paquete (unos 600 MB) desde su versión en GitHub; después el juego arranca al momento. Kerosene pasa a funcionar a través de VISE. Se quita al desactivar esto.",
++  "Clean install": "Instalación limpia",
++  "Delete caches, settings and mods to start fresh. Your saves are backed up to Downloads first.": "Elimina cachés, ajustes y mods para empezar de cero. Tus partidas se copian antes en Descargas.",
++  "Clear shader cache": "Vaciar caché de shaders",
++  "Choose what to delete. The game files are never touched.": "Elige qué eliminar. Los archivos del juego no se tocan nunca.",
++  "Shader and pipeline cache": "Caché de shaders y pipelines",
++  "Shaders compile again the next time you play.": "Los shaders se compilan de nuevo la próxima vez que juegues.",
++  "Game and launcher settings": "Ajustes del juego y del lanzador",
++  "Back to defaults. Your folders and key bindings stay.": "Vuelven a los valores predeterminados. Tus carpetas y teclas se conservan.",
++  "Mods installed by Arak Bali": "Mods instalados por Arak Bali",
++  "Logs and leftover downloads": "Registros y descargas sobrantes",
++  "Save games": "Partidas guardadas",
++  "Deleted only after the backup is verified.": "Se eliminan solo después de verificar la copia.",
++  "Your saves are backed up first. Latest: {0}": "Primero se hace una copia de tus partidas. La más reciente: {0}",
++  "No saves to back up.": "No hay partidas que copiar.",
++  "Shaders will compile again. The first session takes longer and may stutter.": "Los shaders se compilarán de nuevo. La primera sesión tarda más y puede dar tirones.",
++  "{0} uses the same data folder, so its settings and cache are deleted too.": "{0} usa la misma carpeta de datos, así que también se eliminan sus ajustes y su caché.",
++  "Type {0} to continue": "Escribe {0} para continuar",
++  "Back up and delete ({0})": "Copiar y eliminar ({0})",
++  "Delete ({0})": "Eliminar ({0})",
++  "Deleting…": "Eliminando…",
++  "Clean install finished": "Instalación limpia terminada",
++  "{0} deleted.": "{0} eliminados.",
++  "Your saves are backed up and verified: {0}": "Tus partidas están copiadas y verificadas: {0}",
++  "To bring them back, open Saves and import this folder.": "Para recuperarlas, abre Partidas e importa esta carpeta.",
++  "Some items could not be deleted:": "No se pudieron eliminar algunos elementos:",
++  "Open backup folder": "Abrir carpeta de la copia",
++  "Restart launcher": "Reiniciar lanzador",
++  "Delete the shader cache?": "¿Eliminar la caché de shaders?",
++  "Wait for the current task to finish first.": "Espera a que termine la tarea actual.",
++  "Pre-releases": "Versiones preliminares",
++  "Also offer release candidates and other pre-releases. They can be unstable.": "Ofrece también versiones candidatas y otras preliminares. Pueden ser inestables."
  } satisfies Record<string, string>
 diff --git a/launcher/src/locales/fr.ts b/launcher/src/locales/fr.ts
-index acfe8a6..5c77fb7 100644
+index acfe8a6..e0b0a05 100644
 --- a/launcher/src/locales/fr.ts
 +++ b/launcher/src/locales/fr.ts
-@@ -2196,4 +2196,12 @@ export default {
+@@ -2196,4 +2196,43 @@ export default {
    "Report saved.": "Rapport enregistré.",
    "Prepare shaders before benchmarking: otherwise VIrage measures shader compilation, not the game.": "Préparez les shaders avant le benchmark : sinon VIrage mesure la compilation des shaders, pas le jeu.",
    "Wait for shader preparation to finish.": "Attendez la fin de la préparation des shaders.",
@@ -3945,13 +5078,44 @@ index acfe8a6..5c77fb7 100644
 +  "TrueKeys (native keyboard and mouse)": "TrueKeys (clavier et souris natifs)",
 +  "Keyboard and mouse use the game's own controls for each situation (on foot, aiming, driving, flying, menus) instead of a pretend controller, with keyboard icons in button prompts. Turns VODKA's own keyboard mode off while it is on. Installed in the game folder when you press Play, removed when you turn this off; your key bindings are kept. Supports one game build only: the log says if yours is not it.": "Le clavier et la souris utilisent les commandes du jeu pour chaque situation (à pied, en visant, en conduisant, en vol, dans les menus) au lieu d'une manette simulée, avec des icônes clavier dans les invites de boutons. Désactive le mode clavier de VODKA tant qu'il est activé. Installé dans le dossier du jeu quand vous appuyez sur Jouer, retiré quand vous désactivez ceci ; vos touches sont conservées. Ne prend en charge qu'une seule version du jeu : le journal indique si la vôtre ne l'est pas.",
 +  "VI Emotes (emote wheel)": "VI Emotes (roue d'emotes)",
-+  "Adds VI Emotes: 157 dances and emotes with music on an emote wheel (hold B, or D-pad left + R3), group emotes and a conga line, on the VISE script extender. The first Play downloads its package (about 600 MB) from its own GitHub release; later Plays start right away. Kerosene then runs through VISE. Removed when you turn this off.": "Ajoute VI Emotes : 157 danses et emotes avec musique sur une roue (maintenez B, ou croix gauche + R3), des emotes de groupe et une file de conga, sur l'extension de scripts VISE. Le premier lancement télécharge son paquet (environ 600 Mo) depuis sa version GitHub ; ensuite le jeu démarre aussitôt. Kerosene passe alors par VISE. Retiré quand vous désactivez ceci."
++  "Adds VI Emotes: 157 dances and emotes with music on an emote wheel (hold B, or D-pad left + R3), group emotes and a conga line, on the VISE script extender. The first Play downloads its package (about 600 MB) from its own GitHub release; later Plays start right away. Kerosene then runs through VISE. Removed when you turn this off.": "Ajoute VI Emotes : 157 danses et emotes avec musique sur une roue (maintenez B, ou croix gauche + R3), des emotes de groupe et une file de conga, sur l'extension de scripts VISE. Le premier lancement télécharge son paquet (environ 600 Mo) depuis sa version GitHub ; ensuite le jeu démarre aussitôt. Kerosene passe alors par VISE. Retiré quand vous désactivez ceci.",
++  "Clean install": "Installation propre",
++  "Delete caches, settings and mods to start fresh. Your saves are backed up to Downloads first.": "Supprimez caches, réglages et mods pour repartir de zéro. Vos sauvegardes sont d'abord copiées dans Téléchargements.",
++  "Clear shader cache": "Vider le cache de shaders",
++  "Choose what to delete. The game files are never touched.": "Choisissez ce qui est supprimé. Les fichiers du jeu ne sont jamais touchés.",
++  "Shader and pipeline cache": "Cache de shaders et de pipelines",
++  "Shaders compile again the next time you play.": "Les shaders seront recompilés à la prochaine partie.",
++  "Game and launcher settings": "Réglages du jeu et du lanceur",
++  "Back to defaults. Your folders and key bindings stay.": "Retour aux valeurs par défaut. Vos dossiers et vos touches sont conservés.",
++  "Mods installed by Arak Bali": "Mods installés par Arak Bali",
++  "Logs and leftover downloads": "Journaux et téléchargements restants",
++  "Save games": "Sauvegardes de jeu",
++  "Deleted only after the backup is verified.": "Supprimées seulement après vérification de la copie.",
++  "Your saves are backed up first. Latest: {0}": "Vos sauvegardes sont d'abord copiées. La plus récente : {0}",
++  "No saves to back up.": "Aucune sauvegarde à copier.",
++  "Shaders will compile again. The first session takes longer and may stutter.": "Les shaders seront recompilés. La première session sera plus longue et peut saccader.",
++  "{0} uses the same data folder, so its settings and cache are deleted too.": "{0} utilise le même dossier de données : ses réglages et son cache sont aussi supprimés.",
++  "Type {0} to continue": "Tapez {0} pour continuer",
++  "Back up and delete ({0})": "Copier et supprimer ({0})",
++  "Delete ({0})": "Supprimer ({0})",
++  "Deleting…": "Suppression…",
++  "Clean install finished": "Installation propre terminée",
++  "{0} deleted.": "{0} supprimés.",
++  "Your saves are backed up and verified: {0}": "Vos sauvegardes sont copiées et vérifiées : {0}",
++  "To bring them back, open Saves and import this folder.": "Pour les récupérer, ouvrez Sauvegardes et importez ce dossier.",
++  "Some items could not be deleted:": "Certains éléments n'ont pas pu être supprimés :",
++  "Open backup folder": "Ouvrir le dossier de copie",
++  "Restart launcher": "Redémarrer le lanceur",
++  "Delete the shader cache?": "Supprimer le cache de shaders ?",
++  "Wait for the current task to finish first.": "Attendez la fin de la tâche en cours.",
++  "Pre-releases": "Préversions",
++  "Also offer release candidates and other pre-releases. They can be unstable.": "Proposer aussi les versions candidates et autres préversions. Elles peuvent être instables."
  } satisfies Record<string, string>
 diff --git a/launcher/src/locales/it.ts b/launcher/src/locales/it.ts
-index 9e34162..e72f86e 100644
+index 9e34162..b1ed97b 100644
 --- a/launcher/src/locales/it.ts
 +++ b/launcher/src/locales/it.ts
-@@ -1967,4 +1967,12 @@ export default {
+@@ -1967,4 +1967,43 @@ export default {
    "Report saved.": "Report salvato.",
    "Prepare shaders before benchmarking: otherwise VIrage measures shader compilation, not the game.": "Prepara gli shader prima del benchmark: altrimenti VIrage misura la compilazione degli shader, non il gioco.",
    "Wait for shader preparation to finish.": "Attendi la fine della preparazione degli shader.",
@@ -3962,13 +5126,44 @@ index 9e34162..e72f86e 100644
 +  "TrueKeys (native keyboard and mouse)": "TrueKeys (tastiera e mouse nativi)",
 +  "Keyboard and mouse use the game's own controls for each situation (on foot, aiming, driving, flying, menus) instead of a pretend controller, with keyboard icons in button prompts. Turns VODKA's own keyboard mode off while it is on. Installed in the game folder when you press Play, removed when you turn this off; your key bindings are kept. Supports one game build only: the log says if yours is not it.": "Tastiera e mouse usano i comandi del gioco per ogni situazione (a piedi, mira, guida, volo, menu) invece di un controller simulato, con icone della tastiera nei suggerimenti dei pulsanti. Disattiva la modalità tastiera di VODKA mentre è attivo. Installato nella cartella del gioco quando premi Gioca, rimosso quando lo disattivi; le tue assegnazioni dei tasti vengono mantenute. Supporta una sola build del gioco: il registro indica se la tua non lo è.",
 +  "VI Emotes (emote wheel)": "VI Emotes (ruota delle emote)",
-+  "Adds VI Emotes: 157 dances and emotes with music on an emote wheel (hold B, or D-pad left + R3), group emotes and a conga line, on the VISE script extender. The first Play downloads its package (about 600 MB) from its own GitHub release; later Plays start right away. Kerosene then runs through VISE. Removed when you turn this off.": "Aggiunge VI Emotes: 157 balli ed emote con musica su una ruota (tieni premuto B, o croce sinistra + R3), emote di gruppo e una fila di conga, sull'estensore di script VISE. Al primo avvio scarica il suo pacchetto (circa 600 MB) dalla sua release su GitHub; poi il gioco parte subito. Kerosene funziona allora tramite VISE. Rimosso quando lo disattivi."
++  "Adds VI Emotes: 157 dances and emotes with music on an emote wheel (hold B, or D-pad left + R3), group emotes and a conga line, on the VISE script extender. The first Play downloads its package (about 600 MB) from its own GitHub release; later Plays start right away. Kerosene then runs through VISE. Removed when you turn this off.": "Aggiunge VI Emotes: 157 balli ed emote con musica su una ruota (tieni premuto B, o croce sinistra + R3), emote di gruppo e una fila di conga, sull'estensore di script VISE. Al primo avvio scarica il suo pacchetto (circa 600 MB) dalla sua release su GitHub; poi il gioco parte subito. Kerosene funziona allora tramite VISE. Rimosso quando lo disattivi.",
++  "Clean install": "Installazione pulita",
++  "Delete caches, settings and mods to start fresh. Your saves are backed up to Downloads first.": "Elimina cache, impostazioni e mod per ripartire da zero. I salvataggi vengono prima copiati in Download.",
++  "Clear shader cache": "Svuota cache shader",
++  "Choose what to delete. The game files are never touched.": "Scegli cosa eliminare. I file del gioco non vengono mai toccati.",
++  "Shader and pipeline cache": "Cache di shader e pipeline",
++  "Shaders compile again the next time you play.": "Gli shader verranno ricompilati alla prossima partita.",
++  "Game and launcher settings": "Impostazioni di gioco e launcher",
++  "Back to defaults. Your folders and key bindings stay.": "Tornano ai valori predefiniti. Cartelle e tasti restano.",
++  "Mods installed by Arak Bali": "Mod installate da Arak Bali",
++  "Logs and leftover downloads": "Registri e download rimasti",
++  "Save games": "Salvataggi di gioco",
++  "Deleted only after the backup is verified.": "Eliminati solo dopo la verifica della copia.",
++  "Your saves are backed up first. Latest: {0}": "I salvataggi vengono prima copiati. Più recente: {0}",
++  "No saves to back up.": "Nessun salvataggio da copiare.",
++  "Shaders will compile again. The first session takes longer and may stutter.": "Gli shader verranno ricompilati. La prima sessione dura di più e può avere scatti.",
++  "{0} uses the same data folder, so its settings and cache are deleted too.": "{0} usa la stessa cartella dati, quindi vengono eliminate anche le sue impostazioni e la sua cache.",
++  "Type {0} to continue": "Scrivi {0} per continuare",
++  "Back up and delete ({0})": "Copia ed elimina ({0})",
++  "Delete ({0})": "Elimina ({0})",
++  "Deleting…": "Eliminazione…",
++  "Clean install finished": "Installazione pulita completata",
++  "{0} deleted.": "{0} eliminati.",
++  "Your saves are backed up and verified: {0}": "I salvataggi sono copiati e verificati: {0}",
++  "To bring them back, open Saves and import this folder.": "Per ripristinarli, apri Salvataggi e importa questa cartella.",
++  "Some items could not be deleted:": "Impossibile eliminare alcuni elementi:",
++  "Open backup folder": "Apri cartella della copia",
++  "Restart launcher": "Riavvia launcher",
++  "Delete the shader cache?": "Eliminare la cache degli shader?",
++  "Wait for the current task to finish first.": "Attendi la fine dell'attività in corso.",
++  "Pre-releases": "Versioni preliminari",
++  "Also offer release candidates and other pre-releases. They can be unstable.": "Proponi anche le release candidate e altre versioni preliminari. Possono essere instabili."
  } satisfies Record<string, string>
 diff --git a/launcher/src/locales/ja.ts b/launcher/src/locales/ja.ts
-index 9497ce0..944cde5 100644
+index 9497ce0..b08a04d 100644
 --- a/launcher/src/locales/ja.ts
 +++ b/launcher/src/locales/ja.ts
-@@ -2123,4 +2123,12 @@ export default {
+@@ -2123,4 +2123,43 @@ export default {
    "Report saved.": "レポートを保存しました。",
    "Prepare shaders before benchmarking: otherwise VIrage measures shader compilation, not the game.": "ベンチマークの前にシェーダーを準備してください。準備しないと、VIrage はゲームではなくシェーダーのコンパイルを計測します。",
    "Wait for shader preparation to finish.": "シェーダーの準備が終わるまでお待ちください。",
@@ -3979,13 +5174,44 @@ index 9497ce0..944cde5 100644
 +  "TrueKeys (native keyboard and mouse)": "TrueKeys（ネイティブのキーボードとマウス）",
 +  "Keyboard and mouse use the game's own controls for each situation (on foot, aiming, driving, flying, menus) instead of a pretend controller, with keyboard icons in button prompts. Turns VODKA's own keyboard mode off while it is on. Installed in the game folder when you press Play, removed when you turn this off; your key bindings are kept. Supports one game build only: the log says if yours is not it.": "キーボードとマウスが、仮想コントローラーの代わりにゲーム本来の操作を状況ごと（徒歩、エイム、運転、飛行、メニュー）に使い、ボタン表示もキーボードのアイコンになります。オンの間は VODKA のキーボードモードをオフにします。プレイを押すとゲームフォルダーにインストールされ、オフにすると削除されます。キー割り当ては保持されます。対応するゲームビルドは 1 つだけです。対応していない場合はログに表示されます。",
 +  "VI Emotes (emote wheel)": "VI Emotes（エモートホイール）",
-+  "Adds VI Emotes: 157 dances and emotes with music on an emote wheel (hold B, or D-pad left + R3), group emotes and a conga line, on the VISE script extender. The first Play downloads its package (about 600 MB) from its own GitHub release; later Plays start right away. Kerosene then runs through VISE. Removed when you turn this off.": "VI Emotes を追加します。音楽付きのダンスとエモート 157 種をエモートホイール（B 長押し、または十字キー左 + R3）で使え、グループエモートやコンガラインもあります。スクリプト拡張 VISE 上で動きます。初回のプレイ時にパッケージ（約 600 MB）を GitHub のリリースからダウンロードし、以降はすぐに起動します。Kerosene は VISE 経由で動きます。オフにすると削除されます。"
++  "Adds VI Emotes: 157 dances and emotes with music on an emote wheel (hold B, or D-pad left + R3), group emotes and a conga line, on the VISE script extender. The first Play downloads its package (about 600 MB) from its own GitHub release; later Plays start right away. Kerosene then runs through VISE. Removed when you turn this off.": "VI Emotes を追加します。音楽付きのダンスとエモート 157 種をエモートホイール（B 長押し、または十字キー左 + R3）で使え、グループエモートやコンガラインもあります。スクリプト拡張 VISE 上で動きます。初回のプレイ時にパッケージ（約 600 MB）を GitHub のリリースからダウンロードし、以降はすぐに起動します。Kerosene は VISE 経由で動きます。オフにすると削除されます。",
++  "Clean install": "クリーンインストール",
++  "Delete caches, settings and mods to start fresh. Your saves are backed up to Downloads first.": "キャッシュ、設定、MOD を削除して最初からやり直します。セーブデータは先に「ダウンロード」へバックアップされます。",
++  "Clear shader cache": "シェーダーキャッシュを消去",
++  "Choose what to delete. The game files are never touched.": "削除するものを選んでください。ゲームファイルには一切触れません。",
++  "Shader and pipeline cache": "シェーダーとパイプラインのキャッシュ",
++  "Shaders compile again the next time you play.": "次回プレイ時にシェーダーを再コンパイルします。",
++  "Game and launcher settings": "ゲームとランチャーの設定",
++  "Back to defaults. Your folders and key bindings stay.": "初期設定に戻します。フォルダーとキー割り当ては残ります。",
++  "Mods installed by Arak Bali": "Arak Bali がインストールした MOD",
++  "Logs and leftover downloads": "ログと残ったダウンロード",
++  "Save games": "セーブデータ",
++  "Deleted only after the backup is verified.": "バックアップの確認後にのみ削除されます。",
++  "Your saves are backed up first. Latest: {0}": "先にセーブデータをバックアップします。最新: {0}",
++  "No saves to back up.": "バックアップするセーブデータはありません。",
++  "Shaders will compile again. The first session takes longer and may stutter.": "シェーダーを再コンパイルします。初回は時間がかかり、カクつくことがあります。",
++  "{0} uses the same data folder, so its settings and cache are deleted too.": "{0} も同じデータフォルダーを使うため、その設定とキャッシュも削除されます。",
++  "Type {0} to continue": "続けるには {0} と入力",
++  "Back up and delete ({0})": "バックアップして削除 ({0})",
++  "Delete ({0})": "削除 ({0})",
++  "Deleting…": "削除中…",
++  "Clean install finished": "クリーンインストールが完了しました",
++  "{0} deleted.": "{0} を削除しました。",
++  "Your saves are backed up and verified: {0}": "セーブデータをバックアップし、確認しました: {0}",
++  "To bring them back, open Saves and import this folder.": "元に戻すには「セーブ」を開き、このフォルダーをインポートしてください。",
++  "Some items could not be deleted:": "削除できなかった項目があります:",
++  "Open backup folder": "バックアップフォルダーを開く",
++  "Restart launcher": "ランチャーを再起動",
++  "Delete the shader cache?": "シェーダーキャッシュを削除しますか？",
++  "Wait for the current task to finish first.": "現在の処理が終わるまでお待ちください。",
++  "Pre-releases": "プレリリース",
++  "Also offer release candidates and other pre-releases. They can be unstable.": "リリース候補などのプレリリース版も案内します。不安定な場合があります。"
  } satisfies Record<string, string>
 diff --git a/launcher/src/locales/ko.ts b/launcher/src/locales/ko.ts
-index fd84e9a..ea67d0b 100644
+index fd84e9a..dcab162 100644
 --- a/launcher/src/locales/ko.ts
 +++ b/launcher/src/locales/ko.ts
-@@ -2171,4 +2171,12 @@ export default {
+@@ -2171,4 +2171,43 @@ export default {
    "Report saved.": "보고서를 저장했습니다.",
    "Prepare shaders before benchmarking: otherwise VIrage measures shader compilation, not the game.": "벤치마크 전에 셰이더를 준비하세요. 그렇지 않으면 VIrage가 게임이 아니라 셰이더 컴파일을 측정합니다.",
    "Wait for shader preparation to finish.": "셰이더 준비가 끝날 때까지 기다리세요.",
@@ -3996,13 +5222,44 @@ index fd84e9a..ea67d0b 100644
 +  "TrueKeys (native keyboard and mouse)": "TrueKeys (네이티브 키보드와 마우스)",
 +  "Keyboard and mouse use the game's own controls for each situation (on foot, aiming, driving, flying, menus) instead of a pretend controller, with keyboard icons in button prompts. Turns VODKA's own keyboard mode off while it is on. Installed in the game folder when you press Play, removed when you turn this off; your key bindings are kept. Supports one game build only: the log says if yours is not it.": "키보드와 마우스가 가상 컨트롤러 대신 상황별(도보, 조준, 운전, 비행, 메뉴) 게임 자체 조작을 사용하며, 버튼 안내에 키보드 아이콘이 표시됩니다. 켜져 있는 동안 VODKA의 키보드 모드를 끕니다. 플레이를 누르면 게임 폴더에 설치되고 이 옵션을 끄면 제거되며, 키 설정은 유지됩니다. 게임 빌드 하나만 지원합니다. 지원되지 않으면 로그에 표시됩니다.",
 +  "VI Emotes (emote wheel)": "VI Emotes (이모트 휠)",
-+  "Adds VI Emotes: 157 dances and emotes with music on an emote wheel (hold B, or D-pad left + R3), group emotes and a conga line, on the VISE script extender. The first Play downloads its package (about 600 MB) from its own GitHub release; later Plays start right away. Kerosene then runs through VISE. Removed when you turn this off.": "VI Emotes를 추가합니다. 음악이 있는 춤과 이모트 157개를 이모트 휠(B 길게 누르기 또는 방향키 왼쪽 + R3)로 사용하고, 그룹 이모트와 콩가 라인도 있습니다. 스크립트 확장 VISE에서 실행됩니다. 처음 플레이할 때 GitHub 릴리스에서 패키지(약 600MB)를 내려받고, 이후에는 바로 시작합니다. 이때 Kerosene은 VISE를 통해 실행됩니다. 이 옵션을 끄면 제거됩니다."
++  "Adds VI Emotes: 157 dances and emotes with music on an emote wheel (hold B, or D-pad left + R3), group emotes and a conga line, on the VISE script extender. The first Play downloads its package (about 600 MB) from its own GitHub release; later Plays start right away. Kerosene then runs through VISE. Removed when you turn this off.": "VI Emotes를 추가합니다. 음악이 있는 춤과 이모트 157개를 이모트 휠(B 길게 누르기 또는 방향키 왼쪽 + R3)로 사용하고, 그룹 이모트와 콩가 라인도 있습니다. 스크립트 확장 VISE에서 실행됩니다. 처음 플레이할 때 GitHub 릴리스에서 패키지(약 600MB)를 내려받고, 이후에는 바로 시작합니다. 이때 Kerosene은 VISE를 통해 실행됩니다. 이 옵션을 끄면 제거됩니다.",
++  "Clean install": "클린 설치",
++  "Delete caches, settings and mods to start fresh. Your saves are backed up to Downloads first.": "캐시, 설정, 모드를 삭제하고 새로 시작합니다. 세이브는 먼저 다운로드 폴더에 백업됩니다.",
++  "Clear shader cache": "셰이더 캐시 지우기",
++  "Choose what to delete. The game files are never touched.": "삭제할 항목을 고르세요. 게임 파일은 절대 건드리지 않습니다.",
++  "Shader and pipeline cache": "셰이더 및 파이프라인 캐시",
++  "Shaders compile again the next time you play.": "다음 플레이 때 셰이더를 다시 컴파일합니다.",
++  "Game and launcher settings": "게임 및 런처 설정",
++  "Back to defaults. Your folders and key bindings stay.": "기본값으로 돌아갑니다. 폴더와 키 설정은 유지됩니다.",
++  "Mods installed by Arak Bali": "Arak Bali가 설치한 모드",
++  "Logs and leftover downloads": "로그와 남은 다운로드",
++  "Save games": "게임 세이브",
++  "Deleted only after the backup is verified.": "백업이 확인된 뒤에만 삭제됩니다.",
++  "Your saves are backed up first. Latest: {0}": "세이브를 먼저 백업합니다. 최신: {0}",
++  "No saves to back up.": "백업할 세이브가 없습니다.",
++  "Shaders will compile again. The first session takes longer and may stutter.": "셰이더를 다시 컴파일합니다. 첫 세션은 오래 걸리고 끊길 수 있습니다.",
++  "{0} uses the same data folder, so its settings and cache are deleted too.": "{0}도 같은 데이터 폴더를 사용하므로 해당 설정과 캐시도 삭제됩니다.",
++  "Type {0} to continue": "계속하려면 {0} 입력",
++  "Back up and delete ({0})": "백업 후 삭제 ({0})",
++  "Delete ({0})": "삭제 ({0})",
++  "Deleting…": "삭제 중…",
++  "Clean install finished": "클린 설치 완료",
++  "{0} deleted.": "{0} 삭제됨.",
++  "Your saves are backed up and verified: {0}": "세이브를 백업하고 확인했습니다: {0}",
++  "To bring them back, open Saves and import this folder.": "되돌리려면 세이브를 열고 이 폴더를 가져오세요.",
++  "Some items could not be deleted:": "일부 항목을 삭제하지 못했습니다:",
++  "Open backup folder": "백업 폴더 열기",
++  "Restart launcher": "런처 다시 시작",
++  "Delete the shader cache?": "셰이더 캐시를 삭제할까요?",
++  "Wait for the current task to finish first.": "현재 작업이 끝날 때까지 기다리세요.",
++  "Pre-releases": "시험판",
++  "Also offer release candidates and other pre-releases. They can be unstable.": "릴리스 후보 등 시험판도 업데이트로 제공합니다. 불안정할 수 있습니다."
  } satisfies Record<string, string>
 diff --git a/launcher/src/locales/pl.ts b/launcher/src/locales/pl.ts
-index 98ae35b..ca9e2c5 100644
+index 98ae35b..ce83307 100644
 --- a/launcher/src/locales/pl.ts
 +++ b/launcher/src/locales/pl.ts
-@@ -1967,4 +1967,12 @@ export default {
+@@ -1967,4 +1967,43 @@ export default {
    "Report saved.": "Zapisano raport.",
    "Prepare shaders before benchmarking: otherwise VIrage measures shader compilation, not the game.": "Przygotuj shadery przed benchmarkiem, inaczej VIrage zmierzy kompilację shaderów, a nie grę.",
    "Wait for shader preparation to finish.": "Poczekaj na zakończenie przygotowania shaderów.",
@@ -4013,13 +5270,44 @@ index 98ae35b..ca9e2c5 100644
 +  "TrueKeys (native keyboard and mouse)": "TrueKeys (natywna klawiatura i mysz)",
 +  "Keyboard and mouse use the game's own controls for each situation (on foot, aiming, driving, flying, menus) instead of a pretend controller, with keyboard icons in button prompts. Turns VODKA's own keyboard mode off while it is on. Installed in the game folder when you press Play, removed when you turn this off; your key bindings are kept. Supports one game build only: the log says if yours is not it.": "Klawiatura i mysz używają własnego sterowania gry w każdej sytuacji (pieszo, celowanie, jazda, latanie, menu) zamiast udawanego kontrolera, z ikonami klawiatury w podpowiedziach przycisków. Wyłącza tryb klawiatury VODKA, gdy jest włączone. Instalowane w folderze gry po naciśnięciu Graj, usuwane po wyłączeniu tej opcji; twoje przypisania klawiszy zostają zachowane. Obsługuje tylko jedną wersję gry: dziennik poinformuje, jeśli twoja nią nie jest.",
 +  "VI Emotes (emote wheel)": "VI Emotes (koło emotek)",
-+  "Adds VI Emotes: 157 dances and emotes with music on an emote wheel (hold B, or D-pad left + R3), group emotes and a conga line, on the VISE script extender. The first Play downloads its package (about 600 MB) from its own GitHub release; later Plays start right away. Kerosene then runs through VISE. Removed when you turn this off.": "Dodaje VI Emotes: 157 tańców i emotek z muzyką na kole (przytrzymaj B lub krzyżak w lewo + R3), emotki grupowe i kolejkę kongi, na rozszerzeniu skryptów VISE. Pierwsze uruchomienie pobiera pakiet (ok. 600 MB) z jego wydania na GitHubie; później gra startuje od razu. Kerosene działa wtedy przez VISE. Usuwane po wyłączeniu tej opcji."
++  "Adds VI Emotes: 157 dances and emotes with music on an emote wheel (hold B, or D-pad left + R3), group emotes and a conga line, on the VISE script extender. The first Play downloads its package (about 600 MB) from its own GitHub release; later Plays start right away. Kerosene then runs through VISE. Removed when you turn this off.": "Dodaje VI Emotes: 157 tańców i emotek z muzyką na kole (przytrzymaj B lub krzyżak w lewo + R3), emotki grupowe i kolejkę kongi, na rozszerzeniu skryptów VISE. Pierwsze uruchomienie pobiera pakiet (ok. 600 MB) z jego wydania na GitHubie; później gra startuje od razu. Kerosene działa wtedy przez VISE. Usuwane po wyłączeniu tej opcji.",
++  "Clean install": "Czysta instalacja",
++  "Delete caches, settings and mods to start fresh. Your saves are backed up to Downloads first.": "Usuń pamięć podręczną, ustawienia i mody, aby zacząć od nowa. Zapisy są najpierw kopiowane do folderu Pobrane.",
++  "Clear shader cache": "Wyczyść pamięć shaderów",
++  "Choose what to delete. The game files are never touched.": "Wybierz, co usunąć. Pliki gry nigdy nie są ruszane.",
++  "Shader and pipeline cache": "Pamięć podręczna shaderów i potoków",
++  "Shaders compile again the next time you play.": "Shadery skompilują się ponownie przy następnej grze.",
++  "Game and launcher settings": "Ustawienia gry i launchera",
++  "Back to defaults. Your folders and key bindings stay.": "Powrót do domyślnych. Foldery i klawisze zostają.",
++  "Mods installed by Arak Bali": "Mody zainstalowane przez Arak Bali",
++  "Logs and leftover downloads": "Dzienniki i pozostałe pobrane pliki",
++  "Save games": "Zapisy gry",
++  "Deleted only after the backup is verified.": "Usuwane dopiero po sprawdzeniu kopii.",
++  "Your saves are backed up first. Latest: {0}": "Najpierw powstaje kopia zapisów. Najnowszy: {0}",
++  "No saves to back up.": "Brak zapisów do skopiowania.",
++  "Shaders will compile again. The first session takes longer and may stutter.": "Shadery skompilują się ponownie. Pierwsza sesja potrwa dłużej i może się zacinać.",
++  "{0} uses the same data folder, so its settings and cache are deleted too.": "{0} używa tego samego folderu danych, więc jego ustawienia i pamięć podręczna też zostaną usunięte.",
++  "Type {0} to continue": "Wpisz {0}, aby kontynuować",
++  "Back up and delete ({0})": "Skopiuj i usuń ({0})",
++  "Delete ({0})": "Usuń ({0})",
++  "Deleting…": "Usuwanie…",
++  "Clean install finished": "Czysta instalacja zakończona",
++  "{0} deleted.": "Usunięto {0}.",
++  "Your saves are backed up and verified: {0}": "Zapisy skopiowane i sprawdzone: {0}",
++  "To bring them back, open Saves and import this folder.": "Aby je przywrócić, otwórz Zapisy i zaimportuj ten folder.",
++  "Some items could not be deleted:": "Nie udało się usunąć niektórych elementów:",
++  "Open backup folder": "Otwórz folder kopii",
++  "Restart launcher": "Uruchom launcher ponownie",
++  "Delete the shader cache?": "Usunąć pamięć shaderów?",
++  "Wait for the current task to finish first.": "Poczekaj na zakończenie bieżącego zadania.",
++  "Pre-releases": "Wersje testowe",
++  "Also offer release candidates and other pre-releases. They can be unstable.": "Proponuj też wersje kandydujące i inne testowe. Mogą być niestabilne."
  } satisfies Record<string, string>
 diff --git a/launcher/src/locales/pt-BR.ts b/launcher/src/locales/pt-BR.ts
-index 8251be7..3344de7 100644
+index 8251be7..8742365 100644
 --- a/launcher/src/locales/pt-BR.ts
 +++ b/launcher/src/locales/pt-BR.ts
-@@ -1967,4 +1967,12 @@ export default {
+@@ -1967,4 +1967,43 @@ export default {
    "Report saved.": "Relatório salvo.",
    "Prepare shaders before benchmarking: otherwise VIrage measures shader compilation, not the game.": "Prepare os shaders antes do benchmark: caso contrário, o VIrage mede a compilação de shaders, não o jogo.",
    "Wait for shader preparation to finish.": "Aguarde o fim da preparação dos shaders.",
@@ -4030,13 +5318,44 @@ index 8251be7..3344de7 100644
 +  "TrueKeys (native keyboard and mouse)": "TrueKeys (teclado e mouse nativos)",
 +  "Keyboard and mouse use the game's own controls for each situation (on foot, aiming, driving, flying, menus) instead of a pretend controller, with keyboard icons in button prompts. Turns VODKA's own keyboard mode off while it is on. Installed in the game folder when you press Play, removed when you turn this off; your key bindings are kept. Supports one game build only: the log says if yours is not it.": "O teclado e o mouse usam os controles do próprio jogo em cada situação (a pé, mirando, dirigindo, voando, menus) em vez de um controle simulado, com ícones de teclado nos avisos de botões. Desliga o modo de teclado do VODKA enquanto estiver ligado. Instalado na pasta do jogo ao clicar em Jogar e removido ao desligar esta opção; seus atalhos de teclas são mantidos. Suporta apenas uma versão do jogo: o log avisa se a sua não for ela.",
 +  "VI Emotes (emote wheel)": "VI Emotes (roda de emotes)",
-+  "Adds VI Emotes: 157 dances and emotes with music on an emote wheel (hold B, or D-pad left + R3), group emotes and a conga line, on the VISE script extender. The first Play downloads its package (about 600 MB) from its own GitHub release; later Plays start right away. Kerosene then runs through VISE. Removed when you turn this off.": "Adiciona o VI Emotes: 157 danças e emotes com música em uma roda (segure B, ou direcional esquerdo + R3), emotes em grupo e uma fila de conga, sobre o extensor de scripts VISE. Na primeira vez que você jogar, o pacote (cerca de 600 MB) é baixado da versão no GitHub; depois o jogo inicia na hora. O Kerosene passa a rodar pelo VISE. Removido ao desligar esta opção."
++  "Adds VI Emotes: 157 dances and emotes with music on an emote wheel (hold B, or D-pad left + R3), group emotes and a conga line, on the VISE script extender. The first Play downloads its package (about 600 MB) from its own GitHub release; later Plays start right away. Kerosene then runs through VISE. Removed when you turn this off.": "Adiciona o VI Emotes: 157 danças e emotes com música em uma roda (segure B, ou direcional esquerdo + R3), emotes em grupo e uma fila de conga, sobre o extensor de scripts VISE. Na primeira vez que você jogar, o pacote (cerca de 600 MB) é baixado da versão no GitHub; depois o jogo inicia na hora. O Kerosene passa a rodar pelo VISE. Removido ao desligar esta opção.",
++  "Clean install": "Instalação limpa",
++  "Delete caches, settings and mods to start fresh. Your saves are backed up to Downloads first.": "Apague caches, ajustes e mods para começar do zero. Seus saves são copiados antes para Downloads.",
++  "Clear shader cache": "Limpar cache de shaders",
++  "Choose what to delete. The game files are never touched.": "Escolha o que apagar. Os arquivos do jogo nunca são tocados.",
++  "Shader and pipeline cache": "Cache de shaders e pipelines",
++  "Shaders compile again the next time you play.": "Os shaders serão compilados de novo na próxima vez que você jogar.",
++  "Game and launcher settings": "Ajustes do jogo e do launcher",
++  "Back to defaults. Your folders and key bindings stay.": "Voltam ao padrão. Suas pastas e teclas ficam.",
++  "Mods installed by Arak Bali": "Mods instalados pelo Arak Bali",
++  "Logs and leftover downloads": "Logs e downloads restantes",
++  "Save games": "Saves do jogo",
++  "Deleted only after the backup is verified.": "Apagados só depois que a cópia for verificada.",
++  "Your saves are backed up first. Latest: {0}": "Seus saves são copiados primeiro. Mais recente: {0}",
++  "No saves to back up.": "Nenhum save para copiar.",
++  "Shaders will compile again. The first session takes longer and may stutter.": "Os shaders serão compilados de novo. A primeira sessão demora mais e pode travar.",
++  "{0} uses the same data folder, so its settings and cache are deleted too.": "{0} usa a mesma pasta de dados, então os ajustes e o cache dele também são apagados.",
++  "Type {0} to continue": "Digite {0} para continuar",
++  "Back up and delete ({0})": "Copiar e apagar ({0})",
++  "Delete ({0})": "Apagar ({0})",
++  "Deleting…": "Apagando…",
++  "Clean install finished": "Instalação limpa concluída",
++  "{0} deleted.": "{0} apagados.",
++  "Your saves are backed up and verified: {0}": "Seus saves foram copiados e verificados: {0}",
++  "To bring them back, open Saves and import this folder.": "Para trazê-los de volta, abra Saves e importe esta pasta.",
++  "Some items could not be deleted:": "Não foi possível apagar alguns itens:",
++  "Open backup folder": "Abrir pasta da cópia",
++  "Restart launcher": "Reiniciar launcher",
++  "Delete the shader cache?": "Apagar o cache de shaders?",
++  "Wait for the current task to finish first.": "Espere a tarefa atual terminar.",
++  "Pre-releases": "Pré-lançamentos",
++  "Also offer release candidates and other pre-releases. They can be unstable.": "Oferecer também versões candidatas e outros pré-lançamentos. Podem ser instáveis."
  } satisfies Record<string, string>
 diff --git a/launcher/src/locales/ru.ts b/launcher/src/locales/ru.ts
-index cff713b..499c49d 100644
+index cff713b..59d46d2 100644
 --- a/launcher/src/locales/ru.ts
 +++ b/launcher/src/locales/ru.ts
-@@ -2209,4 +2209,12 @@ export default {
+@@ -2209,4 +2209,43 @@ export default {
    "Report saved.": "Отчёт сохранён.",
    "Prepare shaders before benchmarking: otherwise VIrage measures shader compilation, not the game.": "Подготовьте шейдеры перед тестом: иначе VIrage измерит компиляцию шейдеров, а не игру.",
    "Wait for shader preparation to finish.": "Дождитесь окончания подготовки шейдеров.",
@@ -4047,13 +5366,44 @@ index cff713b..499c49d 100644
 +  "TrueKeys (native keyboard and mouse)": "TrueKeys (родные клавиатура и мышь)",
 +  "Keyboard and mouse use the game's own controls for each situation (on foot, aiming, driving, flying, menus) instead of a pretend controller, with keyboard icons in button prompts. Turns VODKA's own keyboard mode off while it is on. Installed in the game folder when you press Play, removed when you turn this off; your key bindings are kept. Supports one game build only: the log says if yours is not it.": "Клавиатура и мышь используют собственное управление игры для каждой ситуации (пешком, прицеливание, вождение, полёт, меню) вместо виртуального контроллера, с иконками клавиш в подсказках. Пока включено, отключает режим клавиатуры VODKA. Устанавливается в папку игры при нажатии «Играть» и удаляется при отключении; ваши назначения клавиш сохраняются. Поддерживает только одну сборку игры: если ваша не подходит, это будет видно в журнале.",
 +  "VI Emotes (emote wheel)": "VI Emotes (колесо эмоций)",
-+  "Adds VI Emotes: 157 dances and emotes with music on an emote wheel (hold B, or D-pad left + R3), group emotes and a conga line, on the VISE script extender. The first Play downloads its package (about 600 MB) from its own GitHub release; later Plays start right away. Kerosene then runs through VISE. Removed when you turn this off.": "Добавляет VI Emotes: 157 танцев и эмоций с музыкой на колесе (удерживайте B или крестовину влево + R3), групповые эмоции и паровозик конги, на расширителе скриптов VISE. При первом запуске пакет (около 600 МБ) скачивается из его релиза на GitHub; потом игра запускается сразу. Kerosene тогда работает через VISE. Удаляется при отключении."
++  "Adds VI Emotes: 157 dances and emotes with music on an emote wheel (hold B, or D-pad left + R3), group emotes and a conga line, on the VISE script extender. The first Play downloads its package (about 600 MB) from its own GitHub release; later Plays start right away. Kerosene then runs through VISE. Removed when you turn this off.": "Добавляет VI Emotes: 157 танцев и эмоций с музыкой на колесе (удерживайте B или крестовину влево + R3), групповые эмоции и паровозик конги, на расширителе скриптов VISE. При первом запуске пакет (около 600 МБ) скачивается из его релиза на GitHub; потом игра запускается сразу. Kerosene тогда работает через VISE. Удаляется при отключении.",
++  "Clean install": "Чистая установка",
++  "Delete caches, settings and mods to start fresh. Your saves are backed up to Downloads first.": "Удалите кэш, настройки и моды, чтобы начать заново. Сохранения сначала копируются в «Загрузки».",
++  "Clear shader cache": "Очистить кэш шейдеров",
++  "Choose what to delete. The game files are never touched.": "Выберите, что удалить. Файлы игры не затрагиваются.",
++  "Shader and pipeline cache": "Кэш шейдеров и конвейеров",
++  "Shaders compile again the next time you play.": "Шейдеры скомпилируются заново при следующей игре.",
++  "Game and launcher settings": "Настройки игры и лаунчера",
++  "Back to defaults. Your folders and key bindings stay.": "Сброс к значениям по умолчанию. Папки и клавиши сохраняются.",
++  "Mods installed by Arak Bali": "Моды, установленные Arak Bali",
++  "Logs and leftover downloads": "Журналы и оставшиеся загрузки",
++  "Save games": "Сохранения игры",
++  "Deleted only after the backup is verified.": "Удаляются только после проверки копии.",
++  "Your saves are backed up first. Latest: {0}": "Сначала создаётся копия сохранений. Последнее: {0}",
++  "No saves to back up.": "Нет сохранений для копирования.",
++  "Shaders will compile again. The first session takes longer and may stutter.": "Шейдеры скомпилируются заново. Первый сеанс займёт больше времени, возможны рывки.",
++  "{0} uses the same data folder, so its settings and cache are deleted too.": "{0} использует ту же папку данных, поэтому его настройки и кэш тоже будут удалены.",
++  "Type {0} to continue": "Введите {0}, чтобы продолжить",
++  "Back up and delete ({0})": "Скопировать и удалить ({0})",
++  "Delete ({0})": "Удалить ({0})",
++  "Deleting…": "Удаление…",
++  "Clean install finished": "Чистая установка завершена",
++  "{0} deleted.": "Удалено: {0}.",
++  "Your saves are backed up and verified: {0}": "Сохранения скопированы и проверены: {0}",
++  "To bring them back, open Saves and import this folder.": "Чтобы вернуть их, откройте «Сохранения» и импортируйте эту папку.",
++  "Some items could not be deleted:": "Не удалось удалить некоторые элементы:",
++  "Open backup folder": "Открыть папку копии",
++  "Restart launcher": "Перезапустить лаунчер",
++  "Delete the shader cache?": "Удалить кэш шейдеров?",
++  "Wait for the current task to finish first.": "Дождитесь завершения текущей задачи.",
++  "Pre-releases": "Предварительные версии",
++  "Also offer release candidates and other pre-releases. They can be unstable.": "Предлагать также релиз-кандидаты и другие предварительные версии. Они могут быть нестабильны."
  } satisfies Record<string, string>
 diff --git a/launcher/src/locales/tr.ts b/launcher/src/locales/tr.ts
-index 3b17a4b..c402bfe 100644
+index 3b17a4b..c2ae071 100644
 --- a/launcher/src/locales/tr.ts
 +++ b/launcher/src/locales/tr.ts
-@@ -1967,4 +1967,12 @@ export default {
+@@ -1967,4 +1967,43 @@ export default {
    "Report saved.": "Rapor kaydedildi.",
    "Prepare shaders before benchmarking: otherwise VIrage measures shader compilation, not the game.": "Kıyaslamadan önce gölgelendiricileri hazırlayın: aksi halde VIrage oyunu değil, gölgelendirici derlemesini ölçer.",
    "Wait for shader preparation to finish.": "Gölgelendirici hazırlığının bitmesini bekleyin.",
@@ -4064,13 +5414,44 @@ index 3b17a4b..c402bfe 100644
 +  "TrueKeys (native keyboard and mouse)": "TrueKeys (yerel klavye ve fare)",
 +  "Keyboard and mouse use the game's own controls for each situation (on foot, aiming, driving, flying, menus) instead of a pretend controller, with keyboard icons in button prompts. Turns VODKA's own keyboard mode off while it is on. Installed in the game folder when you press Play, removed when you turn this off; your key bindings are kept. Supports one game build only: the log says if yours is not it.": "Klavye ve fare, sahte bir kumanda yerine her durumda (yaya, nişan alma, sürüş, uçuş, menüler) oyunun kendi kontrollerini kullanır ve düğme ipuçlarında klavye simgeleri gösterilir. Açıkken VODKA'nın klavye modunu kapatır. Oyna'ya bastığında oyun klasörüne kurulur, bunu kapattığında kaldırılır; tuş atamaların korunur. Yalnızca tek bir oyun sürümünü destekler: seninki değilse günlükte belirtilir.",
 +  "VI Emotes (emote wheel)": "VI Emotes (ifade çarkı)",
-+  "Adds VI Emotes: 157 dances and emotes with music on an emote wheel (hold B, or D-pad left + R3), group emotes and a conga line, on the VISE script extender. The first Play downloads its package (about 600 MB) from its own GitHub release; later Plays start right away. Kerosene then runs through VISE. Removed when you turn this off.": "VI Emotes ekler: müzikli 157 dans ve ifade bir çarkta (B'yi basılı tut veya yön tuşu sol + R3), grup ifadeleri ve bir konga sırası, VISE betik genişleticisi üzerinde. İlk oynayışta paketi (yaklaşık 600 MB) kendi GitHub sürümünden indirilir; sonrasında oyun hemen başlar. Kerosene bu durumda VISE üzerinden çalışır. Bunu kapattığında kaldırılır."
++  "Adds VI Emotes: 157 dances and emotes with music on an emote wheel (hold B, or D-pad left + R3), group emotes and a conga line, on the VISE script extender. The first Play downloads its package (about 600 MB) from its own GitHub release; later Plays start right away. Kerosene then runs through VISE. Removed when you turn this off.": "VI Emotes ekler: müzikli 157 dans ve ifade bir çarkta (B'yi basılı tut veya yön tuşu sol + R3), grup ifadeleri ve bir konga sırası, VISE betik genişleticisi üzerinde. İlk oynayışta paketi (yaklaşık 600 MB) kendi GitHub sürümünden indirilir; sonrasında oyun hemen başlar. Kerosene bu durumda VISE üzerinden çalışır. Bunu kapattığında kaldırılır.",
++  "Clean install": "Temiz kurulum",
++  "Delete caches, settings and mods to start fresh. Your saves are backed up to Downloads first.": "Baştan başlamak için önbellekleri, ayarları ve modları sil. Kayıtların önce İndirilenler'e yedeklenir.",
++  "Clear shader cache": "Gölgelendirici önbelleğini temizle",
++  "Choose what to delete. The game files are never touched.": "Neyin silineceğini seç. Oyun dosyalarına asla dokunulmaz.",
++  "Shader and pipeline cache": "Gölgelendirici ve işlem hattı önbelleği",
++  "Shaders compile again the next time you play.": "Gölgelendiriciler bir sonraki oyunda yeniden derlenir.",
++  "Game and launcher settings": "Oyun ve başlatıcı ayarları",
++  "Back to defaults. Your folders and key bindings stay.": "Varsayılana döner. Klasörlerin ve tuşların kalır.",
++  "Mods installed by Arak Bali": "Arak Bali'nin kurduğu modlar",
++  "Logs and leftover downloads": "Günlükler ve kalan indirmeler",
++  "Save games": "Oyun kayıtları",
++  "Deleted only after the backup is verified.": "Yalnızca yedek doğrulandıktan sonra silinir.",
++  "Your saves are backed up first. Latest: {0}": "Kayıtların önce yedeklenir. En yenisi: {0}",
++  "No saves to back up.": "Yedeklenecek kayıt yok.",
++  "Shaders will compile again. The first session takes longer and may stutter.": "Gölgelendiriciler yeniden derlenecek. İlk oturum uzun sürer ve takılabilir.",
++  "{0} uses the same data folder, so its settings and cache are deleted too.": "{0} aynı veri klasörünü kullanır, bu yüzden onun ayarları ve önbelleği de silinir.",
++  "Type {0} to continue": "Devam etmek için {0} yaz",
++  "Back up and delete ({0})": "Yedekle ve sil ({0})",
++  "Delete ({0})": "Sil ({0})",
++  "Deleting…": "Siliniyor…",
++  "Clean install finished": "Temiz kurulum tamamlandı",
++  "{0} deleted.": "{0} silindi.",
++  "Your saves are backed up and verified: {0}": "Kayıtların yedeklendi ve doğrulandı: {0}",
++  "To bring them back, open Saves and import this folder.": "Geri getirmek için Kayıtlar'ı aç ve bu klasörü içe aktar.",
++  "Some items could not be deleted:": "Bazı öğeler silinemedi:",
++  "Open backup folder": "Yedek klasörünü aç",
++  "Restart launcher": "Başlatıcıyı yeniden başlat",
++  "Delete the shader cache?": "Gölgelendirici önbelleği silinsin mi?",
++  "Wait for the current task to finish first.": "Önce geçerli işlemin bitmesini bekle.",
++  "Pre-releases": "Ön sürümler",
++  "Also offer release candidates and other pre-releases. They can be unstable.": "Sürüm adaylarını ve diğer ön sürümleri de sun. Kararsız olabilirler."
  } satisfies Record<string, string>
 diff --git a/launcher/src/locales/zh-CN.ts b/launcher/src/locales/zh-CN.ts
-index 8f6fbe3..95530e7 100644
+index 8f6fbe3..013b9f0 100644
 --- a/launcher/src/locales/zh-CN.ts
 +++ b/launcher/src/locales/zh-CN.ts
-@@ -2156,4 +2156,12 @@ export default {
+@@ -2156,4 +2156,43 @@ export default {
    "Report saved.": "报告已保存。",
    "Prepare shaders before benchmarking: otherwise VIrage measures shader compilation, not the game.": "请先准备着色器再进行基准测试，否则 VIrage 测量的是着色器编译，而不是游戏。",
    "Wait for shader preparation to finish.": "请等待着色器准备完成。",
@@ -4081,13 +5462,44 @@ index 8f6fbe3..95530e7 100644
 +  "TrueKeys (native keyboard and mouse)": "TrueKeys（原生键盘和鼠标）",
 +  "Keyboard and mouse use the game's own controls for each situation (on foot, aiming, driving, flying, menus) instead of a pretend controller, with keyboard icons in button prompts. Turns VODKA's own keyboard mode off while it is on. Installed in the game folder when you press Play, removed when you turn this off; your key bindings are kept. Supports one game build only: the log says if yours is not it.": "键盘和鼠标在各种情况下（步行、瞄准、驾驶、飞行、菜单）使用游戏自身的操作，而不是模拟手柄，按钮提示也显示键盘图标。开启时会关闭 VODKA 自带的键盘模式。点击“开始游戏”时安装到游戏文件夹，关闭此项时移除；你的按键绑定会保留。仅支持一个游戏版本：如果你的版本不受支持，日志中会注明。",
 +  "VI Emotes (emote wheel)": "VI Emotes（表情轮盘）",
-+  "Adds VI Emotes: 157 dances and emotes with music on an emote wheel (hold B, or D-pad left + R3), group emotes and a conga line, on the VISE script extender. The first Play downloads its package (about 600 MB) from its own GitHub release; later Plays start right away. Kerosene then runs through VISE. Removed when you turn this off.": "添加 VI Emotes：在表情轮盘上使用 157 个带音乐的舞蹈和表情（按住 B，或方向键左 + R3），还有多人表情和康加舞队列，基于脚本扩展 VISE。首次开始游戏时会从其 GitHub 发布页下载资源包（约 600 MB），之后会直接启动。此时 Kerosene 通过 VISE 运行。关闭此项时移除。"
++  "Adds VI Emotes: 157 dances and emotes with music on an emote wheel (hold B, or D-pad left + R3), group emotes and a conga line, on the VISE script extender. The first Play downloads its package (about 600 MB) from its own GitHub release; later Plays start right away. Kerosene then runs through VISE. Removed when you turn this off.": "添加 VI Emotes：在表情轮盘上使用 157 个带音乐的舞蹈和表情（按住 B，或方向键左 + R3），还有多人表情和康加舞队列，基于脚本扩展 VISE。首次开始游戏时会从其 GitHub 发布页下载资源包（约 600 MB），之后会直接启动。此时 Kerosene 通过 VISE 运行。关闭此项时移除。",
++  "Clean install": "全新安装",
++  "Delete caches, settings and mods to start fresh. Your saves are backed up to Downloads first.": "删除缓存、设置和模组，重新开始。存档会先备份到“下载”文件夹。",
++  "Clear shader cache": "清除着色器缓存",
++  "Choose what to delete. The game files are never touched.": "选择要删除的内容。绝不会改动游戏文件。",
++  "Shader and pipeline cache": "着色器和管线缓存",
++  "Shaders compile again the next time you play.": "下次游戏时会重新编译着色器。",
++  "Game and launcher settings": "游戏和启动器设置",
++  "Back to defaults. Your folders and key bindings stay.": "恢复默认。文件夹和按键绑定会保留。",
++  "Mods installed by Arak Bali": "Arak Bali 安装的模组",
++  "Logs and leftover downloads": "日志和残留下载",
++  "Save games": "游戏存档",
++  "Deleted only after the backup is verified.": "仅在备份验证后删除。",
++  "Your saves are backed up first. Latest: {0}": "会先备份存档。最新：{0}",
++  "No saves to back up.": "没有可备份的存档。",
++  "Shaders will compile again. The first session takes longer and may stutter.": "着色器将重新编译。首次游戏耗时更长，可能卡顿。",
++  "{0} uses the same data folder, so its settings and cache are deleted too.": "{0} 使用同一数据文件夹，因此它的设置和缓存也会被删除。",
++  "Type {0} to continue": "输入 {0} 以继续",
++  "Back up and delete ({0})": "备份并删除 ({0})",
++  "Delete ({0})": "删除 ({0})",
++  "Deleting…": "正在删除…",
++  "Clean install finished": "全新安装已完成",
++  "{0} deleted.": "已删除 {0}。",
++  "Your saves are backed up and verified: {0}": "存档已备份并验证：{0}",
++  "To bring them back, open Saves and import this folder.": "要恢复存档，请打开“存档”并导入此文件夹。",
++  "Some items could not be deleted:": "部分项目无法删除：",
++  "Open backup folder": "打开备份文件夹",
++  "Restart launcher": "重启启动器",
++  "Delete the shader cache?": "删除着色器缓存？",
++  "Wait for the current task to finish first.": "请先等待当前任务完成。",
++  "Pre-releases": "预发布版",
++  "Also offer release candidates and other pre-releases. They can be unstable.": "同时提供候选版等预发布版本。它们可能不稳定。"
  } satisfies Record<string, string>
 diff --git a/launcher/src/locales/zh-TW.ts b/launcher/src/locales/zh-TW.ts
-index a4bd4f9..e0ba315 100644
+index a4bd4f9..8ff9736 100644
 --- a/launcher/src/locales/zh-TW.ts
 +++ b/launcher/src/locales/zh-TW.ts
-@@ -2196,4 +2196,12 @@ export default {
+@@ -2196,4 +2196,43 @@ export default {
    "Report saved.": "報告已儲存。",
    "Prepare shaders before benchmarking: otherwise VIrage measures shader compilation, not the game.": "請先準備著色器再進行基準測試，否則 VIrage 量測的是著色器編譯，而不是遊戲。",
    "Wait for shader preparation to finish.": "請等待著色器準備完成。",
@@ -4098,8 +5510,60 @@ index a4bd4f9..e0ba315 100644
 +  "TrueKeys (native keyboard and mouse)": "TrueKeys（原生鍵盤與滑鼠）",
 +  "Keyboard and mouse use the game's own controls for each situation (on foot, aiming, driving, flying, menus) instead of a pretend controller, with keyboard icons in button prompts. Turns VODKA's own keyboard mode off while it is on. Installed in the game folder when you press Play, removed when you turn this off; your key bindings are kept. Supports one game build only: the log says if yours is not it.": "鍵盤與滑鼠在各種情況下（步行、瞄準、駕駛、飛行、選單）使用遊戲本身的操作，而非模擬控制器，按鈕提示也會顯示鍵盤圖示。開啟時會關閉 VODKA 自帶的鍵盤模式。按下「開始遊戲」時安裝到遊戲資料夾，關閉此項時移除；你的按鍵綁定會保留。僅支援一個遊戲版本：若你的版本不受支援，記錄中會註明。",
 +  "VI Emotes (emote wheel)": "VI Emotes（表情輪盤）",
-+  "Adds VI Emotes: 157 dances and emotes with music on an emote wheel (hold B, or D-pad left + R3), group emotes and a conga line, on the VISE script extender. The first Play downloads its package (about 600 MB) from its own GitHub release; later Plays start right away. Kerosene then runs through VISE. Removed when you turn this off.": "加入 VI Emotes：在表情輪盤上使用 157 個帶音樂的舞蹈與表情（按住 B，或方向鍵左 + R3），還有多人表情與康加舞隊列，基於腳本擴充 VISE。首次開始遊戲時會從其 GitHub 發佈頁下載資源包（約 600 MB），之後會直接啟動。此時 Kerosene 透過 VISE 執行。關閉此項時移除。"
++  "Adds VI Emotes: 157 dances and emotes with music on an emote wheel (hold B, or D-pad left + R3), group emotes and a conga line, on the VISE script extender. The first Play downloads its package (about 600 MB) from its own GitHub release; later Plays start right away. Kerosene then runs through VISE. Removed when you turn this off.": "加入 VI Emotes：在表情輪盤上使用 157 個帶音樂的舞蹈與表情（按住 B，或方向鍵左 + R3），還有多人表情與康加舞隊列，基於腳本擴充 VISE。首次開始遊戲時會從其 GitHub 發佈頁下載資源包（約 600 MB），之後會直接啟動。此時 Kerosene 透過 VISE 執行。關閉此項時移除。",
++  "Clean install": "全新安裝",
++  "Delete caches, settings and mods to start fresh. Your saves are backed up to Downloads first.": "刪除快取、設定和模組，重新開始。存檔會先備份到「下載」資料夾。",
++  "Clear shader cache": "清除著色器快取",
++  "Choose what to delete. The game files are never touched.": "選擇要刪除的內容。絕不會更動遊戲檔案。",
++  "Shader and pipeline cache": "著色器和管線快取",
++  "Shaders compile again the next time you play.": "下次遊戲時會重新編譯著色器。",
++  "Game and launcher settings": "遊戲和啟動器設定",
++  "Back to defaults. Your folders and key bindings stay.": "恢復預設。資料夾和按鍵綁定會保留。",
++  "Mods installed by Arak Bali": "Arak Bali 安裝的模組",
++  "Logs and leftover downloads": "記錄和殘留下載",
++  "Save games": "遊戲存檔",
++  "Deleted only after the backup is verified.": "僅在備份驗證後刪除。",
++  "Your saves are backed up first. Latest: {0}": "會先備份存檔。最新：{0}",
++  "No saves to back up.": "沒有可備份的存檔。",
++  "Shaders will compile again. The first session takes longer and may stutter.": "著色器將重新編譯。首次遊戲耗時較長，可能卡頓。",
++  "{0} uses the same data folder, so its settings and cache are deleted too.": "{0} 使用同一資料夾，因此它的設定和快取也會被刪除。",
++  "Type {0} to continue": "輸入 {0} 以繼續",
++  "Back up and delete ({0})": "備份並刪除 ({0})",
++  "Delete ({0})": "刪除 ({0})",
++  "Deleting…": "正在刪除…",
++  "Clean install finished": "全新安裝已完成",
++  "{0} deleted.": "已刪除 {0}。",
++  "Your saves are backed up and verified: {0}": "存檔已備份並驗證：{0}",
++  "To bring them back, open Saves and import this folder.": "要還原存檔，請開啟「存檔」並匯入此資料夾。",
++  "Some items could not be deleted:": "部分項目無法刪除：",
++  "Open backup folder": "開啟備份資料夾",
++  "Restart launcher": "重新啟動啟動器",
++  "Delete the shader cache?": "刪除著色器快取？",
++  "Wait for the current task to finish first.": "請先等待目前的工作完成。",
++  "Pre-releases": "預先發行版",
++  "Also offer release candidates and other pre-releases. They can be unstable.": "同時提供候選版等預先發行版本。它們可能不穩定。"
  } satisfies Record<string, string>
+diff --git a/launcher/src/main.ts b/launcher/src/main.ts
+index fccecdf..8eaa12f 100644
+--- a/launcher/src/main.ts
++++ b/launcher/src/main.ts
+@@ -100,6 +100,7 @@ import {
+   type UpdateProgress,
+ } from './types'
+ import { navigationIndex } from './ui'
++import { setPrereleases } from './updates'
+ import { invoke } from '@tauri-apps/api/core'
+ import { listen } from '@tauri-apps/api/event'
+ import './mods.css'
+@@ -282,6 +283,8 @@ function wireEvents(): void {
+         if (state.changedOnly) drawSettingsTabContent()
+         else syncSettingsCounts()
+       })
++    } else if (target.id === 'prereleases' && target instanceof HTMLInputElement) {
++      void setPrereleases(target.checked)
+     } else if (target.dataset.kbRange && state.changedOnly) {
+       drawSettingsTabContent()
+     } else if (target.dataset.launcherLanguage) {
 diff --git a/launcher/src/mods.ts b/launcher/src/mods.ts
 index 4aa049e..02f1314 100644
 --- a/launcher/src/mods.ts
@@ -4161,6 +5625,26 @@ index e482492..ad7de8d 100644
      ['Camera', ['first_person', 'first_person_fov']],
      ['Fixes', ['weatherFix', 'rainFix', 'rain_fix']],
      ['Owned content', ['ultimateEdition', 'viceCityPack']],
+diff --git a/launcher/src/pages/system.ts b/launcher/src/pages/system.ts
+index 9f1f8d8..6ec1274 100644
+--- a/launcher/src/pages/system.ts
++++ b/launcher/src/pages/system.ts
+@@ -23,6 +23,7 @@ import { type Package, type RuntimeStatus, type SetupCheck, type SetupOutcome, t
+ import { esc } from '../ui'
+ import { type Page, views } from '../views'
+ import { clearTrimUndo } from '../vram-fit'
++import { renderCleanInstall } from '../clean-install'
+ import { confirmSetupPreview, renderSetupGuide, setupOutcomeText } from './setup-review'
+ import { invoke } from '@tauri-apps/api/core'
+ import { open } from '@tauri-apps/plugin-dialog'
+@@ -598,6 +599,7 @@ function renderSetup(): string {
+           ${passed.map(renderSetupRow).join('')}
+         </details>` : ''}
+       </section>
++      ${renderCleanInstall()}
+       </div>
+       <aside class="side-card">
+         <h2>${tx('Need help?')}</h2>
 diff --git a/launcher/src/palette.ts b/launcher/src/palette.ts
 index 2045189..76fcd9a 100644
 --- a/launcher/src/palette.ts
@@ -4177,9 +5661,18 @@ index 2045189..76fcd9a 100644
  
  export function isValidHex(value: string): boolean {
 diff --git a/launcher/src/persistence.ts b/launcher/src/persistence.ts
-index 3ae59f1..087ac2f 100644
+index 3ae59f1..532abb0 100644
 --- a/launcher/src/persistence.ts
 +++ b/launcher/src/persistence.ts
+@@ -23,7 +23,7 @@ function reportSaveFailure(error: unknown, retry?: () => Promise<void>): void {
+   if (!hasStatus || !retry) setNotice(error, true)
+ }
+ 
+-type ConfigEdit = { key: 'cacheDir' | 'larpExe' | 'gameDir', value: string, gameFile?: string } | { key: 'linux', value: LinuxOptions } | { key: 'rememberWindowState', value: boolean }
++type ConfigEdit = { key: 'cacheDir' | 'larpExe' | 'gameDir', value: string, gameFile?: string } | { key: 'linux', value: LinuxOptions } | { key: 'rememberWindowState', value: boolean } | { key: 'prereleases', value: boolean }
+ 
+ function forkDefaultProfile(): void {
+   const names = Object.keys(state.config.profiles).map(name => name.toLowerCase())
 @@ -44,6 +44,10 @@ function saveConfig(flashLabel?: string, edit?: ConfigEdit, retryEdit?: () => Pr
      'autoMinimize',
      'autoRuntimes',
@@ -4191,6 +5684,27 @@ index 3ae59f1..087ac2f 100644
    ])
    if (state.config.activeProfile === 'Default' && Object.keys(state.boot.defaultLaunch)
      .some(key => !localLaunchKeys.has(key) && isLaunchModified(key as keyof LaunchOptions))) forkDefaultProfile()
+@@ -65,7 +69,9 @@ function saveConfig(flashLabel?: string, edit?: ConfigEdit, retryEdit?: () => Pr
+     snapshot.paths.gameDir = state.config.paths.gameDir
+     if (state.config.linux) snapshot.linux = structuredClone(state.config.linux)
+     snapshot.rememberWindowState = state.config.rememberWindowState
+-    if (edit?.key === 'rememberWindowState') snapshot.rememberWindowState = edit.value
++    snapshot.prereleases = state.config.prereleases
++    if (edit?.key === 'prereleases') snapshot.prereleases = edit.value
++    else if (edit?.key === 'rememberWindowState') snapshot.rememberWindowState = edit.value
+     else if (edit?.key === 'linux') snapshot.linux = edit.value
+     else if (edit) {
+       snapshot.paths[edit.key] = edit.value
+@@ -75,7 +81,8 @@ function saveConfig(flashLabel?: string, edit?: ConfigEdit, retryEdit?: () => Pr
+       }
+     }
+     await invoke<void>('save_config', { config: snapshot })
+-    if (edit?.key === 'rememberWindowState') state.config.rememberWindowState = edit.value
++    if (edit?.key === 'prereleases') state.config.prereleases = edit.value
++    else if (edit?.key === 'rememberWindowState') state.config.rememberWindowState = edit.value
+     else if (edit?.key === 'linux') state.config.linux = snapshot.linux
+     else if (edit) {
+       state.config.paths[edit.key] = edit.value
 diff --git a/launcher/src/render.ts b/launcher/src/render.ts
 index c4dc2b3..c2c7ad4 100644
 --- a/launcher/src/render.ts
@@ -4207,13 +5721,24 @@ index c4dc2b3..c2c7ad4 100644
      cellClass += field.key === 'mipBias' ? ' wide' : ' num-cell'
      controlHtml = `
 diff --git a/launcher/src/shell.ts b/launcher/src/shell.ts
-index d620d8b..d0b83b0 100644
+index d620d8b..d451ba2 100644
 --- a/launcher/src/shell.ts
 +++ b/launcher/src/shell.ts
-@@ -902,6 +902,13 @@ async function runAction(name: string, triggerBtn?: HTMLButtonElement): Promise<
+@@ -1,3 +1,4 @@
++import { clearShaderCache, startCleanInstall } from './clean-install'
+ import { closeDropdown, dropdownTarget, syncDropdowns } from './dropdown'
+ import { parents } from './pages/settings/sections'
+ import { requiredSetupFailure, syncRunnerControls } from './runner-settings'
+@@ -902,6 +903,19 @@ async function runAction(name: string, triggerBtn?: HTMLButtonElement): Promise<
      case 'open-logs':
        await invoke<void>('open_logs')
        break
++    case 'clean-cache':
++      await clearShaderCache()
++      break
++    case 'clean-install':
++      await startCleanInstall()
++      break
 +    case 'truekeys-bindings':
 +      await invoke<void>('open_truekeys_editor', {
 +        enabled: state.config.launch.trueKeys,
@@ -4224,7 +5749,7 @@ index d620d8b..d0b83b0 100644
      case 'open-link':
        await invoke<void>('open_link', { name: triggerBtn?.dataset.link ?? '' })
        break
-@@ -997,8 +1004,9 @@ function mountShell(): void {
+@@ -997,8 +1011,9 @@ function mountShell(): void {
    listenForClose()
    window.addEventListener('resize', fitShell)
    void document.fonts.ready.then(fitShell)
@@ -4236,7 +5761,7 @@ index d620d8b..d0b83b0 100644
    closeDropdown(app)
    app.innerHTML = `
      <div class="app-frame" id="app-frame">
-@@ -1011,7 +1019,7 @@ function mountShell(): void {
+@@ -1011,7 +1026,7 @@ function mountShell(): void {
        </div>
  
        <header class="top" data-tauri-drag-region>
@@ -4245,7 +5770,7 @@ index d620d8b..d0b83b0 100644
          <nav class="nav" role="tablist" aria-label="${tx('Primary views')}">
            <span class="slab"></span>
            ${primary.map(id => `<button class="nv" id="tab-${id}" role="tab" data-tab="${id}" aria-controls="pane"
-@@ -1020,20 +1028,6 @@ function mountShell(): void {
+@@ -1020,20 +1035,6 @@ function mountShell(): void {
            </button>`).join('')}
          </nav>
          <div class="grow" data-tauri-drag-region></div>
@@ -4267,7 +5792,7 @@ index d620d8b..d0b83b0 100644
        <div id="section-tabs" class="tabs" hidden></div>
        <main class="canvas" id="canvas">
 diff --git a/launcher/src/types.ts b/launcher/src/types.ts
-index fa4a086..8572345 100644
+index fa4a086..a4f7cce 100644
 --- a/launcher/src/types.ts
 +++ b/launcher/src/types.ts
 @@ -65,6 +65,10 @@ export interface LaunchOptions {
@@ -4281,6 +5806,166 @@ index fa4a086..8572345 100644
    dsInput: 'auto' | 'native' | 'sdl'
    dsTriggers: boolean
    dsTriggerStrength: string
+@@ -119,6 +123,8 @@ export interface Config {
+   linux?: LinuxOptions
+   rainFixDefaultV090: boolean
+   rememberWindowState: boolean
++  /** Arak Bali: also offer pre-releases as updates. */
++  prereleases?: boolean
+   paths: Paths
+   launch: LaunchOptions
+   activeProfile: string
+diff --git a/launcher/src/updates.ts b/launcher/src/updates.ts
+index d309f24..2a9646f 100644
+--- a/launcher/src/updates.ts
++++ b/launcher/src/updates.ts
+@@ -4,6 +4,7 @@ import { closeDropdown, dropdownTarget, syncDropdowns } from './dropdown'
+ import { setNotice } from './feedback'
+ import { t } from './i18n'
+ import { flushPendingWrites } from './pages/settings'
++import { saveConfig } from './persistence'
+ import { el, formatBytes, isBusyProcess, tx } from './render'
+ import { state } from './state'
+ import { type UpdateInfo } from './types'
+@@ -44,7 +45,9 @@ function updateMenu(): string {
+       <button type="button" data-action="check-update" id="menu-check">${icons.refresh}${tx('Check for updates')}</button>
+       <button type="button" data-action="previous-versions" id="menu-versions">${icons.revert}${tx('Other versions')}</button>
+       <p role="status" id="update-result" hidden></p>`}
+-    </div>`
++    </div>${state.boot.platform?.updateMode === 'manual' ? '' : `
++    <label class="prerelease-option" title="${tx('Also offer release candidates and other pre-releases. They can be unstable.')}">
++      <input type="checkbox" id="prereleases"${state.config.prereleases ? ' checked' : ''}>${tx('Pre-releases')}</label>`}`
+ }
+ 
+ export function positionUpdateMenu(): void {
+@@ -87,6 +90,8 @@ function drawUpdateUi(): void {
+   }
+   const check = el<HTMLButtonElement>('menu-check')
+   if (check) check.setAttribute('aria-disabled', String(state.updateChecking || state.updateInstalling))
++  const early = el<HTMLInputElement>('prereleases')
++  if (early) early.disabled = state.updateChecking || state.updateInstalling
+   const versions = el<HTMLButtonElement>('menu-versions')
+   if (versions) versions.disabled = updateBusy()
+   const progress = el('update-progress')
+@@ -172,6 +177,27 @@ async function checkForUpdates(manual: boolean): Promise<void> {
+   }
+ }
+ 
++/** Arak Bali: the footer checkbox. Saves the choice, then checks again with it. */
++async function setPrereleases(value: boolean): Promise<void> {
++  const show = (disabled: boolean) => {
++    // The footer may have been drawn again meanwhile.
++    const input = el<HTMLInputElement>('prereleases')
++    if (input) Object.assign(input, { checked: disabled ? value : !!state.config.prereleases, disabled })
++  }
++  show(true)
++  try {
++    await saveConfig(undefined, { key: 'prereleases', value }, () => setPrereleases(value))
++  } catch {
++    // The shared queue reports the error and leaves the saved choice intact.
++    return
++  } finally {
++    show(false)
++  }
++  // An answer for the other choice must not stay on screen if this check fails.
++  state.updateInfo = undefined
++  await checkForUpdates(true)
++}
++
+ function guardRepeat(event: KeyboardEvent): void {
+   if (event.repeat && (event.key === 'Enter' || event.key === ' ')) event.preventDefault()
+ }
+@@ -330,4 +356,4 @@ async function installUpdate(version?: string): Promise<void> {
+   }
+ }
+ 
+-export { checkForUpdates, dismissUpdate, drawUpdateUi, guardRepeat, showPreviousVersions, showUpdate, updateLocksClose, updateMenu }
++export { checkForUpdates, dismissUpdate, drawUpdateUi, guardRepeat, setPrereleases, showPreviousVersions, showUpdate, updateLocksClose, updateMenu }
+diff --git a/launcher/tests/clean-install.test.mjs b/launcher/tests/clean-install.test.mjs
+new file mode 100644
+index 0000000..182b7b0
+--- /dev/null
++++ b/launcher/tests/clean-install.test.mjs
+@@ -0,0 +1,79 @@
++import assert from 'node:assert/strict'
++import { Script } from 'node:vm'
++import test from 'node:test'
++import ts from 'typescript'
++import { launcherScript, statements } from './launcher-source.mjs'
++
++const names = ['renderCleanDialog', 'renderCleanDone', 'problemList', 'cleanDate', 'setPrereleases', 'checkForUpdates', 'esc']
++const picked = statements.filter(n => ts.isFunctionDeclaration(n) && names.includes(n.name?.text))
++assert.equal(picked.length, names.length)
++const consts = statements.filter(n => ts.isVariableStatement(n) &&
++  n.declarationList.declarations.some(d => ['cleanItems', 'CLEAN_WORD'].includes(d.name.getText())))
++assert.equal(consts.length, 2)
++const script = new Script(launcherScript([...consts, ...picked].map(n => n.getText().replace(/^export /, '')).join('\n')))
++
++function fixture(extra = {}) {
++  const input = { checked: false, disabled: false }
++  const s = {
++    calls: [], input, config: { prereleases: false }, boot: { platform: {} }, updateInfo: { latestVersion: 'old' },
++    t: (text, ...args) => text.replace(/\{(\d)\}/g, (_, i) => args[i]), tx(...args) { return this.esc(this.t(...args)) },
++    formatBytes: n => n + ' B', slotCount: n => n + ' slots', saveDate: () => 'today', backendText: String,
++    el: id => id === 'prereleases' ? input : null, drawUpdateUi() {}, showCheckResult(text) { s.calls.push(text) },
++    localStorage: { getItem: () => '' },
++    saveConfig(_, edit) { s.calls.push(['save', edit.value]); s.config.prereleases = edit.value; return Promise.resolve() },
++    invoke(command) { s.calls.push(command); return Promise.resolve({ latestVersion: '0.9.0-rc.4', updateAvailable: true }) },
++    ...extra,
++  }
++  script.runInNewContext(s)
++  s.tx = (...args) => s.esc(s.t(...args))
++  return s
++}
++const sizes = { cache: 5, settings: 1, mods: 2, logs: 3, saves: 4, backupDir: 'C:\\Users\\<x>\\Downloads' }
++
++test('the clean dialog keeps saves unticked and says where the backup goes', () => {
++  const html = fixture().renderCleanDialog(sizes, { slots: 3, newest: 1, label: '<b>Just Moved In' })
++  const box = key => html.match(new RegExp(`<input[^>]*data-clean="${key}"[^>]*>`))[0]
++  for (const key of ['cache', 'settings', 'mods', 'logs']) assert.match(box(key), / checked/)
++  assert.doesNotMatch(box('saves'), / checked| disabled/)
++  assert.match(html, /Latest: &lt;b&gt;Just Moved In · today/)
++  assert.match(html, /C:\\Users\\&lt;x&gt;\\Downloads/)
++  assert.match(html, /VODKA uses the same data folder/)
++  assert.match(html, /id="clean-go" disabled/)
++})
++
++test('without saves the box cannot be ticked and no backup is promised', () => {
++  const html = fixture().renderCleanDialog({ ...sizes, saves: 0 }, null)
++  assert.match(html, /data-clean="saves" disabled/)
++  assert.match(html, /No saves to back up\./)
++  assert.doesNotMatch(html, /backed up first/)
++})
++
++test('the result shows the backup and every failure, escaped', () => {
++  const html = fixture().renderCleanDone({ freed: 9, backup: { path: 'D:\\<b>', slots: 3 }, problems: ['Deleting <x>: in use'] })
++  assert.match(html, /9 B deleted\./)
++  assert.match(html, /backed up and verified: 3 slots/)
++  assert.match(html, /D:\\&lt;b&gt;/)
++  assert.match(html, /Deleting &lt;x&gt;: in use/)
++  assert.doesNotMatch(fixture().renderCleanDone({ freed: 0, backup: null, problems: [] }), /clean-open|role="alert"><p>/)
++})
++
++test('the backup date is a local ISO date', () => {
++  assert.match(fixture().cleanDate(), /^\d{4}-\d{2}-\d{2}$/)
++})
++
++test('ticking Pre-releases saves the choice, then checks with it', async () => {
++  const s = fixture()
++  await s.setPrereleases(true)
++  assert.deepEqual(s.calls.slice(0, 1), [['save', true]])
++  assert.ok(s.calls.includes('check_update'))
++  assert.equal(s.updateInfo.latestVersion, '0.9.0-rc.4')
++  assert.deepEqual([s.input.checked, s.input.disabled], [true, false])
++})
++
++test('a failed save puts the Pre-releases box back and does not check', async () => {
++  const s = fixture({ saveConfig: () => Promise.reject(new Error('disk')) })
++  await s.setPrereleases(true)
++  assert.deepEqual([s.input.checked, s.input.disabled], [false, false])
++  assert.ok(!s.calls.includes('check_update'))
++  assert.equal(s.updateInfo.latestVersion, 'old')
++})
 diff --git a/launcher/tests/localization.test.mjs b/launcher/tests/localization.test.mjs
 index 267360d..498ad16 100644
 --- a/launcher/tests/localization.test.mjs
@@ -4347,6 +6032,18 @@ index c8f36f3..65c73a8 100644
 +  const keys = inputs(html).map(s => JSON.parse(decodeURIComponent(s.match(/data-mod="([^"]+)"/)[1])))
 +  assert.ok(keys.some(k => k.kind === 'plugin' && k.name === 'vise-console.asi'))
 +})
+diff --git a/launcher/tests/system-saves.test.mjs b/launcher/tests/system-saves.test.mjs
+index f67f40c..272ebd1 100644
+--- a/launcher/tests/system-saves.test.mjs
++++ b/launcher/tests/system-saves.test.mjs
+@@ -20,6 +20,7 @@ function fixture() {
+     config: { paths: { larpExe: '/install/vodka.exe' } },
+     packages, runtimesChecked: true,
+     hardware: { logicalCores: 12, os: 'Example OS', vramBytes: 8 * 2 ** 30, gpu: 'Example GPU' },
++    renderCleanInstall: () => '',
+     setupChecks: [check('ok', 'passed'), check('info', 'note'),
+       { ...check('warn', 'driver'), detail: 'Version 550.12. Older than 555.55: update.', fix: 'Update' },
+       { ...check('bad', 'problem'), admin: true, reboot: true, fix: 'Fix' }],
 diff --git a/launcher/tests/theme-contrast.test.mjs b/launcher/tests/theme-contrast.test.mjs
 index f685724..4ec66c1 100644
 --- a/launcher/tests/theme-contrast.test.mjs

@@ -36,6 +36,8 @@ skuza: [☕ Ko-fi](https://ko-fi.com/skuza) · [💬 VODKA on Fluxer](https://fl
 | Trainer / mod menu | – | **Settings → Game → General → Kerosene trainer (mod menu)**, F4 in game |
 | Native keyboard and mouse (Windows) | VODKA's own keyboard mode | optional **Settings → Game → General → TrueKeys**, with **Key bindings** to remap |
 | Emote wheel (Windows) | – | optional **Settings → Game → General → VI Emotes**, on VISE (downloaded on first Play) |
+| Clean install | – | **System → Health → Clean install**: deletes the ticked caches, settings, mods, logs and saves; saves are copied to Downloads and verified first |
+| Pre-release updates | stable only | stable by default; tick **Pre-releases** beside *Check for updates* to be offered release candidates too |
 
 Discord Rich Presence is the official, unmodified release of
 [michaelpopi1/GTA-VI-Rich-Presence](https://github.com/michaelpopi1/GTA-VI-Rich-Presence)
