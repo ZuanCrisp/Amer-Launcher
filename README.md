@@ -82,24 +82,21 @@ Requirements and game setup are the same as VODKA: see [README-VODKA.md](README-
 Everything runs in one workflow, **Arak Bali** (`.github/workflows/arak-bali.yml`), started by hand only
 (Actions → Arak Bali → Run workflow; it has no schedule):
 
-- It makes sure the newest two VODKA releases exist here with the current set of files and builds any that are
-  missing or outdated, the newest as Latest.
+- It follows VODKA: every stable release from v0.8.0 on, plus VODKA's newest pre-release while it is ahead of the
+  newest stable one. Any that are missing or outdated here are built, the newest stable one as Latest.
 - When skuza publishes a new VODKA release it first ports the newest `patches/<tag>.patch` to it (three-way merge +
   launcher UI tests) and commits `patches/<new tag>.patch`. If the launcher changed too much for an automatic port,
   it opens an issue instead and the current release stays.
-- When Michael publishes a new Rich Presence release it updates `rpc/pin.json` and rebuilds the newest release.
+- When Michael publishes a new Rich Presence release it updates `rpc/pin.json` and rebuilds the newest release and pre-release.
 - When Kerosene publishes a new release (checked against Kerosene's own SHA-256 list) it updates `trainer/pin.json`
   and rebuilds the newest release.
 - When TrueKeys publishes a new release (checked against the SHA-256 in its release notes) it updates
   `truekeys/pin.json` and rebuilds the newest release. New VISE and VI Emotes releases update `vise/pin.json` and
   `vi-emotes/pin.json` the same way.
-- **Only two releases are kept**: publishing a new Latest deletes the oldest (release and tag).
-  Change `KEEP_RELEASES` in the workflow to keep more.
+- **Nothing is deleted**: older releases and pre-releases stay available.
 - **Release descriptions** are the official VODKA release descriptions, unchanged; titles say Arak Bali instead of VODKA.
 - Run it by hand with a tag to build only that release, or tick **Rebuild** to rebuild releases that are up to date.
-- A VODKA **pre-release** (for example `v0.9.0-rc.2`) is built only when you run it with that tag (and
-  `patches/<tag>.patch`). It is published as a pre-release, never as Latest, and does not count toward the two kept
-  releases.
+- Pre-releases are published as pre-releases, never as Latest. An older one is built only when you run it with its tag.
 
 ## Repository layout
 

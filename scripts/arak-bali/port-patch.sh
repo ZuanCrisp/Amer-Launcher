@@ -13,7 +13,9 @@ upstream_url="https://github.com/skuza-oss/vodka.git"
 [[ "$new" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$ ]] || { echo "bad tag $new" >&2; exit 1; }
 
 # Newest existing patch older than the new tag.
-base=$( { ls "$patches" | sed -n 's/^\(v[0-9.]*\)\.patch$/\1/p'; echo "$new"; } | sort -uV | grep -B1 -x -F "$new" | head -1 )
+# "~" sorts before the end of a tag, so v0.9.0-rc.4 comes before v0.9.0.
+base=$( { ls "$patches" | sed -n 's/^\(v[0-9][0-9A-Za-z.-]*\)\.patch$/\1/p'; echo "$new"; } \
+  | tr -- '-' '~' | sort -uV | tr '~' '-' | grep -B1 -x -F -- "$new" | head -1 )
 [ "$base" = "$new" ] && base=""
 [ -n "$base" ] || { echo "no older patch to port from" >&2; exit 1; }
 echo "Porting patches/$base.patch to $new"
