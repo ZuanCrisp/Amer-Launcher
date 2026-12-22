@@ -7240,12 +7240,15 @@ index 578dd30..3987389 100644
    releaseName: string
    releaseUrl: string
 diff --git a/launcher/src/updates.ts b/launcher/src/updates.ts
-index 927b331..a349f6d 100644
+index 927b331..da2ef22 100644
 --- a/launcher/src/updates.ts
 +++ b/launcher/src/updates.ts
-@@ -3,6 +3,7 @@ import { icons } from './controls'
+@@ -1,8 +1,9 @@
+ import { backendText } from './backend-text'
+ import { icons } from './controls'
  import { setNotice } from './feedback'
- import { t } from './i18n'
+-import { t } from './i18n'
++import { BRAND, t } from './i18n'
  import { flushPendingWrites } from './pages/settings'
 +import { saveConfig } from './persistence'
  import { el, formatBytes, isBusyProcess, tx } from './render'
@@ -7289,16 +7292,18 @@ index 927b331..a349f6d 100644
  }
  
  export function positionUpdateMenu(): void {
-@@ -73,7 +86,7 @@ function drawUpdateUi(): void {
+@@ -73,19 +86,21 @@ function drawUpdateUi(): void {
      rail.disabled = state.updateInstalling
      rail.classList.toggle('has-update', !!available && !state.updateInstalling)
      const label = state.updateInstalling ? t('Updating…') : state.updateChecking ? t('Checking…')
 -      : available ? t('Update v{0}', available.latestVersion) : state.boot.platform?.updateMode === 'manual' ? t('Updates') : t('Check for updates')
 +      : available?.rebuild ? t('Update available') : available ? t('Update v{0}', available.latestVersion) : state.boot.platform?.updateMode === 'manual' ? t('Updates') : t('Check for updates')
      rail.innerHTML = `<bdi dir="ltr" class="rail-update-ver">v${esc(version)}</bdi><span class="rail-update-label">${esc(label)}</span>`
-     rail.title = `VODKA v${version} · ${label}`
+-    rail.title = `VODKA v${version} · ${label}`
++    rail.title = `${BRAND} v${version} · ${label}`
      rail.setAttribute('aria-label', rail.title)
-@@ -82,10 +95,12 @@ function drawUpdateUi(): void {
+   }
+   const review = el<HTMLButtonElement>('menu-update')
    if (review) {
      review.hidden = !available
      review.disabled = updateBusy() || state.updateChecking
@@ -7547,7 +7552,7 @@ index c8f36f3..ef58a03 100644
 +  assert.ok(keys.some(k => k.kind === 'plugin' && k.name === 'vise-console.asi'))
 +})
 diff --git a/launcher/tests/rollback.test.mjs b/launcher/tests/rollback.test.mjs
-index 32062ff..b83e9c6 100644
+index 32062ff..d5e9a79 100644
 --- a/launcher/tests/rollback.test.mjs
 +++ b/launcher/tests/rollback.test.mjs
 @@ -7,7 +7,7 @@ import { launcherScript, statements } from './launcher-source.mjs'
@@ -7559,7 +7564,24 @@ index 32062ff..b83e9c6 100644
    'setUpdateEditingLocked', 'pickPath', 'changePath', 'savePath', 'flushPendingWrites', 'saveConfig', 'reportSaveFailure']
  const handlers = statements.filter(node => ts.isFunctionDeclaration(node) && names.includes(node.name?.text))
  assert.equal(handlers.length, names.length)
-@@ -335,3 +335,21 @@ test('Later survives reload only for that release and manual checks always give
+@@ -286,6 +286,7 @@ test('manual checking keeps the trigger focusable, ignores duplicates and shows
+   const button = () => ({ classList: { toggle() {} }, setAttribute(key, value) { this[key] = value } })
+   const rail = button(), check = button()
+   const elements = { 'menu-check': check, 'rail-update-btn': rail, 'update-result': button(), 'update-menu': { matches: () => true } }
++  s.BRAND = 'Amer'
+   s.boot = { appVersion: '0.7.1' }
+   s.icons.download = '<svg/>'
+   s.el = id => elements[id]
+@@ -301,7 +302,7 @@ test('manual checking keeps the trigger focusable, ignores duplicates and shows
+     await pending
+     assert.equal(check['aria-disabled'], 'false')
+     assert.ok(!check.disabled)
+-    assert.match(rail['aria-label'], /0\.7\.1.*0\.7\.2/)
++    assert.match(rail['aria-label'], /^Amer v0\.7\.1.*0\.7\.2/)
+     assert.match(rail.innerHTML, /rail-update-ver.*0\.7\.1.*rail-update-label.*0\.7\.2/)
+   }
+ })
+@@ -335,3 +336,21 @@ test('Later survives reload only for that release and manual checks always give
    await offline
    assert.equal(result.textContent, 'offline')
  })
