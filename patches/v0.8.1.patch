@@ -1,3 +1,23 @@
+diff --git a/launcher/index.html b/launcher/index.html
+index 60afab7..602936d 100644
+--- a/launcher/index.html
++++ b/launcher/index.html
+@@ -15,13 +15,13 @@
+         <g class="mark" fill="var(--accent, #f97316)">
+           <mask id="dawn-splash-cut" maskUnits="userSpaceOnUse" x="588" y="545" width="360" height="363">
+             <rect x="588" y="545" width="360" height="363" fill="white"/>
+-            <path fill="black" class="dawn-feather" d="M622 644Q615 621 636 621H690Q708 621 715 640L766 780L825 655Q852 585 916 612Q929 619 922 632Q858 618 835 671Q882 637 907 666Q868 655 814 716Q865 681 893 696Q853 696 798 766Q830 734 875 732L818 841Q807 861 790 861H749Q721 861 708 831Z"/>
++            <path fill="black" class="dawn-gate" d="M640 860V808H658V756H676V704H694V652H712V605H744V860ZM792 860V605H824V652H842V704H860V756H878V808H896V860ZM747 680A21 21 0 1 0 789 680A21 21 0 1 0 747 680Z"/>
+             <path fill="black" class="dawn-water" d="M578 912H958V919H578ZM578 912H583V926H578ZM953 912H958V926H953ZM578 926H958V933.5H578ZM578 926H583V940H578ZM953 926H958V940H953Z"/>
+           </mask>
+           <path mask="url(#dawn-splash-cut)" class="dawn-sky" d="M588 630Q588 545 673 545H863Q948 545 948 630V823Q948 908 863 908H673Q588 908 588 823Z"/>
+         </g>
+       </svg>
+-      <span class="boot-splash-word">VODKA</span>
++      <span class="boot-splash-word">ARAK BALI</span>
+     </div>
+   </div>
+   <script type="module" src="/src/main.ts"></script>
 diff --git a/launcher/src-tauri/icons/icon.ico b/launcher/src-tauri/icons/icon.ico
 index 6e96d7ac097e5215a7ccb5f541f2f1922158fb18..db1418c9d2ef06aa0199c7077b5d176dd5aff878 100644
 GIT binary patch
@@ -3778,6 +3798,18 @@ index 259c5cf..1ccb624 100644
 -  return text
 +  return rebrand(text)
  }
+diff --git a/launcher/src/brand-dawn.css b/launcher/src/brand-dawn.css
+index 917efdf..43e9990 100644
+--- a/launcher/src/brand-dawn.css
++++ b/launcher/src/brand-dawn.css
+@@ -120,4 +120,6 @@
+ 96.67%{d:path("M578 912H958V919H578ZM578 912H583V926H578ZM953 912H958V926H953ZM578 926H958V933.5H578ZM578 926H583V940H578ZM953 926H958V940H953Z")}
+ 100%{d:path("M578 912H958V919H578ZM578 912H583V926H578ZM953 912H958V926H953ZM578 926H958V933.5H578ZM578 926H583V940H578ZM953 926H958V940H953Z")}}
+ .boot-splash.is-playing .dawn-feather{transform-box:fill-box;animation:dawn-feather 483ms linear backwards,dawn-open 248ms 45ms cubic-bezier(.27,.03,.2,1) backwards} @keyframes dawn-open{from{clip-path:inset(100% 0 0 0)}to{clip-path:inset(-2% 0 0 0)}}
++/* Arak Bali Launcher: the gate and sun open the way the V did; only its shape morph is dropped. */
++.boot-splash.is-playing .dawn-gate{transform-box:fill-box;animation:dawn-open 248ms 45ms cubic-bezier(.27,.03,.2,1) backwards}
+ }
+\ No newline at end of file
 diff --git a/launcher/src/controls.ts b/launcher/src/controls.ts
 index 8ff35c3..ebd7a8f 100644
 --- a/launcher/src/controls.ts
@@ -4210,7 +4242,7 @@ index 578dd30..ac1c63c 100644
    dsTriggers: boolean
    dsTriggerStrength: string
 diff --git a/launcher/tests/localization.test.mjs b/launcher/tests/localization.test.mjs
-index 8368756..5f218c0 100644
+index 8368756..820923a 100644
 --- a/launcher/tests/localization.test.mjs
 +++ b/launcher/tests/localization.test.mjs
 @@ -1187,7 +1187,7 @@ test('Play: the first shader scan line is not shown as raw tool output', async (
@@ -4232,7 +4264,7 @@ index 8368756..5f218c0 100644
      }
      const error = state.profileError('profile-field:' + JSON.stringify([
        'invalid', 'settings.crowd_density', '"55%"', '"50%", "65%"',
-@@ -1304,3 +1305,15 @@ test('profile labels, dialogs and errors use all 13 catalogs and keep stable opt
+@@ -1304,3 +1305,22 @@ test('profile labels, dialogs and errors use all 13 catalogs and keep stable opt
    }
    await setLanguage('en', null)
  })
@@ -4247,6 +4279,13 @@ index 8368756..5f218c0 100644
 +  assert.equal(rebrand('Installing VODKA v0.9.0…'), 'Installing Arak Bali v0.9.0…')
 +  assert.equal(rebrand('Launcher and core builds differ'), 'Launcher and core builds differ')
 +  assert.equal(rebrand('VODKA-BUILD-ID:abc'), 'VODKA-BUILD-ID:abc')
++})
++
++test('Arak Bali: the startup splash shows the Arak Bali name and gate', () => {
++  const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8')
++  assert.match(html, /<span class="boot-splash-word">ARAK BALI<\/span>/)
++  assert.match(html, /class="dawn-gate"/)
++  assert.doesNotMatch(html, /dawn-feather/)
 +})
 diff --git a/launcher/tests/theme-contrast.test.mjs b/launcher/tests/theme-contrast.test.mjs
 index 7457924..823682a 100644
