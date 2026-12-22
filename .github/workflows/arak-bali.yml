@@ -50,6 +50,7 @@ jobs:
     outputs:
       matrix: ${{ steps.matrix.outputs.matrix }}
       sha: ${{ steps.matrix.outputs.sha }}
+      build: ${{ steps.matrix.outputs.build }}
     env:
       GH_TOKEN: ${{ github.token }}
     steps:
@@ -298,6 +299,8 @@ jobs:
             'split("\n") | map(select(length > 0)) | map({tag: ., latest: (. == $n and (contains("-") | not))})')
           echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
           echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          # In "Arak Bali.exe" and, hidden, in the release notes: how the launcher sees a newer build of its version.
+          echo "build=$(date +%s)" >> "$GITHUB_OUTPUT"
           echo "To build: $matrix"
 
   windows:
@@ -357,6 +360,7 @@ jobs:
         working-directory: upstream/launcher/src-tauri
         run: |
           $env:VODKA_SOURCE_COMMIT = $env:SOURCE_COMMIT
+          $env:ARAK_BALI_BUILD = "${{ needs.plan.outputs.build }}"
           cargo build --release --locked
           if ($LASTEXITCODE) { throw "cargo build failed" }
           $text = [Text.Encoding]::ASCII.GetString([IO.File]::ReadAllBytes("target/release/larp-launcher.exe"))
@@ -536,6 +540,8 @@ jobs:
           latest=${{ matrix.latest && 'true' || 'false' }}
           case "$TAG" in *-*) pre=true ;; *) pre=false ;; esac
           assets="$ASSETS"
+          # The notes change after the files are uploaded, so the launcher never offers a half-published build.
+          printf '\n\n<!-- arak-bali-build: %s -->\n' "${{ needs.plan.outputs.build }}" >> notes.md
           title=$(cat title.txt 2>/dev/null || echo "Arak Bali $TAG")
           if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             # Rebuild: replace the files and drop any asset that is no longer part of the set.

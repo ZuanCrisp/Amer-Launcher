@@ -3788,7 +3788,7 @@ index 0000000..c0adcf2
 +    }
 +}
 diff --git a/launcher/src-tauri/src/updater.rs b/launcher/src-tauri/src/updater.rs
-index 66d8858..6d9f257 100644
+index 66d8858..cd04225 100644
 --- a/launcher/src-tauri/src/updater.rs
 +++ b/launcher/src-tauri/src/updater.rs
 @@ -21,7 +21,7 @@ mod history;
@@ -3811,7 +3811,7 @@ index 66d8858..6d9f257 100644
  /// cannot be reached or its download fails.
  #[derive(Clone, Copy, Debug, PartialEq, Eq)]
  pub enum Source {
-@@ -52,25 +52,25 @@ impl Source {
+@@ -52,27 +52,30 @@ impl Source {
      fn name(self) -> &'static str {
          match self {
              Source::GitHub => "GitHub",
@@ -3841,8 +3841,23 @@ index 66d8858..6d9f257 100644
 +pub const ASSET_NAME: &str = "arak-bali-win64.zip";
  pub const CHECKSUMS_NAME: &str = "SHA256SUMS.txt";
  pub const CURRENT_VERSION: &str = env!("CARGO_PKG_VERSION");
++/// Arak Bali rebuilds a release under the same version when a bundled mod or the
++/// launcher changes. Each build carries its number (Unix time); a local build has none.
++const CURRENT_BUILD: Option<&str> = option_env!("ARAK_BALI_BUILD");
  
-@@ -89,7 +89,7 @@ pub struct UpdateInfo {
+ const MAX_RELEASE_ZIP: u64 = 256 * 1024 * 1024;
+ const MAX_RELEASE_MEMBER: u64 = 128 * 1024 * 1024;
+@@ -83,13 +86,17 @@ pub struct UpdateInfo {
+     pub current_version: String,
+     pub latest_version: String,
+     pub update_available: bool,
++    /// The release's Arak Bali build number.
++    pub build: Option<u64>,
++    /// The offered update is a newer build of the installed version.
++    pub rebuild: bool,
+     pub release_name: String,
+     pub release_url: String,
+     pub notes: String,
      pub asset_url: Option<String>,
      pub asset_size: Option<u64>,
      pub checksums_url: Option<String>,
@@ -3851,7 +3866,7 @@ index 66d8858..6d9f257 100644
      pub source: String,
  }
  
-@@ -270,35 +270,14 @@ fn release_source(url: &Url) -> Option<Source> {
+@@ -270,35 +277,14 @@ fn release_source(url: &Url) -> Option<Source> {
          | "objects.githubusercontent.com"
          | "release-assets.githubusercontent.com"
          | "uploads.github.com" => Some(Source::GitHub),
@@ -3891,7 +3906,7 @@ index 66d8858..6d9f257 100644
  }
  
  fn allowed_response_url(url: &Url) -> bool {
-@@ -332,7 +311,7 @@ fn http_client(timeout: Duration) -> Result<Client> {
+@@ -332,7 +318,7 @@ fn http_client(timeout: Duration) -> Result<Client> {
          }))
          .connect_timeout(Duration::from_secs(15))
          .timeout(timeout)
@@ -3900,7 +3915,7 @@ index 66d8858..6d9f257 100644
          .build()
          .context("Creating HTTP client for updater")
  }
-@@ -363,16 +342,20 @@ fn append_suffix(path: &Path, suffix: &str) -> PathBuf {
+@@ -363,16 +349,20 @@ fn append_suffix(path: &Path, suffix: &str) -> PathBuf {
  }
  
  /// The latest release, from GitHub or, when GitHub fails, from the mirror.
@@ -3926,7 +3941,7 @@ index 66d8858..6d9f257 100644
      history::release(source, None)
  }
  
-@@ -429,7 +412,7 @@ fn download_verified_zip(
+@@ -429,7 +419,7 @@ fn download_verified_zip(
      let asset_url = info
          .asset_url
          .as_deref()
@@ -3935,7 +3950,7 @@ index 66d8858..6d9f257 100644
      ensure!(
          allowed_update_url(asset_url),
          "Refusing download from an unknown host"
-@@ -470,7 +453,7 @@ fn download_verified_zip(
+@@ -470,7 +460,7 @@ fn download_verified_zip(
          info.asset_size,
      );
      let mut response = retry_interrupted_get(|| client.get(asset_url).send())
@@ -3944,7 +3959,7 @@ index 66d8858..6d9f257 100644
      ensure!(
          response.status().is_success(),
          "Update download returned HTTP {}",
-@@ -593,7 +576,7 @@ fn allowed_release_entry(raw: &str) -> Option<PathBuf> {
+@@ -593,7 +583,7 @@ fn allowed_release_entry(raw: &str) -> Option<PathBuf> {
      let second = iter.next();
      match (first, second) {
          (
@@ -3953,7 +3968,7 @@ index 66d8858..6d9f257 100644
              | "CHANGELOG.md",
              None,
          ) => Some(clean),
-@@ -604,6 +587,53 @@ fn allowed_release_entry(raw: &str) -> Option<PathBuf> {
+@@ -604,6 +594,53 @@ fn allowed_release_entry(raw: &str) -> Option<PathBuf> {
              Some(clean)
          }
          ("scripts", Some(file)) if file.as_os_str() == "get-runtimes.ps1" && iter.next().is_none() => Some(clean),
@@ -4007,7 +4022,7 @@ index 66d8858..6d9f257 100644
          ("licenses", Some(file)) if iter.next().is_none() && matches!(
              file.as_os_str().to_str()?,
              "Archivo-OFL.txt" | "D3D12MA-LICENSE.txt" | "D3D12MA-NOTICES.txt"
-@@ -884,18 +914,23 @@ fn download_with_fallback<T>(
+@@ -884,18 +921,23 @@ fn download_with_fallback<T>(
                  ..info
              };
              let package = download(&github)
@@ -4033,7 +4048,16 @@ index 66d8858..6d9f257 100644
      };
      if version.is_none() && !info.update_available {
          bail!("VODKA v{} is already up to date", info.current_version);
-@@ -970,7 +1005,7 @@ mod tests {
+@@ -952,6 +994,8 @@ mod tests {
+             current_version: "0.7.6".into(),
+             latest_version: "0.7.7".into(),
+             update_available: true,
++            build: None,
++            rebuild: false,
+             release_name: "v0.7.7".into(),
+             release_url: format!("{page}/tag/v0.7.7"),
+             notes: "notes".into(),
+@@ -970,7 +1014,7 @@ mod tests {
              if attempts.len() == 1 {
                  return Err(std::io::Error::from(std::io::ErrorKind::TimedOut).into());
              }
@@ -4042,7 +4066,7 @@ index 66d8858..6d9f257 100644
              assert_eq!(info.asset_url, Some(format!("{base}/{ASSET_NAME}")));
              assert_eq!(info.checksums_url, Some(format!("{base}/{CHECKSUMS_NAME}")));
              assert!(allowed_update_url(info.asset_url.as_deref().unwrap()));
-@@ -979,9 +1014,9 @@ mod tests {
+@@ -979,9 +1023,9 @@ mod tests {
              Ok(())
          })
          .unwrap();
@@ -4054,7 +4078,7 @@ index 66d8858..6d9f257 100644
          assert_eq!(info.latest_version, "0.7.7");
          assert_eq!(info.notes, "notes");
      }
-@@ -1087,7 +1122,7 @@ mod tests {
+@@ -1087,7 +1131,7 @@ mod tests {
      #[test]
      fn cleanup_leaves_unrelated_backups_and_runners_untouched() {
          let folder = tempfile::tempdir().unwrap();
@@ -4063,7 +4087,7 @@ index 66d8858..6d9f257 100644
          let runner = b"MZ...VODKA-BUILD-ID:123456789abc-20261212000000;";
          for data in [b"manual backup".as_slice(), runner.as_slice()] {
              fs::write(&old, data).unwrap();
-@@ -1154,11 +1189,46 @@ mod tests {
+@@ -1154,11 +1198,46 @@ mod tests {
          assert!(allowed_release_entry("licenses/unknown.txt").is_none());
      }
  
@@ -4111,7 +4135,7 @@ index 66d8858..6d9f257 100644
              "scripts/get-runtimes.ps1:stream",
              "scripts./get-runtimes.ps1",
              "scripts/get-runtimes.ps1.",
-@@ -1181,7 +1251,7 @@ mod tests {
+@@ -1181,7 +1260,7 @@ mod tests {
  
      fn update_package() -> install::Package {
          let mut zip = zip::ZipWriter::new(tempfile::tempfile().unwrap());
@@ -4120,7 +4144,7 @@ index 66d8858..6d9f257 100644
              zip.start_file(name, SimpleFileOptions::default()).unwrap();
              zip.write_all(b"replacement").unwrap();
          }
-@@ -1232,7 +1302,7 @@ mod tests {
+@@ -1232,7 +1311,7 @@ mod tests {
          fs::create_dir(&runner).unwrap();
          assert!(target.root().is_err());
          assert_eq!(fs::read(&current).unwrap(), b"launcher");
@@ -4129,7 +4153,7 @@ index 66d8858..6d9f257 100644
      }
  
      #[test]
-@@ -1281,7 +1351,7 @@ mod tests {
+@@ -1281,7 +1360,7 @@ mod tests {
                  Ok(())
              }).unwrap();
              assert_eq!(fs::read(base.join("vodka.exe")).unwrap(), b"replacement");
@@ -4138,7 +4162,7 @@ index 66d8858..6d9f257 100644
              assert!(!base.join("launcher-config.json").exists());
          }
      }
-@@ -1295,7 +1365,7 @@ mod tests {
+@@ -1295,7 +1374,7 @@ mod tests {
              let config = base.join("launcher-config.json");
              let runner = base.join("separate/larp.exe");
              let core = runner.with_file_name("vodka.exe");
@@ -4147,7 +4171,7 @@ index 66d8858..6d9f257 100644
              fs::create_dir(base.join("separate")).unwrap();
              fs::write(&runner, b"legacy").unwrap();
              fs::write(&current, b"portable").unwrap();
-@@ -1404,11 +1474,11 @@ mod tests {
+@@ -1404,11 +1483,11 @@ mod tests {
      #[test]
      fn parses_sha256sums_lines() {
          let hash = "6d8e088e9e26c112fccf49f4655b974637f537947412da59fe8942ec71a720ae";
@@ -4162,7 +4186,7 @@ index 66d8858..6d9f257 100644
      }
  
      #[test]
-@@ -1430,7 +1500,7 @@ mod tests {
+@@ -1430,7 +1509,7 @@ mod tests {
              writer.start_file("README.md", options).unwrap();
              writer.write_all(b"update").unwrap();
              if let Some(bytes) = launcher {
@@ -4171,7 +4195,7 @@ index 66d8858..6d9f257 100644
                  writer.write_all(bytes.as_bytes()).unwrap();
              }
              if let Some(bytes) = core {
-@@ -1453,7 +1523,7 @@ mod tests {
+@@ -1453,7 +1532,7 @@ mod tests {
              SimpleFileOptions::default().compression_method(zip::CompressionMethod::Stored);
          for name in [
              "vodka.exe",
@@ -4180,7 +4204,7 @@ index 66d8858..6d9f257 100644
              "scripts/get-runtimes.ps1",
          ] {
              writer.start_file(name, options).unwrap();
-@@ -1530,13 +1600,13 @@ mod tests {
+@@ -1530,13 +1609,13 @@ mod tests {
      fn future_sidecars_install_roll_back_and_retire_with_the_incoming_pack() {
          let temp = tempfile::tempdir().unwrap();
          let root = temp.path();
@@ -4196,7 +4220,7 @@ index 66d8858..6d9f257 100644
                  .into_iter()
                  .chain(include.then_some(sidecar))
              {
-@@ -1579,7 +1649,7 @@ mod tests {
+@@ -1579,7 +1658,7 @@ mod tests {
              crate::pcsetup::SHADOW_OD,
              ".shader-pack-version",
          ];
@@ -4205,7 +4229,7 @@ index 66d8858..6d9f257 100644
          let new = "2dc364df5d3278b8.compute.dxil";
          for name in stale.into_iter().chain([new, "custom.dxil", "notes.txt"]) {
              fs::write(dir.join(name), name).unwrap();
-@@ -1588,7 +1658,7 @@ mod tests {
+@@ -1588,7 +1667,7 @@ mod tests {
          fs::write(root.join("vodka.exe"), b"original core").unwrap();
          let attempt = |fail: bool| {
              let mut zip = zip::ZipWriter::new(tempfile::tempfile().unwrap());
@@ -4214,7 +4238,7 @@ index 66d8858..6d9f257 100644
                  zip.start_file(name, SimpleFileOptions::default()).unwrap();
                  zip.write_all(b"new").unwrap();
              }
-@@ -1633,7 +1703,7 @@ mod tests {
+@@ -1633,7 +1712,7 @@ mod tests {
                  zip.write_all(name.as_bytes()).unwrap();
              };
              add("vodka.exe");
@@ -4223,7 +4247,7 @@ index 66d8858..6d9f257 100644
              add(&format!("{stem}.dxil"));
              if promoted {
                  for name in &sidecars {
-@@ -1648,7 +1718,7 @@ mod tests {
+@@ -1648,7 +1727,7 @@ mod tests {
          for name in &sidecars {
              assert_eq!(fs::read(root.join(name)).unwrap(), name.as_bytes());
          }
@@ -4232,7 +4256,7 @@ index 66d8858..6d9f257 100644
          fs::write(&current, b"running launcher").unwrap();
          let failed = install::apply(package(false), root, Some(&current), |_| {
              assert!(sidecars.iter().all(|name| !root.join(name).exists()));
-@@ -1685,7 +1755,7 @@ mod tests {
+@@ -1685,7 +1764,7 @@ mod tests {
              let opts = SimpleFileOptions::default();
              zw.start_file("vodka.exe", opts).unwrap();
              zw.write_all(b"NEW-VODKA-CORE").unwrap();
@@ -4241,7 +4265,7 @@ index 66d8858..6d9f257 100644
              zw.write_all(b"NEW-LAUNCHER").unwrap();
              zw.start_file("shader-replace/0123456789abcdef.pixel.dxil", opts)
                  .unwrap();
-@@ -1721,17 +1791,17 @@ mod tests {
+@@ -1721,17 +1800,17 @@ mod tests {
      #[test]
      fn allowed_github_hosts_rejects_untrusted_urls() {
          assert!(allowed_update_url(
@@ -4263,7 +4287,7 @@ index 66d8858..6d9f257 100644
      }
  
      fn url(value: &str) -> Url {
-@@ -1739,83 +1809,21 @@ mod tests {
+@@ -1739,83 +1818,21 @@ mod tests {
      }
  
      #[test]
@@ -4357,7 +4381,7 @@ index 66d8858..6d9f257 100644
      }
  
      #[test]
-@@ -1845,8 +1853,8 @@ mod tests {
+@@ -1845,8 +1862,8 @@ mod tests {
      #[test]
      #[ignore]
      fn mirror_release_is_usable() {
@@ -4369,7 +4393,7 @@ index 66d8858..6d9f257 100644
          assert!(info.checksums_url.as_deref().is_some_and(allowed_update_url));
          println!("mirror latest v{} {:?}", info.latest_version, info.asset_url);
 diff --git a/launcher/src-tauri/src/updater/history.rs b/launcher/src-tauri/src/updater/history.rs
-index bdeedf8..7108836 100644
+index bdeedf8..e057ac9 100644
 --- a/launcher/src-tauri/src/updater/history.rs
 +++ b/launcher/src-tauri/src/updater/history.rs
 @@ -10,6 +10,15 @@ pub(super) fn stable(tag: &str) -> Option<SemVer> {
@@ -4388,8 +4412,28 @@ index bdeedf8..7108836 100644
  fn rollback_version(tag: &str) -> Result<SemVer> {
      let version = stable(tag).context("Choose a stable release tag such as v0.6.2")?;
      ensure!(
-@@ -56,10 +65,9 @@ fn fetch<T: DeserializeOwned>(source: Source, suffix: &str) -> Result<T> {
+@@ -54,12 +63,29 @@ fn fetch<T: DeserializeOwned>(source: Source, suffix: &str) -> Result<T> {
+         .with_context(|| format!("Parsing {name} release metadata"))
+ }
  
++const BUILD_MARK: &str = "<!-- arak-bali-build:";
++
++/// Takes the build number the workflow appends, as a hidden comment, off the release notes.
++fn split_build(body: &str) -> (String, Option<u64>) {
++    let Some((notes, tail)) = body.rsplit_once(BUILD_MARK) else {
++        return (body.to_owned(), None);
++    };
++    match tail.trim().strip_suffix("-->").and_then(|n| n.trim().parse().ok()) {
++        Some(build) => (notes.trim_end().to_owned(), Some(build)),
++        None => (body.to_owned(), None),
++    }
++}
++
++/// Whether the release is a newer build of the installed version. Both numbers must be known.
++fn newer_build(version: &str, latest: &str, installed: Option<u64>, released: Option<u64>) -> bool {
++    version == latest && matches!((installed, released), (Some(own), Some(new)) if new > own)
++}
++
  fn info(source: Source, release: GitHubRelease, requested: Option<&str>) -> Result<UpdateInfo> {
      let tag = release.tag_name.as_str();
 -    ensure!(
@@ -4402,7 +4446,30 @@ index bdeedf8..7108836 100644
      if let Some(expected) = requested {
          ensure!(
              tag == expected,
-@@ -115,7 +123,7 @@ fn info(source: Source, release: GitHubRelease, requested: Option<&str>) -> Resu
+@@ -95,16 +121,20 @@ fn info(source: Source, release: GitHubRelease, requested: Option<&str>) -> Resu
+         "Invalid release asset size"
+     );
+     let latest_version = tag[1..].to_owned();
++    let (notes, build) = split_build(&release.body.unwrap_or_default());
++    let rebuild = newer_build(CURRENT_VERSION, &latest_version, CURRENT_BUILD.and_then(|b| b.parse().ok()), build);
+     Ok(UpdateInfo {
+         current_version: CURRENT_VERSION.to_owned(),
+-        update_available: is_newer(CURRENT_VERSION, &latest_version),
++        update_available: rebuild || is_newer(CURRENT_VERSION, &latest_version),
++        build,
++        rebuild,
+         latest_version,
+         release_name: release
+             .name
+             .filter(|n| !n.trim().is_empty())
+             .unwrap_or_else(|| tag.to_owned()),
+         release_url,
+-        notes: release.body.unwrap_or_default(),
++        notes,
+         asset_url: Some(zip.browser_download_url.clone()),
+         asset_size: Some(zip.size),
+         checksums_url: Some(sums.browser_download_url.clone()),
+@@ -115,7 +145,7 @@ fn info(source: Source, release: GitHubRelease, requested: Option<&str>) -> Resu
  pub(super) fn release(source: Source, tag: Option<&str>) -> Result<UpdateInfo> {
      let suffix = match tag {
          Some(tag) => {
@@ -4411,7 +4478,7 @@ index bdeedf8..7108836 100644
              format!("/tags/{tag}")
          }
          None => "/latest".to_owned(),
-@@ -123,6 +131,28 @@ pub(super) fn release(source: Source, tag: Option<&str>) -> Result<UpdateInfo> {
+@@ -123,6 +153,28 @@ pub(super) fn release(source: Source, tag: Option<&str>) -> Result<UpdateInfo> {
      info(source, fetch(source, &suffix)?, tag)
  }
  
@@ -4440,7 +4507,7 @@ index bdeedf8..7108836 100644
  pub(super) fn rollback(tag: &str) -> Result<UpdateInfo> {
      rollback_version(tag)?;
      release(Source::GitHub, Some(tag)).or_else(|github| {
-@@ -147,7 +177,7 @@ fn eligible(source: Source, releases: Vec<GitHubRelease>) -> Vec<UpdateInfo> {
+@@ -147,7 +199,7 @@ fn eligible(source: Source, releases: Vec<GitHubRelease>) -> Vec<UpdateInfo> {
  fn list(source: Source) -> Result<Vec<UpdateInfo>> {
      let suffix = match source {
          Source::GitHub => "?per_page=100",
@@ -4449,7 +4516,7 @@ index bdeedf8..7108836 100644
      };
      Ok(eligible(source, fetch(source, suffix)?))
  }
-@@ -282,6 +312,29 @@ mod tests {
+@@ -282,6 +334,48 @@ mod tests {
          );
      }
  
@@ -4476,10 +4543,29 @@ index bdeedf8..7108836 100644
 +        assert!(eligible(source, vec![pre("v0.5.0-rc.1")]).is_empty());
 +    }
 +
++    #[test]
++    fn a_rebuilt_release_is_offered_only_to_older_builds_of_it() {
++        let body = "Notes\n<!-- kept -->\n\n<!-- arak-bali-build: 1798000000 -->\n";
++        assert_eq!(split_build(body), ("Notes\n<!-- kept -->".into(), Some(1798000000)));
++        for plain in ["Notes", "", "<!-- arak-bali-build: x -->", "<!-- arak-bali-build: 5 --> more"] {
++            assert_eq!(split_build(plain), (plain.to_owned(), None));
++        }
++        assert!(newer_build("0.8.1", "0.8.1", Some(1), Some(2)));
++        assert!(!newer_build("0.8.1", "0.8.1", Some(2), Some(2)));
++        assert!(!newer_build("0.8.1", "0.8.1", Some(3), Some(2)));
++        assert!(!newer_build("0.8.1", "0.8.0", Some(1), Some(2)));
++        assert!(!newer_build("0.8.1", "0.8.1", None, Some(2)));
++        assert!(!newer_build("0.8.1", "0.8.1", Some(1), None));
++        let mut release = fixture(Source::GitHub, "v0.5.0");
++        release.body = Some(body.into());
++        let found = info(Source::GitHub, release, None).unwrap();
++        assert_eq!((found.notes.as_str(), found.build), ("Notes\n<!-- kept -->", Some(1798000000)));
++    }
++
      #[test]
      fn mirror_must_match_requested_tag_and_all_urls() {
          let mirror = Source::Mirror;
-@@ -289,10 +342,9 @@ mod tests {
+@@ -289,10 +383,9 @@ mod tests {
          assert!(info(mirror, fixture(mirror, tag), Some(tag)).is_ok());
          assert!(info(mirror, fixture(mirror, tag), Some("v0.5.1")).is_err());
          let mut bad = fixture(mirror, tag);
@@ -4493,7 +4579,7 @@ index bdeedf8..7108836 100644
          assert!(info(mirror, bad, Some(tag)).is_err());
          let mut dup = fixture(mirror, tag);
          dup.assets.push(fixture(mirror, tag).assets.remove(0));
-@@ -321,7 +373,7 @@ mod tests {
+@@ -321,7 +414,7 @@ mod tests {
          for nullable in [false, true] {
              let mut json = serde_json::json!({
                  "tag_name":"v0.5.0", "draft":false, "prerelease":false,
@@ -4970,10 +5056,10 @@ index 3a19942..289b562 100644
    // Keep the two operands together in an RTL sentence. The inner isolates
    // still protect each operand (including Arabic digits and localized units).
 diff --git a/launcher/src/locales/ar.ts b/launcher/src/locales/ar.ts
-index 1d341b1..152d0fd 100644
+index 1d341b1..c3b1cda 100644
 --- a/launcher/src/locales/ar.ts
 +++ b/launcher/src/locales/ar.ts
-@@ -1967,4 +1967,43 @@ export default {
+@@ -1967,4 +1967,46 @@ export default {
    "Report saved.": "تم حفظ التقرير.",
    "Prepare shaders before benchmarking: otherwise VIrage measures shader compilation, not the game.": "جهّز المظللات قبل قياس الأداء: وإلا فسيقيس VIrage تجميع المظللات لا اللعبة.",
    "Wait for shader preparation to finish.": "انتظر حتى ينتهي تجهيز المظللات.",
@@ -5015,13 +5101,16 @@ index 1d341b1..152d0fd 100644
 +  "Delete the shader cache?": "حذف ذاكرة المظللات؟",
 +  "Wait for the current task to finish first.": "انتظر حتى تنتهي المهمة الحالية أولًا.",
 +  "Pre-releases": "إصدارات تجريبية",
-+  "Also offer release candidates and other pre-releases. They can be unstable.": "اعرض أيضًا الإصدارات المرشحة وغيرها من الإصدارات التجريبية. قد تكون غير مستقرة."
++  "Also offer release candidates and other pre-releases. They can be unstable.": "اعرض أيضًا الإصدارات المرشحة وغيرها من الإصدارات التجريبية. قد تكون غير مستقرة.",
++  "Update available": "يتوفر تحديث",
++  "An update for v{0} is available": "يتوفر تحديث للإصدار v{0}",
++  "Newer mods and fixes for the version you have.": "تعديلات أحدث وإصلاحات للإصدار الذي لديك."
  } satisfies Record<string, string>
 diff --git a/launcher/src/locales/de.ts b/launcher/src/locales/de.ts
-index 4ae5bfd..b827328 100644
+index 4ae5bfd..b4bc63a 100644
 --- a/launcher/src/locales/de.ts
 +++ b/launcher/src/locales/de.ts
-@@ -1967,4 +1967,43 @@ export default {
+@@ -1967,4 +1967,46 @@ export default {
    "Report saved.": "Bericht gespeichert.",
    "Prepare shaders before benchmarking: otherwise VIrage measures shader compilation, not the game.": "Bereite die Shader vor dem Benchmark vor, sonst misst VIrage die Shader-Kompilierung statt des Spiels.",
    "Wait for shader preparation to finish.": "Warte, bis die Shader-Vorbereitung abgeschlossen ist.",
@@ -5063,13 +5152,16 @@ index 4ae5bfd..b827328 100644
 +  "Delete the shader cache?": "Shader-Cache löschen?",
 +  "Wait for the current task to finish first.": "Warte, bis die aktuelle Aufgabe fertig ist.",
 +  "Pre-releases": "Vorabversionen",
-+  "Also offer release candidates and other pre-releases. They can be unstable.": "Auch Release Candidates und andere Vorabversionen anbieten. Sie können instabil sein."
++  "Also offer release candidates and other pre-releases. They can be unstable.": "Auch Release Candidates und andere Vorabversionen anbieten. Sie können instabil sein.",
++  "Update available": "Update verfügbar",
++  "An update for v{0} is available": "Ein Update für v{0} ist verfügbar",
++  "Newer mods and fixes for the version you have.": "Neuere Mods und Korrekturen für deine Version."
  } satisfies Record<string, string>
 diff --git a/launcher/src/locales/es.ts b/launcher/src/locales/es.ts
-index 42d1c78..7c9f720 100644
+index 42d1c78..ad21d63 100644
 --- a/launcher/src/locales/es.ts
 +++ b/launcher/src/locales/es.ts
-@@ -1967,4 +1967,43 @@ export default {
+@@ -1967,4 +1967,46 @@ export default {
    "Report saved.": "Informe guardado.",
    "Prepare shaders before benchmarking: otherwise VIrage measures shader compilation, not the game.": "Prepara los shaders antes del benchmark: si no, VIrage mide la compilación de shaders y no el juego.",
    "Wait for shader preparation to finish.": "Espera a que termine la preparación de shaders.",
@@ -5111,13 +5203,16 @@ index 42d1c78..7c9f720 100644
 +  "Delete the shader cache?": "¿Eliminar la caché de shaders?",
 +  "Wait for the current task to finish first.": "Espera a que termine la tarea actual.",
 +  "Pre-releases": "Versiones preliminares",
-+  "Also offer release candidates and other pre-releases. They can be unstable.": "Ofrece también versiones candidatas y otras preliminares. Pueden ser inestables."
++  "Also offer release candidates and other pre-releases. They can be unstable.": "Ofrece también versiones candidatas y otras preliminares. Pueden ser inestables.",
++  "Update available": "Actualización disponible",
++  "An update for v{0} is available": "Hay una actualización para v{0}",
++  "Newer mods and fixes for the version you have.": "Mods más nuevos y correcciones para la versión que tienes."
  } satisfies Record<string, string>
 diff --git a/launcher/src/locales/fr.ts b/launcher/src/locales/fr.ts
-index acfe8a6..e0b0a05 100644
+index acfe8a6..cc82e72 100644
 --- a/launcher/src/locales/fr.ts
 +++ b/launcher/src/locales/fr.ts
-@@ -2196,4 +2196,43 @@ export default {
+@@ -2196,4 +2196,46 @@ export default {
    "Report saved.": "Rapport enregistré.",
    "Prepare shaders before benchmarking: otherwise VIrage measures shader compilation, not the game.": "Préparez les shaders avant le benchmark : sinon VIrage mesure la compilation des shaders, pas le jeu.",
    "Wait for shader preparation to finish.": "Attendez la fin de la préparation des shaders.",
@@ -5159,13 +5254,16 @@ index acfe8a6..e0b0a05 100644
 +  "Delete the shader cache?": "Supprimer le cache de shaders ?",
 +  "Wait for the current task to finish first.": "Attendez la fin de la tâche en cours.",
 +  "Pre-releases": "Préversions",
-+  "Also offer release candidates and other pre-releases. They can be unstable.": "Proposer aussi les versions candidates et autres préversions. Elles peuvent être instables."
++  "Also offer release candidates and other pre-releases. They can be unstable.": "Proposer aussi les versions candidates et autres préversions. Elles peuvent être instables.",
++  "Update available": "Mise à jour disponible",
++  "An update for v{0} is available": "Une mise à jour de v{0} est disponible",
++  "Newer mods and fixes for the version you have.": "Mods plus récents et corrections pour votre version."
  } satisfies Record<string, string>
 diff --git a/launcher/src/locales/it.ts b/launcher/src/locales/it.ts
-index 9e34162..b1ed97b 100644
+index 9e34162..4b4d23a 100644
 --- a/launcher/src/locales/it.ts
 +++ b/launcher/src/locales/it.ts
-@@ -1967,4 +1967,43 @@ export default {
+@@ -1967,4 +1967,46 @@ export default {
    "Report saved.": "Report salvato.",
    "Prepare shaders before benchmarking: otherwise VIrage measures shader compilation, not the game.": "Prepara gli shader prima del benchmark: altrimenti VIrage misura la compilazione degli shader, non il gioco.",
    "Wait for shader preparation to finish.": "Attendi la fine della preparazione degli shader.",
@@ -5207,13 +5305,16 @@ index 9e34162..b1ed97b 100644
 +  "Delete the shader cache?": "Eliminare la cache degli shader?",
 +  "Wait for the current task to finish first.": "Attendi la fine dell'attività in corso.",
 +  "Pre-releases": "Versioni preliminari",
-+  "Also offer release candidates and other pre-releases. They can be unstable.": "Proponi anche le release candidate e altre versioni preliminari. Possono essere instabili."
++  "Also offer release candidates and other pre-releases. They can be unstable.": "Proponi anche le release candidate e altre versioni preliminari. Possono essere instabili.",
++  "Update available": "Aggiornamento disponibile",
++  "An update for v{0} is available": "È disponibile un aggiornamento per v{0}",
++  "Newer mods and fixes for the version you have.": "Mod più recenti e correzioni per la versione che hai."
  } satisfies Record<string, string>
 diff --git a/launcher/src/locales/ja.ts b/launcher/src/locales/ja.ts
-index 9497ce0..b08a04d 100644
+index 9497ce0..8a28712 100644
 --- a/launcher/src/locales/ja.ts
 +++ b/launcher/src/locales/ja.ts
-@@ -2123,4 +2123,43 @@ export default {
+@@ -2123,4 +2123,46 @@ export default {
    "Report saved.": "レポートを保存しました。",
    "Prepare shaders before benchmarking: otherwise VIrage measures shader compilation, not the game.": "ベンチマークの前にシェーダーを準備してください。準備しないと、VIrage はゲームではなくシェーダーのコンパイルを計測します。",
    "Wait for shader preparation to finish.": "シェーダーの準備が終わるまでお待ちください。",
@@ -5255,13 +5356,16 @@ index 9497ce0..b08a04d 100644
 +  "Delete the shader cache?": "シェーダーキャッシュを削除しますか？",
 +  "Wait for the current task to finish first.": "現在の処理が終わるまでお待ちください。",
 +  "Pre-releases": "プレリリース",
-+  "Also offer release candidates and other pre-releases. They can be unstable.": "リリース候補などのプレリリース版も案内します。不安定な場合があります。"
++  "Also offer release candidates and other pre-releases. They can be unstable.": "リリース候補などのプレリリース版も案内します。不安定な場合があります。",
++  "Update available": "更新があります",
++  "An update for v{0} is available": "v{0} の更新があります",
++  "Newer mods and fixes for the version you have.": "お使いのバージョン向けの新しい MOD と修正です。"
  } satisfies Record<string, string>
 diff --git a/launcher/src/locales/ko.ts b/launcher/src/locales/ko.ts
-index fd84e9a..dcab162 100644
+index fd84e9a..e121bb5 100644
 --- a/launcher/src/locales/ko.ts
 +++ b/launcher/src/locales/ko.ts
-@@ -2171,4 +2171,43 @@ export default {
+@@ -2171,4 +2171,46 @@ export default {
    "Report saved.": "보고서를 저장했습니다.",
    "Prepare shaders before benchmarking: otherwise VIrage measures shader compilation, not the game.": "벤치마크 전에 셰이더를 준비하세요. 그렇지 않으면 VIrage가 게임이 아니라 셰이더 컴파일을 측정합니다.",
    "Wait for shader preparation to finish.": "셰이더 준비가 끝날 때까지 기다리세요.",
@@ -5303,13 +5407,16 @@ index fd84e9a..dcab162 100644
 +  "Delete the shader cache?": "셰이더 캐시를 삭제할까요?",
 +  "Wait for the current task to finish first.": "현재 작업이 끝날 때까지 기다리세요.",
 +  "Pre-releases": "시험판",
-+  "Also offer release candidates and other pre-releases. They can be unstable.": "릴리스 후보 등 시험판도 업데이트로 제공합니다. 불안정할 수 있습니다."
++  "Also offer release candidates and other pre-releases. They can be unstable.": "릴리스 후보 등 시험판도 업데이트로 제공합니다. 불안정할 수 있습니다.",
++  "Update available": "업데이트 있음",
++  "An update for v{0} is available": "v{0} 업데이트가 있습니다",
++  "Newer mods and fixes for the version you have.": "현재 버전용 최신 모드와 수정 사항입니다."
  } satisfies Record<string, string>
 diff --git a/launcher/src/locales/pl.ts b/launcher/src/locales/pl.ts
-index 98ae35b..ce83307 100644
+index 98ae35b..6c42fe8 100644
 --- a/launcher/src/locales/pl.ts
 +++ b/launcher/src/locales/pl.ts
-@@ -1967,4 +1967,43 @@ export default {
+@@ -1967,4 +1967,46 @@ export default {
    "Report saved.": "Zapisano raport.",
    "Prepare shaders before benchmarking: otherwise VIrage measures shader compilation, not the game.": "Przygotuj shadery przed benchmarkiem, inaczej VIrage zmierzy kompilację shaderów, a nie grę.",
    "Wait for shader preparation to finish.": "Poczekaj na zakończenie przygotowania shaderów.",
@@ -5351,13 +5458,16 @@ index 98ae35b..ce83307 100644
 +  "Delete the shader cache?": "Usunąć pamięć shaderów?",
 +  "Wait for the current task to finish first.": "Poczekaj na zakończenie bieżącego zadania.",
 +  "Pre-releases": "Wersje testowe",
-+  "Also offer release candidates and other pre-releases. They can be unstable.": "Proponuj też wersje kandydujące i inne testowe. Mogą być niestabilne."
++  "Also offer release candidates and other pre-releases. They can be unstable.": "Proponuj też wersje kandydujące i inne testowe. Mogą być niestabilne.",
++  "Update available": "Dostępna aktualizacja",
++  "An update for v{0} is available": "Dostępna jest aktualizacja dla v{0}",
++  "Newer mods and fixes for the version you have.": "Nowsze mody i poprawki dla Twojej wersji."
  } satisfies Record<string, string>
 diff --git a/launcher/src/locales/pt-BR.ts b/launcher/src/locales/pt-BR.ts
-index 8251be7..8742365 100644
+index 8251be7..81c7201 100644
 --- a/launcher/src/locales/pt-BR.ts
 +++ b/launcher/src/locales/pt-BR.ts
-@@ -1967,4 +1967,43 @@ export default {
+@@ -1967,4 +1967,46 @@ export default {
    "Report saved.": "Relatório salvo.",
    "Prepare shaders before benchmarking: otherwise VIrage measures shader compilation, not the game.": "Prepare os shaders antes do benchmark: caso contrário, o VIrage mede a compilação de shaders, não o jogo.",
    "Wait for shader preparation to finish.": "Aguarde o fim da preparação dos shaders.",
@@ -5399,13 +5509,16 @@ index 8251be7..8742365 100644
 +  "Delete the shader cache?": "Apagar o cache de shaders?",
 +  "Wait for the current task to finish first.": "Espere a tarefa atual terminar.",
 +  "Pre-releases": "Pré-lançamentos",
-+  "Also offer release candidates and other pre-releases. They can be unstable.": "Oferecer também versões candidatas e outros pré-lançamentos. Podem ser instáveis."
++  "Also offer release candidates and other pre-releases. They can be unstable.": "Oferecer também versões candidatas e outros pré-lançamentos. Podem ser instáveis.",
++  "Update available": "Atualização disponível",
++  "An update for v{0} is available": "Há uma atualização para a v{0}",
++  "Newer mods and fixes for the version you have.": "Mods mais novos e correções para a versão que você tem."
  } satisfies Record<string, string>
 diff --git a/launcher/src/locales/ru.ts b/launcher/src/locales/ru.ts
-index cff713b..59d46d2 100644
+index cff713b..032fe4e 100644
 --- a/launcher/src/locales/ru.ts
 +++ b/launcher/src/locales/ru.ts
-@@ -2209,4 +2209,43 @@ export default {
+@@ -2209,4 +2209,46 @@ export default {
    "Report saved.": "Отчёт сохранён.",
    "Prepare shaders before benchmarking: otherwise VIrage measures shader compilation, not the game.": "Подготовьте шейдеры перед тестом: иначе VIrage измерит компиляцию шейдеров, а не игру.",
    "Wait for shader preparation to finish.": "Дождитесь окончания подготовки шейдеров.",
@@ -5447,13 +5560,16 @@ index cff713b..59d46d2 100644
 +  "Delete the shader cache?": "Удалить кэш шейдеров?",
 +  "Wait for the current task to finish first.": "Дождитесь завершения текущей задачи.",
 +  "Pre-releases": "Предварительные версии",
-+  "Also offer release candidates and other pre-releases. They can be unstable.": "Предлагать также релиз-кандидаты и другие предварительные версии. Они могут быть нестабильны."
++  "Also offer release candidates and other pre-releases. They can be unstable.": "Предлагать также релиз-кандидаты и другие предварительные версии. Они могут быть нестабильны.",
++  "Update available": "Доступно обновление",
++  "An update for v{0} is available": "Доступно обновление для v{0}",
++  "Newer mods and fixes for the version you have.": "Более новые моды и исправления для вашей версии."
  } satisfies Record<string, string>
 diff --git a/launcher/src/locales/tr.ts b/launcher/src/locales/tr.ts
-index 3b17a4b..c2ae071 100644
+index 3b17a4b..2435f9a 100644
 --- a/launcher/src/locales/tr.ts
 +++ b/launcher/src/locales/tr.ts
-@@ -1967,4 +1967,43 @@ export default {
+@@ -1967,4 +1967,46 @@ export default {
    "Report saved.": "Rapor kaydedildi.",
    "Prepare shaders before benchmarking: otherwise VIrage measures shader compilation, not the game.": "Kıyaslamadan önce gölgelendiricileri hazırlayın: aksi halde VIrage oyunu değil, gölgelendirici derlemesini ölçer.",
    "Wait for shader preparation to finish.": "Gölgelendirici hazırlığının bitmesini bekleyin.",
@@ -5495,13 +5611,16 @@ index 3b17a4b..c2ae071 100644
 +  "Delete the shader cache?": "Gölgelendirici önbelleği silinsin mi?",
 +  "Wait for the current task to finish first.": "Önce geçerli işlemin bitmesini bekle.",
 +  "Pre-releases": "Ön sürümler",
-+  "Also offer release candidates and other pre-releases. They can be unstable.": "Sürüm adaylarını ve diğer ön sürümleri de sun. Kararsız olabilirler."
++  "Also offer release candidates and other pre-releases. They can be unstable.": "Sürüm adaylarını ve diğer ön sürümleri de sun. Kararsız olabilirler.",
++  "Update available": "Güncelleme var",
++  "An update for v{0} is available": "v{0} için bir güncelleme var",
++  "Newer mods and fixes for the version you have.": "Sahip olduğun sürüm için daha yeni modlar ve düzeltmeler."
  } satisfies Record<string, string>
 diff --git a/launcher/src/locales/zh-CN.ts b/launcher/src/locales/zh-CN.ts
-index 8f6fbe3..013b9f0 100644
+index 8f6fbe3..dadb66b 100644
 --- a/launcher/src/locales/zh-CN.ts
 +++ b/launcher/src/locales/zh-CN.ts
-@@ -2156,4 +2156,43 @@ export default {
+@@ -2156,4 +2156,46 @@ export default {
    "Report saved.": "报告已保存。",
    "Prepare shaders before benchmarking: otherwise VIrage measures shader compilation, not the game.": "请先准备着色器再进行基准测试，否则 VIrage 测量的是着色器编译，而不是游戏。",
    "Wait for shader preparation to finish.": "请等待着色器准备完成。",
@@ -5543,13 +5662,16 @@ index 8f6fbe3..013b9f0 100644
 +  "Delete the shader cache?": "删除着色器缓存？",
 +  "Wait for the current task to finish first.": "请先等待当前任务完成。",
 +  "Pre-releases": "预发布版",
-+  "Also offer release candidates and other pre-releases. They can be unstable.": "同时提供候选版等预发布版本。它们可能不稳定。"
++  "Also offer release candidates and other pre-releases. They can be unstable.": "同时提供候选版等预发布版本。它们可能不稳定。",
++  "Update available": "有可用更新",
++  "An update for v{0} is available": "v{0} 有可用更新",
++  "Newer mods and fixes for the version you have.": "为你当前版本提供更新的模组和修复。"
  } satisfies Record<string, string>
 diff --git a/launcher/src/locales/zh-TW.ts b/launcher/src/locales/zh-TW.ts
-index a4bd4f9..8ff9736 100644
+index a4bd4f9..7a8a5a2 100644
 --- a/launcher/src/locales/zh-TW.ts
 +++ b/launcher/src/locales/zh-TW.ts
-@@ -2196,4 +2196,43 @@ export default {
+@@ -2196,4 +2196,46 @@ export default {
    "Report saved.": "報告已儲存。",
    "Prepare shaders before benchmarking: otherwise VIrage measures shader compilation, not the game.": "請先準備著色器再進行基準測試，否則 VIrage 量測的是著色器編譯，而不是遊戲。",
    "Wait for shader preparation to finish.": "請等待著色器準備完成。",
@@ -5591,7 +5713,10 @@ index a4bd4f9..8ff9736 100644
 +  "Delete the shader cache?": "刪除著色器快取？",
 +  "Wait for the current task to finish first.": "請先等待目前的工作完成。",
 +  "Pre-releases": "預先發行版",
-+  "Also offer release candidates and other pre-releases. They can be unstable.": "同時提供候選版等預先發行版本。它們可能不穩定。"
++  "Also offer release candidates and other pre-releases. They can be unstable.": "同時提供候選版等預先發行版本。它們可能不穩定。",
++  "Update available": "有可用更新",
++  "An update for v{0} is available": "v{0} 有可用更新",
++  "Newer mods and fixes for the version you have.": "為你目前的版本提供更新的模組和修正。"
  } satisfies Record<string, string>
 diff --git a/launcher/src/main.ts b/launcher/src/main.ts
 index fccecdf..8eaa12f 100644
@@ -5842,7 +5967,7 @@ index d620d8b..d451ba2 100644
        <div id="section-tabs" class="tabs" hidden></div>
        <main class="canvas" id="canvas">
 diff --git a/launcher/src/types.ts b/launcher/src/types.ts
-index fa4a086..a4f7cce 100644
+index fa4a086..6a90ca1 100644
 --- a/launcher/src/types.ts
 +++ b/launcher/src/types.ts
 @@ -65,6 +65,10 @@ export interface LaunchOptions {
@@ -5865,8 +5990,17 @@ index fa4a086..a4f7cce 100644
    paths: Paths
    launch: LaunchOptions
    activeProfile: string
+@@ -166,6 +172,8 @@ export interface Bootstrap {
+ export interface UpdateInfo {
+   currentVersion: string
+   latestVersion: string
++  build?: number | null
++  rebuild?: boolean
+   updateAvailable: boolean
+   releaseName: string
+   releaseUrl: string
 diff --git a/launcher/src/updates.ts b/launcher/src/updates.ts
-index d309f24..2a9646f 100644
+index d309f24..cb12c82 100644
 --- a/launcher/src/updates.ts
 +++ b/launcher/src/updates.ts
 @@ -4,6 +4,7 @@ import { closeDropdown, dropdownTarget, syncDropdowns } from './dropdown'
@@ -5877,7 +6011,34 @@ index d309f24..2a9646f 100644
  import { el, formatBytes, isBusyProcess, tx } from './render'
  import { state } from './state'
  import { type UpdateInfo } from './types'
-@@ -44,7 +45,9 @@ function updateMenu(): string {
+@@ -13,8 +14,17 @@ import { invoke } from '@tauri-apps/api/core'
+ 
+ const laterKey = 'vodka.updateLater'
+ 
++/** Arak Bali: a newer build of the same version is an update of its own. */
++function updateKey(info: UpdateInfo): string {
++  return info.rebuild ? `${info.latestVersion}+${info.build}` : info.latestVersion
++}
++
++function updateTitle(info: UpdateInfo): string {
++  return info.rebuild ? t('An update for v{0} is available', info.latestVersion) : t('VODKA {0} is available', info.latestVersion)
++}
++
+ function dismissUpdate(): void {
+-  const version = state.updateInfo?.latestVersion
++  const version = state.updateInfo && updateKey(state.updateInfo)
+   if (!version) return
+   state.dismissedVersion = version
+   try { localStorage.setItem(laterKey, version) } catch { /* session only */ }
+@@ -27,6 +37,7 @@ function updateBusy(): boolean {
+ }
+ 
+ function releaseSummary(info: UpdateInfo): string {
++  if (info.rebuild) return t('Newer mods and fixes for the version you have.')
+   const lines = info.notes.split(/\r?\n/).map(line => line.trim())
+   const first = lines.find(line => line && !line.startsWith('#') && !line.startsWith('<!--'))
+   return (first ?? info.releaseName).replace(/^[-*+]\s+/, '').replace(/\[([^\]]+)\]\([^)]+\)/g, '$1').replace(/[*\x60]/g, '')
+@@ -44,7 +55,9 @@ function updateMenu(): string {
        <button type="button" data-action="check-update" id="menu-check">${icons.refresh}${tx('Check for updates')}</button>
        <button type="button" data-action="previous-versions" id="menu-versions">${icons.revert}${tx('Other versions')}</button>
        <p role="status" id="update-result" hidden></p>`}
@@ -5888,7 +6049,21 @@ index d309f24..2a9646f 100644
  }
  
  export function positionUpdateMenu(): void {
-@@ -87,6 +90,8 @@ function drawUpdateUi(): void {
+@@ -74,7 +87,7 @@ function drawUpdateUi(): void {
+     rail.disabled = state.updateInstalling
+     rail.classList.toggle('has-update', !!available && !state.updateInstalling)
+     const label = state.updateInstalling ? t('Updating…') : state.updateChecking ? t('Checking…')
+-      : available ? t('Update v{0}', available.latestVersion) : state.boot.platform?.updateMode === 'manual' ? t('Updates') : t('Check for updates')
++      : available?.rebuild ? t('Update available') : available ? t('Update v{0}', available.latestVersion) : state.boot.platform?.updateMode === 'manual' ? t('Updates') : t('Check for updates')
+     rail.innerHTML = `<bdi dir="ltr" class="rail-update-ver">v${esc(version)}</bdi><span class="rail-update-label">${esc(label)}</span>`
+     rail.title = `VODKA v${version} · ${label}`
+     rail.setAttribute('aria-label', rail.title)
+@@ -83,10 +96,12 @@ function drawUpdateUi(): void {
+   if (review) {
+     review.hidden = !available
+     review.disabled = updateBusy() || state.updateChecking
+-    if (available) review.innerHTML = icons.download + tx('Update v{0}', available.latestVersion)
++    if (available) review.innerHTML = icons.download + (available.rebuild ? tx('Update available') : tx('Update v{0}', available.latestVersion))
    }
    const check = el<HTMLButtonElement>('menu-check')
    if (check) check.setAttribute('aria-disabled', String(state.updateChecking || state.updateInstalling))
@@ -5897,7 +6072,36 @@ index d309f24..2a9646f 100644
    const versions = el<HTMLButtonElement>('menu-versions')
    if (versions) versions.disabled = updateBusy()
    const progress = el('update-progress')
-@@ -172,6 +177,27 @@ async function checkForUpdates(manual: boolean): Promise<void> {
+@@ -97,15 +112,15 @@ function drawUpdateUi(): void {
+   const banner = el('update-banner')
+   if (!banner) return
+   banner.hidden = !available || !state.ready || !!state.process?.active || state.updateInstalling ||
+-    available.latestVersion === state.dismissedVersion
++    updateKey(available) === state.dismissedVersion
+   if (!available || banner.hidden) return
+-  if (banner.dataset.version !== available.latestVersion) {
+-    banner.dataset.version = available.latestVersion
++  if (banner.dataset.version !== updateKey(available)) {
++    banner.dataset.version = updateKey(available)
+     banner.innerHTML = `
+       <div class="update-banner-head">
+         ${icons.download}
+         <div class="update-banner-copy">
+-          <strong>${tx('VODKA {0} is available', available.latestVersion)}</strong>
++          <strong>${esc(updateTitle(available))}</strong>
+           <small>${esc(releaseSummary(available))}</small>
+         </div>
+         <div class="update-banner-actions">
+@@ -162,7 +177,7 @@ async function checkForUpdates(manual: boolean): Promise<void> {
+       try { state.dismissedVersion = localStorage.getItem(laterKey) ?? '' } catch { /* session only */ }
+     }
+     if (manual) showCheckResult(info.updateAvailable
+-      ? t('VODKA {0} is available', info.latestVersion)
++      ? updateTitle(info)
+       : t("You're up to date"))
+   } catch (error) {
+     if (manual) showCheckResult(backendText(String(error)), true)
+@@ -172,6 +187,27 @@ async function checkForUpdates(manual: boolean): Promise<void> {
    }
  }
  
@@ -5925,7 +6129,27 @@ index d309f24..2a9646f 100644
  function guardRepeat(event: KeyboardEvent): void {
    if (event.repeat && (event.key === 'Enter' || event.key === ' ')) event.preventDefault()
  }
-@@ -330,4 +356,4 @@ async function installUpdate(version?: string): Promise<void> {
+@@ -185,8 +221,8 @@ function showUpdate(): void {
+   dialog.setAttribute('aria-labelledby', 'version-title')
+   const size = info.assetSize ? ` · ${formatBytes(info.assetSize)}` : ''
+   dialog.innerHTML = `
+-    <h2 id="version-title">${tx('VODKA {0} is available', info.latestVersion)}${esc(size)}</h2>
+-    <p>${tx('Installed v{0}', info.currentVersion)}</p>
++    <h2 id="version-title">${esc(updateTitle(info) + size)}</h2>
++    <p>${info.rebuild ? tx('Newer mods and fixes for the version you have.') : tx('Installed v{0}', info.currentVersion)}</p>
+     <p>${tx('VODKA will verify the download against the SHA-256 checksum from {0}.', info.source ?? 'GitHub')}</p>
+     <div class="release-notes" tabindex="0" dir="auto">${esc(info.notes.trim() || info.releaseName)}</div>
+     <p>${tx('Your settings, saves and shader cache are kept.')}</p>
+@@ -199,7 +235,7 @@ function showUpdate(): void {
+   dialog.onclose = () => dialog.remove()
+   cancel.onclick = () => dialog.close()
+   next.onclick = event => {
+-    if (!dialog.open || event.detail > 1 || info.latestVersion !== state.updateInfo?.latestVersion) return
++    if (!dialog.open || event.detail > 1 || !state.updateInfo || updateKey(info) !== updateKey(state.updateInfo)) return
+     dialog.close()
+     void installUpdate()
+   }
+@@ -330,4 +366,4 @@ async function installUpdate(version?: string): Promise<void> {
    }
  }
  
@@ -6081,6 +6305,41 @@ index c8f36f3..65c73a8 100644
 +  assert.match(renderMods(list, '', false, false), /<bdi>hello\.asi<\/bdi>/)
 +  const keys = inputs(html).map(s => JSON.parse(decodeURIComponent(s.match(/data-mod="([^"]+)"/)[1])))
 +  assert.ok(keys.some(k => k.kind === 'plugin' && k.name === 'vise-console.asi'))
++})
+diff --git a/launcher/tests/rollback.test.mjs b/launcher/tests/rollback.test.mjs
+index 335539e..2b6cf02 100644
+--- a/launcher/tests/rollback.test.mjs
++++ b/launcher/tests/rollback.test.mjs
+@@ -7,7 +7,7 @@ import { launcherScript, statements } from './launcher-source.mjs'
+ 
+ // Run the actual event handlers without booting Tauri, making network calls,
+ // opening native dialogs, or starting a process. Replace only their host APIs.
+-const names = ['drawUpdateUi', 'showCheckResult', 'releaseSummary', 'showUpdate', 'dismissUpdate', 'guardRepeat', 'updateBusy', 'showPreviousVersions', 'installUpdate', 'isBusyProcess', 'checkForUpdates', 'updateLocksClose',
++const names = ['drawUpdateUi', 'updateKey', 'updateTitle', 'showCheckResult', 'releaseSummary', 'showUpdate', 'dismissUpdate', 'guardRepeat', 'updateBusy', 'showPreviousVersions', 'installUpdate', 'isBusyProcess', 'checkForUpdates', 'updateLocksClose',
+   'setUpdateEditingLocked', 'pickPath', 'changePath', 'savePath', 'flushPendingWrites', 'saveConfig', 'reportSaveFailure']
+ const handlers = statements.filter(node => ts.isFunctionDeclaration(node) && names.includes(node.name?.text))
+ assert.equal(handlers.length, names.length)
+@@ -336,3 +336,21 @@ test('Later survives reload only for that release and manual checks always give
+   await offline
+   assert.equal(result.textContent, 'offline')
+ })
++
++test('a newer build of the installed version is offered, and Later hides only that build', async () => {
++  const saved = new Map()
++  const s = fixture()
++  s.localStorage = { getItem: key => saved.get(key), setItem: (key, value) => saved.set(key, value) }
++  const result = { classList: { toggle() {} } }
++  s.updateInfo = { latestVersion: '0.8.1', updateAvailable: true, rebuild: true, build: 5 }
++  s.dismissUpdate()
++  assert.equal(s.dismissedVersion, '0.8.1+5')
++  assert.notEqual(s.updateKey({ latestVersion: '0.8.1', rebuild: true, build: 6 }), s.dismissedVersion)
++  assert.equal(s.updateKey({ latestVersion: '0.8.1', build: 6 }), '0.8.1')
++  s.el = id => id === 'update-result' ? result : { matches: () => true }
++  const check = s.checkForUpdates(true)
++  s.requests.at(-1).resolve({ updateAvailable: true, latestVersion: '0.8.1', rebuild: true, build: 6, notes: 'VODKA notes' })
++  await check
++  assert.equal(result.textContent, 'An update for v0.8.1 is available')
++  assert.equal(s.releaseSummary(s.updateInfo), 'Newer mods and fixes for the version you have.')
 +})
 diff --git a/launcher/tests/system-saves.test.mjs b/launcher/tests/system-saves.test.mjs
 index f67f40c..272ebd1 100644

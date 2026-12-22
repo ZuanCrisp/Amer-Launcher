@@ -97,8 +97,10 @@ Everything runs in one workflow, **Arak Bali** (`.github/workflows/arak-bali.yml
 - With VI Emotes on, Kerosene runs through VISE. The build adds the newest Kerosene for it when VISE's `ViceHook.dll`
   has every function that Kerosene needs; otherwise VISE's own bundled Kerosene is used. VISE's installer is tried on
   Windows in every build.
+- The launcher also offers a rebuilt release of the version it already is. Each build carries a number, repeated in the
+  release notes as an invisible comment, and a newer number is an update.
 - **Nothing is deleted**: older releases and pre-releases stay available.
-- **Release descriptions** are the official VODKA release descriptions, unchanged; titles say Arak Bali instead of VODKA.
+- **Release descriptions** are the official VODKA release descriptions, unchanged apart from that comment; titles say Arak Bali instead of VODKA.
 - Run it by hand with a tag to build only that release, or tick **Rebuild** to rebuild releases that are up to date.
 - Pre-releases are published as pre-releases, never as Latest. An older one is built only when you run it with its tag.
 
