@@ -33,6 +33,9 @@ rpc() { # GTA VI Discord Rich Presence (michaelpopi1), Windows zip and Linux tar
   [ "$latest" != "$pinned" ] || same "Rich Presence"
   local win lin; win=$(jq -r .windows.asset rpc/pin.json); lin=$(jq -r .linux.asset rpc/pin.json)
   get "$win" "$tmp/rpc.zip" && get "$lin" "$tmp/rpc.tar" || keep "Rich Presence" "$latest has no $win / $lin yet"
+  # The launcher starts gta6_rpc.exe, and the updater of every installed Amer accepts only it and _internal/.
+  # v1.2.0 ships its own Python (python/, gta6_rpc.py) instead.
+  has "$tmp/rpc.zip" "gta6_rpc.exe" || keep "Rich Presence" "$latest has no gta6_rpc.exe, which the launcher starts"
   save "Rich Presence" rpc/pin.json --arg v "$latest" --arg w "$(hash "$tmp/rpc.zip")" --arg l "$(hash "$tmp/rpc.tar")" \
     '.version=$v | .windows.sha256=$w | .linux.sha256=$l'
 }

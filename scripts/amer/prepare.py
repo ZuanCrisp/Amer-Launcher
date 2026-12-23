@@ -2,7 +2,7 @@
 
   python prepare.py --tag v0.7.7 --kind windows|linux --repo <amer checkout> --work <dir>
 
-1. Clone skuza-oss/vodka at the tag into <work>/upstream, apply
+1. Clone VODKA (git.vodka.build/skuza/vodka) at the tag into <work>/upstream, apply
    patches/<tag>.patch (without tauri.conf.json) and brand tauri.conf.json.
 2. Download the official VODKA package for the platform and its SHA256SUMS.txt,
    check the hash and unpack it into <work>/stage (Windows ZIP) or keep the tarball (Linux).
@@ -23,18 +23,21 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import http.client
 import json
 import os
 import re
 import subprocess
 import sys
 import tarfile
+import time
 import urllib.error
 import urllib.request
 import zipfile
 from pathlib import Path
 
-UPSTREAM = "skuza-oss/vodka"
+# The workflow sets both; the defaults are for running this by hand.
+UPSTREAM = f"{os.environ.get('VODKA_HOST') or 'https://git.vodka.build'}/{os.environ.get('VODKA_REPO') or 'skuza/vodka'}"
 OFFICIAL = {"windows": "vodka-win64.zip", "linux": "vodka-linux-x86_64.tar.gz"}
 
 
@@ -46,10 +49,19 @@ def run(*cmd: str, cwd: Path | None = None) -> str:
 def download(url: str, dest: Path) -> Path:
     print(f"download {url}", flush=True)
     req = urllib.request.Request(url, headers={"User-Agent": "amer-ci"})
-    with urllib.request.urlopen(req, timeout=300) as resp, open(dest, "wb") as out:
-        while chunk := resp.read(1 << 20):
-            out.write(chunk)
-    return dest
+    for attempt in range(1, 5):
+        try:
+            with urllib.request.urlopen(req, timeout=300) as resp, open(dest, "wb") as out:
+                while chunk := resp.read(1 << 20):
+                    out.write(chunk)
+            return dest
+        except (OSError, http.client.HTTPException) as error:
+            # A missing file will not appear by asking again; a dropped connection or a busy server may recover.
+            if attempt == 4 or (isinstance(error, urllib.error.HTTPError) and error.code < 500 and error.code != 429):
+                raise
+            print(f"  {error}; trying again", flush=True)
+            time.sleep(5 * attempt)
+    raise AssertionError("unreachable")
 
 
 def sha256(path: Path) -> str:
@@ -80,12 +92,13 @@ def main() -> int:
 
     # VODKA does not publish a Linux package for every release (v0.7.6 has none);
     # Amer then ships the same set as VODKA: no Linux package either.
-    base = f"https://github.com/{UPSTREAM}/releases/download/{a.tag}"
+    base = f"{UPSTREAM}/releases/download/{a.tag}"
     name = OFFICIAL[a.kind]
     if a.kind == "linux":
         try:
-            urllib.request.urlopen(urllib.request.Request(f"{base}/{name}", method="HEAD",
-                                                          headers={"User-Agent": "amer-ci"}), timeout=60)
+            # Opened and closed unread: not every server answers HEAD for release files.
+            urllib.request.urlopen(urllib.request.Request(f"{base}/{name}", headers={"User-Agent": "amer-ci"}),
+                                   timeout=60).close()
         except urllib.error.HTTPError as error:
             if error.code != 404:
                 raise
@@ -101,7 +114,7 @@ def main() -> int:
         sys.exit(f"No patches/{a.tag}.patch. The Amer workflow ports the newest patch to new tags.")
     upstream = work / "upstream"
     run("git", "-c", "advice.detachedHead=false", "clone", "--depth", "1", "--branch", a.tag,
-        f"https://github.com/{UPSTREAM}.git", str(upstream))
+        f"{UPSTREAM}.git", str(upstream))
     run("git", "apply", "--whitespace=nowarn", "--exclude=launcher/src-tauri/tauri.conf.json", str(patch), cwd=upstream)
     run(sys.executable, "-I", str(repo / "scripts" / "amer" / "brand.py"), str(upstream))
     commit = run("git", "rev-parse", "HEAD", cwd=upstream)

@@ -25,10 +25,11 @@ def main() -> int:
     a = ap.parse_args()
     a.out.mkdir(parents=True, exist_ok=True)
     title = f"Amer {a.tag}"
-    headers = {"Accept": "application/vnd.github+json", "User-Agent": "amer-ci"}
-    if token := os.environ.get("GH_TOKEN") or os.environ.get("GITHUB_TOKEN"):
-        headers["Authorization"] = f"Bearer {token}"
-    url = f"https://api.github.com/repos/skuza-oss/vodka/releases/tags/{a.tag}"
+    # VODKA's own server, not GitHub: never send a GitHub token there.
+    headers = {"Accept": "application/json", "User-Agent": "amer-ci"}
+    host = os.environ.get("VODKA_HOST") or "https://git.vodka.build"
+    repo = os.environ.get("VODKA_REPO") or "skuza/vodka"
+    url = f"{host}/api/v1/repos/{repo}/releases/tags/{a.tag}"
     try:
         with urllib.request.urlopen(urllib.request.Request(url, headers=headers), timeout=60) as resp:
             release = json.load(resp)

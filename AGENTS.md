@@ -6,7 +6,7 @@ do not apply here.
 
 ## What this is
 
-Amer is [ZuanCrisp](https://github.com/ZuanCrisp)'s rebrand of [VODKA](https://github.com/skuza-oss/vodka) by skuza
+Amer is [ZuanCrisp](https://github.com/ZuanCrisp)'s rebrand of [VODKA](https://git.vodka.build/skuza/vodka) by skuza
 (GPL-3.0: a Windows D3D12 compatibility layer plus a Tauri launcher). It was called Arak Bali until 2026-12-22.
 The game runs exactly as with VODKA. Amer rebuilds only the **launcher** and adds optional, official add-ons.
 
@@ -53,14 +53,15 @@ asked. The maintainer reads Indonesian.
 
 Actions → **Amer** → Run workflow, fields left alone. It finds new VODKA releases (every stable one from v0.8.0, plus
 the newest pre-release while it is ahead of the newest stable) and new add-on releases, commits patches and pins, and
-builds what is missing or older than its patch, pins or packaging scripts. About 15 to 20 minutes. With nothing new it
-builds nothing. The run's summary lists what it found. Then:
+builds the releases that are not published yet. **A published release is never replaced**: newer add-ons, patches and
+packaging go into the next VODKA release. About 15 to 20 minutes. With nothing new it builds nothing. The run's summary lists what it found. Then:
 
 ```bash
 bash scripts/amer/verify-release.sh v0.9.0
 ```
 
-`tag` builds one release only (also an older pre-release). `rebuild` builds even if up to date. Launchers offer a
+`tag` builds one release only (also an older pre-release). `rebuild` with `tag` replaces that published release; use it
+only when the maintainer asks. Launchers offer a
 rebuilt release of the version they have, by the build number in `Amer.exe` (`AMER_BUILD`) and in the release notes
 (`<!-- amer-build: N -->`), so do not rebuild for nothing.
 
@@ -120,7 +121,7 @@ bash scripts/amer/dev.sh save <tag> /tmp/<tag>
 
 ## Known facts that look like bugs
 
-- Rust tests on Linux: `profiles::` has 2 failures on v0.8.x and 1 on v0.9.0. VODKA's own source has the same ones.
+- Rust tests on Linux: `profiles::` has 2 failures on v0.8.x and 1 on v0.9.0 and v0.9.1. VODKA's own source has the same ones.
 - The folder `data\arak-bali\` and `mods\Kerosene\arak-bali-installed.json` keep the old name on purpose. They record
   which add-ons are installed; renaming them orphans those installs.
 - `Amer.exe` has CompanyName "skuza": Tauri takes it from the identifier. The maintainer chose to leave it.
@@ -130,6 +131,10 @@ bash scripts/amer/dev.sh save <tag> /tmp/<tag>
   Settings → Launcher → Folders → VODKA core.
 - `Amer.exe` is not signed, so SmartScreen says "Unknown publisher".
 - The F9 overlay cannot show watts or temperatures: it would need new code in `vodka.exe` (rule 1).
+- VODKA moved from GitHub to git.vodka.build (Forgejo) in December 2026; `VODKA_HOST` and `VODKA_REPO` in the workflow say
+  where. Never send a GitHub token there. Amer's own updater still asks only `ZuanCrisp/Amer-Launcher` on GitHub: leave
+  out VODKA's `Source::Vodka` and CDN code when porting `updater.rs` and `updater/history.rs`.
+- Rich Presence stays at v1.1.1: v1.2.0 has no `gta6_rpc.exe`, and installed launchers would drop its new files on Update.
 - TrueKeys and VI Emotes support one build of the game each. With another build they refuse and the game starts anyway.
 - Save import needs `<any folder>\7952987A\saves\...`.
 - The hidden `hello.asi` in Mods is VISE's sample for plugin authors. `vise-console.asi` is labelled Developer Console.

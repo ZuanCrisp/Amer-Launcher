@@ -28,7 +28,7 @@ for tag in "$@"; do
   done
   check "Amer.exe updates from $repo" count -ge "$repo" w/Amer.exe
   check "vodka.exe says AMER in F9" count -eq "AMER " w/vodka.exe
-  curl -fsSL --retry 3 -o official/v.zip "https://github.com/skuza-oss/vodka/releases/download/$tag/vodka-win64.zip"
+  curl -fsSL --retry 3 -o official/v.zip "${VODKA_HOST:-https://git.vodka.build}/${VODKA_REPO:-skuza/vodka}/releases/download/$tag/vodka-win64.zip"
   unzip -q -j official/v.zip '*vodka.exe' -d official
   python3 -I "$here/overlay_title.py" official/vodka.exe > /dev/null
   check "vodka.exe is VODKA's own, except the F9 name and logo" same official/vodka.exe w/vodka.exe
