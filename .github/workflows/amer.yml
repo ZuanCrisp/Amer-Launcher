@@ -3,7 +3,7 @@ name: Amer
 # The only workflow. It runs by hand only: Actions -> Amer -> Run workflow.
 # Leave both fields as they are and it brings everything up to date; when nothing is new it builds nothing.
 #
-# 1. plan     Which VODKA releases (skuza-oss/vodka) to build: every stable one from v0.8.0 on, and the newest
+# 1. plan     Which VODKA releases (git.vodka.build/skuza/vodka) to build: every stable one from v0.8.0 on, and the newest
 #             pre-release while it is ahead of the newest stable one. Add-ons move to their newest official release
 #             (scripts/amer/update-pins.sh). A new VODKA release gets the newest patches/<tag>.patch ported to it
 #             (scripts/amer/port-patch.sh: three-way merge + UI tests). Both are committed to main.
@@ -29,6 +29,12 @@ on:
         description: "Build ulang walaupun sudah yang terbaru"
         type: boolean
         default: false
+
+# Where VODKA lives (a Forgejo server). The scripts in scripts/amer read these two, too.
+# If VODKA moves again, this is the only place in the workflow to change.
+env:
+  VODKA_HOST: https://git.vodka.build
+  VODKA_REPO: skuza/vodka
 
 permissions:
   actions: read # "report" reads the failed job's log
@@ -72,9 +78,16 @@ jobs:
           # while it is ahead of the newest stable one. Nothing is deleted.
           # A release is (re)built when it is missing here or still has an old set of files.
           FROM=v0.8.0
-          gh api --paginate "repos/skuza-oss/vodka/releases?per_page=100" \
-            --jq '.[] | select(.draft | not) | "\(.tag_name) \(.prerelease) \([.assets[].name] | join(","))"' \
-            | awk '$3 ~ /(^|,)vodka-win64\.zip(,|$)/ && $3 ~ /(^|,)SHA256SUMS\.txt(,|$)/ { print $1, $2 }' > upstream.txt
+          # Plain curl, without a token: this is not GitHub. Forgejo gives at most 50 releases a page.
+          : > releases.txt
+          for page in $(seq 1 20); do
+            curl -fsSL --retry 5 --retry-all-errors --max-time 60 -o page.json \
+              "$VODKA_HOST/api/v1/repos/$VODKA_REPO/releases?limit=50&page=$page" \
+              || { echo "::error::$VODKA_HOST/$VODKA_REPO could not be read"; exit 1; }
+            [ "$(jq length page.json)" -gt 0 ] || break
+            jq -r '.[] | select(.draft | not) | "\(.tag_name) \(.prerelease) \([.assets[].name] | join(","))"' page.json >> releases.txt
+          done
+          awk '$3 ~ /(^|,)vodka-win64\.zip(,|$)/ && $3 ~ /(^|,)SHA256SUMS\.txt(,|$)/ { print $1, $2 }' releases.txt > upstream.txt
           # "~" sorts before the end of a tag: v0.9.0-rc.4 < v0.9.0.
           order() { tr -- '-' '~' | sort -uV | tr '~' '-'; }
           stable=$(awk '$2 == "false" && $1 ~ /^v[0-9]+\.[0-9]+\.[0-9]+$/ { print $1 }' upstream.txt | order)
@@ -91,7 +104,7 @@ jobs:
           for t in $targets; do
             if ! awk '{ print $1 }' upstream.txt | grep -x -F -- "$t" > /dev/null; then
               echo "unknown_tag=true" >> "$GITHUB_OUTPUT"
-              echo "::error::VODKA has no finished release called '$t'. Tags look like v0.9.0: github.com/skuza-oss/vodka/releases"; exit 1
+              echo "::error::VODKA has no finished release called '$t'. Tags look like v0.9.0: $VODKA_HOST/$VODKA_REPO/releases"; exit 1
             fi
           done
           build=""
@@ -310,9 +323,8 @@ jobs:
           Remove-Item dist/uninstall-files.nsh
 
       - name: Release notes (the VODKA release description)
-        env:
-          GH_TOKEN: ${{ github.token }}
         run: |
+          # No GH_TOKEN here: the description comes from VODKA's own server, which must never see it.
           # Fallback first, then the official VODKA description and title replace it when readable.
           python -I amer/scripts/amer/notes.py --tag $env:TAG --changelog upstream/CHANGELOG.md --out dist/notes.md --rpc-version $env:RPC_VERSION
           python -I amer/scripts/amer/upstream_notes.py --tag $env:TAG --out dist
