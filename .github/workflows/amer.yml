@@ -7,7 +7,8 @@ name: Amer
 #             pre-release while it is ahead of the newest stable one. Add-ons move to their newest official release
 #             (scripts/amer/update-pins.sh). A new VODKA release gets the newest patches/<tag>.patch ported to it
 #             (scripts/amer/port-patch.sh: three-way merge + UI tests). Both are committed to main.
-#             A release published before its patch, a pin or the packaging last changed is built again.
+#             Only what is not published yet is built. A published release is never replaced, unless "rebuild" is
+#             ticked together with its tag.
 # 2. windows  Amer-Setup.exe and amer-win64.zip. vodka.exe and shader-replace are VODKA's official files; in
 #    linux    vodka.exe only the F9 overlay's title and logo data change. The launcher is rebuilt from source.
 #             amer-linux-x86_64.tar.gz, when VODKA has a Linux package for that release.
@@ -26,7 +27,7 @@ on:
         required: false
         default: ""
       rebuild:
-        description: "Build ulang walaupun sudah yang terbaru"
+        description: "Timpa versi yang sudah terbit (wajib isi satu versi di atas)"
         type: boolean
         default: false
 
@@ -61,7 +62,6 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: main
-          fetch-depth: 0 # "Decide what to build" compares commit dates with release dates
 
       - uses: actions/setup-node@v4
         with:
@@ -76,7 +76,7 @@ jobs:
         run: |
           # Amer follows VODKA: every stable release from $FROM on, and VODKA's newest pre-release
           # while it is ahead of the newest stable one. Nothing is deleted.
-          # A release is (re)built when it is missing here or still has an old set of files.
+          # Only a release that is missing here is built. "rebuild" replaces one, and only the one named in "tag".
           FROM=v0.8.0
           # Plain curl, without a token: this is not GitHub. Forgejo gives at most 50 releases a page.
           : > releases.txt
@@ -95,6 +95,10 @@ jobs:
           [ -n "$stable" ] || { echo "VODKA's releases could not be read"; exit 1; }
           newest=$(echo "$stable" | tail -1)
           if [ -n "$pre" ] && [ "$(printf '%s\n' "$newest" "$pre" | order | tail -1)" != "$pre" ]; then pre=""; fi
+          if [ "${{ inputs.rebuild }}" = "true" ] && [ -z "${{ inputs.tag }}" ]; then
+            echo "unknown_tag=true" >> "$GITHUB_OUTPUT"
+            echo "::error::'rebuild' replaces a published release, so name that one release in 'tag'."; exit 1
+          fi
           if [ -n "${{ inputs.tag }}" ]; then
             targets="${{ inputs.tag }}"
           else
@@ -107,17 +111,18 @@ jobs:
               echo "::error::VODKA has no finished release called '$t'. Tags look like v0.9.0: $VODKA_HOST/$VODKA_REPO/releases"; exit 1
             fi
           done
+          # A failed read stops the run here: it must never look like "nothing is published".
+          published=$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq '.[] | select(.draft | not) | .tag_name')
           build=""
           for t in $targets; do
-            if assets=$(gh release view "$t" --repo "$GITHUB_REPOSITORY" --json assets --jq '[.assets[].name] | join(" ")' 2>/dev/null); then
-              if [[ " $assets " == *" Amer-Setup.exe "* ]] && [ "${{ inputs.rebuild }}" != "true" ]; then echo "$t: up to date"; continue; fi
-              echo "$t: old set of files, rebuild"
+            if echo "$published" | grep -x -F -- "$t" > /dev/null; then
+              if [ "${{ inputs.rebuild }}" != "true" ]; then echo "$t: published, left alone"; continue; fi
+              echo "$t: published, rebuild asked for"
             else
               echo "$t: missing, build"
             fi
             build="$build $t"
           done
-          echo "targets=$targets" >> "$GITHUB_OUTPUT"
           echo "newest=$newest" >> "$GITHUB_OUTPUT"
           echo "pre=$pre" >> "$GITHUB_OUTPUT"
           echo "build=$build" >> "$GITHUB_OUTPUT"
@@ -171,22 +176,10 @@ jobs:
         env:
           BUILD: ${{ steps.port.outputs.build }}
           NEWEST: ${{ steps.vodka.outputs.newest }}
-          TARGETS: ${{ steps.vodka.outputs.targets }}
           PRE: ${{ steps.vodka.outputs.pre }}
           STUCK: ${{ steps.port.outputs.stuck }}
         run: |
           build="$BUILD"
-          # Also what was published before its patch, a pinned add-on or the packaging last changed.
-          # This retries a release whose earlier build failed, too.
-          if [ -n "${{ inputs.tag }}" ]; then TARGETS=""; fi
-          s=scripts/amer
-          for t in $TARGETS; do
-            [ -f "patches/$t.patch" ] && [[ " $build " != *" $t "* ]] || continue
-            changed=$(git log -1 --format=%ct -- "patches/$t.patch" rpc/pin.json trainer/pin.json truekeys/pin.json vise/pin.json vi-emotes/pin.json \
-              $s/prepare.py $s/brand.py $s/overlay_title.py $s/package.py $s/package_linux.py $s/amer-setup.nsi)
-            published=$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$t" --jq '[.assets[] | select(.name == "amer-win64.zip") | .updated_at | fromdate][0] // 0')
-            if [ "$changed" -gt "$published" ]; then echo "$t: older than its patch, add-ons or packaging, build again"; build="$build $t"; fi
-          done
           matrix=$(for tag in $build; do echo "$tag"; done | sort -V | jq -R -s -c --arg n "$NEWEST" \
             'split("\n") | map(select(length > 0)) | map({tag: ., latest: (. == $n and (contains("-") | not))})')
           echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
@@ -446,6 +439,7 @@ jobs:
           printf '\n\n<!-- amer-build: %s -->\n' "${{ needs.plan.outputs.build }}" >> notes.md
           title=$(cat title.txt 2>/dev/null || echo "Amer $TAG")
           if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            [ "${{ inputs.rebuild }}" = "true" ] || { echo "::error::$TAG is already published; it is not replaced"; exit 1; }
             # Rebuild: replace the files and drop any asset that is no longer part of the set.
             gh release upload "$TAG" $assets --repo "$GITHUB_REPOSITORY" --clobber
             for old in $(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name'); do
