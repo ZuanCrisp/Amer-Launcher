@@ -1,0 +1,324 @@
+name: Amer LARP
+
+# Builds Amer LARP: larp-more-better's official runner with Amer's launcher. It runs by hand only:
+# Actions -> Amer LARP -> Run workflow, branch lmb. Leave both fields as they are and it brings everything up to
+# date; when nothing is new it builds nothing.
+#
+# 1. plan     Which larp-more-better releases to build: every stable one from v0.8.1 on, and a newer hotfix or
+#             preview. The add-ons move to their newest official release (scripts/larp/update-pins.sh), committed here.
+#             A published release is never replaced, unless "rebuild" is ticked together with its tag.
+# 2. test     Puts app/ into larp-more-better's source (scripts/larp/prepare.py) and runs Amer's tests.
+#    windows  Does the same and builds it, packs it with the official files (scripts/larp/package.py), and starts it.
+# 3. publish  The release "Amer LARP v0.8.1", tag larp-v0.8.1. Never "Latest": that one belongs to Amer on VODKA, whose
+#             launchers look there for their update.
+# 4. finish   Closes the failure issue. report: on a failure, one issue with the first errors and the end of the log.
+#
+# Amer on VODKA is another workflow on another branch (vodka). Nothing here touches its releases.
+# How to fix things: AGENTS.md.
+run-name: "${{ inputs.tag != '' && format('Amer LARP {0}', inputs.tag) || 'Amer LARP: everything new' }}${{ inputs.rebuild && ' (rebuild)' || '' }}"
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Satu versi larp-more-better saja, contoh v0.8.1 (kosongkan = semua yang baru)"
+        required: false
+        default: ""
+      rebuild:
+        description: "Timpa versi yang sudah terbit (wajib isi satu versi di atas)"
+        type: boolean
+        default: false
+
+# Where larp-more-better lives. If it moves, this is the only place in the workflow to change.
+env:
+  LMB_HOST: https://git.gtahub.st
+  LMB_REPO: larp-more-better/larp-more-better
+
+permissions:
+  actions: read # "report" reads the failed job's log
+  contents: write
+  issues: write
+
+concurrency:
+  group: amer-larp
+  cancel-in-progress: false
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    outputs:
+      matrix: ${{ steps.plan.outputs.matrix }}
+      sha: ${{ steps.commit.outputs.sha }}
+      build: ${{ steps.commit.outputs.build }}
+      wrong_input: ${{ steps.plan.outputs.wrong_input }}
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: ${{ inputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}
+
+      - name: Newest larp-more-better releases
+        id: plan
+        run: |
+          [ -f scripts/larp/releases.py ] || { echo "wrong_input=true" >> "$GITHUB_OUTPUT"; echo "::error::Pilih branch lmb di Run workflow."; exit 1; }
+          # A failed read stops the run here: it must never look like "nothing is published".
+          gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq '.[] | select(.draft | not) | .tag_name' > published.txt
+          # The token stays out of it: larp-more-better's server must never see it.
+          if ! env -u GH_TOKEN python3 -I scripts/larp/releases.py plan --published published.txt --tag "$TAG" ${{ inputs.rebuild && '--rebuild' || '' }} > plan.json 2> plan.err; then
+            cat plan.err; echo "::error::$(tail -1 plan.err)"
+            if grep -qE "no finished release called|name that one release" plan.err; then echo "wrong_input=true" >> "$GITHUB_OUTPUT"; fi
+            exit 1
+          fi
+          cat plan.json
+          echo "matrix=$(jq -c .matrix plan.json)" >> "$GITHUB_OUTPUT"
+          {
+            echo "## Amer LARP"; echo
+            echo "- larp-more-better: newest stable **$(jq -r .newest plan.json)**"
+            echo "- Building: $(jq -r 'if .matrix == [] then "nothing, everything is up to date" else [.matrix[].tag] | join(", ") end' plan.json)"; echo
+          } >> "$GITHUB_STEP_SUMMARY"
+          rm -f plan.json plan.err published.txt
+
+      - name: Newest add-ons
+        run: |
+          PINS_REPORT="$RUNNER_TEMP/pins.md" PINS_CHANGED="$RUNNER_TEMP/pins.txt" bash scripts/larp/update-pins.sh
+          { echo "| Add-on | Version | |"; echo "| --- | --- | --- |"; cat "$RUNNER_TEMP/pins.md" 2>/dev/null || true; } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Commit
+        id: commit
+        run: |
+          git add addons
+          if ! git diff --cached --quiet; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git commit -q -m "Auto update: $(paste -sd, "$RUNNER_TEMP/pins.txt" | sed 's/,/, /g')"
+            git push
+          fi
+          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          # In the launcher and, hidden, in the release notes: how it sees a newer build of its version.
+          echo "build=$(date +%s)" >> "$GITHUB_OUTPUT"
+
+  test:
+    name: test (${{ matrix.tag }})
+    needs: plan
+    if: needs.plan.outputs.matrix != '[]' && needs.plan.outputs.matrix != ''
+    runs-on: ubuntu-22.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    env:
+      TAG: ${{ matrix.tag }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: amer
+          ref: ${{ needs.plan.outputs.sha }}
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Test the window's pages
+        run: cd amer && node --test scripts/larp/tests/*.test.mjs
+
+      - name: Put Amer's launcher into larp-more-better's source
+        run: |
+          git clone -q --depth 1 --branch "$TAG" "$LMB_HOST/$LMB_REPO.git" source || git clone -q --depth 1 --branch "$TAG" "https://github.com/$LMB_REPO.git" source
+          python3 -I amer/scripts/larp/prepare.py --source source --version "$TAG"
+          channel=$(sed -n 's/^channel *= *"\(.*\)"/\1/p' source/rust-toolchain.toml 2>/dev/null || true)
+          channel=${channel:-1.98.1}
+          rustup toolchain install "$channel" --profile minimal
+          echo "RUSTUP_TOOLCHAIN=$channel" >> "$GITHUB_ENV"
+
+      - name: Tauri build dependencies
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq libwebkit2gtk-4.1-dev libgtk-3-dev librsvg2-dev libsoup-3.0-dev libjavascriptcoregtk-4.1-dev
+
+      # Amer's own tests, which are named so. larp-more-better tests its code in its own repository.
+      - name: Test the launcher
+        run: cd source/launcher/apps/amer && cargo test amer_
+
+      - name: Test Update
+        run: cd source/launcher/apps/larp-launcher && cargo test --lib amer_
+
+  windows:
+    name: windows (${{ matrix.tag }})
+    needs: plan
+    if: needs.plan.outputs.matrix != '[]' && needs.plan.outputs.matrix != ''
+    runs-on: windows-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    defaults:
+      run:
+        shell: bash
+    env:
+      TAG: ${{ matrix.tag }}
+      AMER_BUILD: ${{ needs.plan.outputs.build }}
+      CARGO_TARGET_DIR: ${{ github.workspace }}/target
+    steps:
+      - name: Keep line endings as committed
+        run: git config --global core.autocrlf false
+
+      - uses: actions/checkout@v4
+        with:
+          path: amer
+          ref: ${{ needs.plan.outputs.sha }}
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: larp-more-better's source and official package, add-ons
+        run: python -I amer/scripts/larp/releases.py fetch --tag "$TAG" --work work
+
+      - name: Put Amer's launcher into the source
+        run: |
+          python -I amer/scripts/larp/prepare.py --source work/source --version "$TAG"
+          # The compiler larp-more-better builds with.
+          channel=$(sed -n 's/^channel *= *"\(.*\)"/\1/p' work/source/rust-toolchain.toml 2>/dev/null || true)
+          channel=${channel:-1.98.1}
+          rustup toolchain install "$channel" --profile minimal
+          echo "RUSTUP_TOOLCHAIN=$channel" >> "$GITHUB_ENV"
+
+      - name: Build Amer-LARP.exe
+        run: cd work/source/launcher/apps/amer && cargo build --release
+
+      - name: Package Amer-LARP-win64.zip
+        run: python -I amer/scripts/larp/package.py --work work --launcher target/release/amer-larp.exe --build "$AMER_BUILD" --out dist
+
+      - name: Start the packaged launcher
+        timeout-minutes: 5
+        shell: pwsh
+        run: |
+          # From the package as a player unpacks it. No game here: it must recognise the official files and open its window.
+          $root = Join-Path $env:RUNNER_TEMP 'Amer LARP test'
+          Expand-Archive dist/Amer-LARP-win64.zip $root
+          $exe = Join-Path $root 'Amer-LARP.exe'
+          $p = Start-Process $exe '--inventory' -Wait -PassThru -RedirectStandardOutput inventory.txt
+          Get-Content inventory.txt | Select-Object -First 1
+          if ($p.ExitCode -or -not ((Get-Content inventory.txt -Raw) -match "^Verified v?$([regex]::Escape($env:TAG.TrimStart('v')))")) { throw "The launcher does not accept the official files" }
+          $p = Start-Process $exe -PassThru
+          foreach ($i in 1..30) { Start-Sleep 2; $p.Refresh(); if ($p.HasExited -or $p.MainWindowTitle) { break } }
+          if ($p.HasExited) { Get-Content (Join-Path $root 'logs/*') -ErrorAction SilentlyContinue | Select-Object -Last 20; throw "The launcher closed by itself: exit code $($p.ExitCode)" }
+          "Window: '$($p.MainWindowTitle)'"
+          if ($p.MainWindowTitle -ne 'Amer LARP') { "::warning::No window was seen on the build machine. Try the package on a PC." }
+          Stop-Process -Id $p.Id
+
+      - name: Build Amer-LARP-Setup.exe
+        shell: pwsh
+        run: |
+          $makensis = (Get-Command makensis.exe -ErrorAction SilentlyContinue).Source
+          if (-not $makensis) {
+            foreach ($p in "${env:ProgramFiles(x86)}\NSIS\makensis.exe", "$env:ProgramFiles\NSIS\makensis.exe") { if (Test-Path $p) { $makensis = $p } }
+          }
+          if (-not $makensis) { choco install nsis -y --no-progress; $makensis = "${env:ProgramFiles(x86)}\NSIS\makensis.exe" }
+          $dist = (Resolve-Path dist).Path
+          & $makensis /V2 "/DVERSION=$($env:TAG.TrimStart('v'))" "/DPAYLOAD=$((Resolve-Path work/stage).Path)" "/DICON=$((Resolve-Path amer/app/src-tauri/icons/icon.ico).Path)" `
+            "/DOUTFILE=$dist\Amer-LARP-Setup.exe" "/DUNINSTALL_FILES=$dist\uninstall-files.nsh" amer/scripts/larp/setup.nsi
+          if ($LASTEXITCODE) { throw "makensis failed" }
+          if ((Get-Item "$dist\Amer-LARP-Setup.exe").Length -lt 100MB) { throw "The installer is unexpectedly small" }
+          Remove-Item "$dist\uninstall-files.nsh"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: larp-${{ matrix.tag }}
+          path: dist/
+          compression-level: 0
+
+  publish:
+    name: publish (${{ matrix.tag }})
+    needs: [plan, test, windows]
+    if: needs.plan.outputs.matrix != '[]' && needs.plan.outputs.matrix != ''
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix:
+        include: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: larp-${{ matrix.tag }}
+      PRE: ${{ matrix.pre }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: larp-${{ matrix.tag }}
+          path: art
+
+      - name: Publish release
+        working-directory: art
+        run: |
+          assets="Amer-LARP-Setup.exe Amer-LARP-win64.zip"
+          for f in $assets; do [ -s "$f" ] || { echo "missing $f" >&2; exit 1; }; done
+          sha256sum $assets | tee SHA256SUMS.txt
+          title=$(cat title.txt)
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            [ "${{ inputs.rebuild }}" = "true" ] || { echo "::error::$TAG is already published; it is not replaced"; exit 1; }
+            gh release upload "$TAG" SHA256SUMS.txt $assets --repo "$GITHUB_REPOSITORY" --clobber
+            # The notes, with the new build number, come after the files: a launcher never sees half a release.
+            gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --title "$title" --notes-file notes.md --latest=false --prerelease="$PRE"
+          else
+            gh release create "$TAG" SHA256SUMS.txt $assets --repo "$GITHUB_REPOSITORY" --target "${{ needs.plan.outputs.sha }}" \
+              --title "$title" --notes-file notes.md --latest=false --prerelease="$PRE"
+          fi
+          # Launchers of Amer on VODKA read "Latest". It must still be theirs.
+          latest=$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)
+          case "$latest" in larp-*) echo "::error::$latest became Latest; mark the newest Amer (VODKA) release as latest again"; exit 1 ;; esac
+          echo "- ✅ [$title]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/tag/$TAG)" >> "$GITHUB_STEP_SUMMARY"
+
+  finish:
+    needs: [plan, test, windows, publish]
+    if: ${{ !cancelled() && !failure() }}
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Close the solved issue
+        run: |
+          gh issue list --repo "$GITHUB_REPOSITORY" --state open --limit 100 --json number,title --jq '.[] | select(.title == "Amer LARP workflow failed") | .number' > issues.txt
+          while read -r number; do
+            gh issue close "$number" --repo "$GITHUB_REPOSITORY" --comment "Solved: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          done < issues.txt
+
+  report:
+    needs: [plan, test, windows, publish]
+    if: failure() && needs.plan.outputs.wrong_input != 'true'
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: One issue with what failed
+        run: |
+          {
+            echo "A step failed, so that release was not made. What is already published is not affected."
+            echo
+            echo "Run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+            echo "Copy this whole issue to whoever fixes it. The steps are in AGENTS.md on the branch lmb, \"When a run fails\"."
+            gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/attempts/$GITHUB_RUN_ATTEMPT/jobs?per_page=100" \
+              --jq '.jobs[] | select(.conclusion == "failure") | "\(.id)\t\(.name)\t\([.steps[] | select(.conclusion == "failure") | .name] | join(", "))"' > failed.txt || true
+            while IFS=$'\t' read -r id name step; do
+              echo; echo "### $name: $step"; echo
+              # Without timestamps and colours, up to the error: the clean-up steps after it say nothing.
+              gh api "repos/$GITHUB_REPOSITORY/actions/jobs/$id/logs" 2>/dev/null | sed -E 's/^\xEF?\xBB?\xBF?[0-9TZ:.-]+ //; s/\x1b\[[0-9;]*m//g' \
+                | awk '/^##\[error\]/ { last = NR } { line[NR] = substr($0, 1, 400) } END { if (!last) last = NR; for (i = 1; i <= last; i++) print line[i] }' \
+                | sed 's/```/` ` `/g' > log.txt || true
+              [ -s log.txt ] || echo "(log not available)" > log.txt
+              # A compiler's first errors are the real ones, and often far above the end of the log.
+              grep -nE -A 12 '^ *(error(\[[A-Z0-9]+\])?:|not ok |---- .* stdout)' log.txt | head -80 > first.txt || true
+              if [ -s first.txt ]; then echo "First errors:"; echo; echo '```'; cat first.txt; echo '```'; echo; fi
+              echo "End of the log:"; echo; echo '```'; tail -60 log.txt; echo '```'
+            done < failed.txt
+          } > body.md
+          head -c 60000 body.md > issue.md
+          title="Amer LARP workflow failed"
+          open=$(gh issue list --repo "$GITHUB_REPOSITORY" --state open --limit 100 --json number,title --jq "[.[] | select(.title == \"$title\")][0].number // empty")
+          if [ -z "$open" ]; then gh issue create --repo "$GITHUB_REPOSITORY" --title "$title" --body-file issue.md
+          else gh issue comment "$open" --repo "$GITHUB_REPOSITORY" --body-file issue.md; fi

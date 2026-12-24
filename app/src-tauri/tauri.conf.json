@@ -1,0 +1,25 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Amer LARP",
+  "version": "0.8.1",
+  "identifier": "app.zuancrisp.amer-larp",
+  "build": { "frontendDist": "ui" },
+  "app": {
+    "withGlobalTauri": true,
+    "windows": [{
+      "label": "main",
+      "create": false,
+      "title": "Amer LARP",
+      "decorations": false,
+      "width": 1280,
+      "height": 800,
+      "minWidth": 1024,
+      "minHeight": 640,
+      "backgroundColor": "#090714"
+    }],
+    "security": {
+      "csp": "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; connect-src ipc: http://ipc.localhost"
+    }
+  },
+  "bundle": { "active": false, "icon": ["icons/icon.ico"] }
+}
