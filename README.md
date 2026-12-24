@@ -4,6 +4,11 @@
 
 **Maintainer: [ZuanCrisp](https://github.com/ZuanCrisp)**
 
+> [!NOTE]
+> **Archived.** Amer on VODKA is complete at [v0.9.2](https://github.com/ZuanCrisp/Amer-Launcher/releases/tag/v0.9.2) and no longer follows
+> new VODKA releases. Its releases stay available. The current edition is
+> [Amer LARP](https://github.com/ZuanCrisp/Amer-Launcher/tree/lmb), for larp-more-better.
+
 Amer is a rebranded build of **[VODKA](https://git.gtahub.st/skuza/vodka)** by skuza
 (a Windows D3D12 Xbox Series compatibility layer and desktop launcher), with GTA VI Discord Rich Presence and the
 Kerosene trainer built in, and on Windows TrueKeys (native keyboard and mouse) and VI Emotes (emote wheel).
