@@ -11,8 +11,9 @@ Branch `lmb`. **Amer on VODKA is the branch `vodka`**, stopped at v0.9.2, with i
 ## Rules
 
 1. **Never change what the runner does.** Everything in `bin/` goes into the package byte for byte; `package.py` checks it.
-2. **Never disturb Amer on VODKA.** Do not touch the branch `vodka` or its releases. Our tags are `larp-v0.8.1`, never `v0.8.1`, and our
-   releases are never "Latest": launchers of Amer on VODKA look there for their update.
+2. **Never disturb Amer on VODKA.** Do not touch the branch `vodka` or its releases. Our tags are `larp-v0.8.1`, never `v0.8.1`: that
+   one is theirs. Our newest stable release is "Latest" (the maintainer's choice, 2026-12-24). Launchers of Amer on VODKA look there for updates, so
+   their check now ends with "Expected a stable release"; with **Pre-releases** ticked it still finds v0.9.2. They never install our files.
 3. **LMB's launcher code is used, not copied by hand.** It comes from LMB's source at each build. Do not fork its behaviour here.
 4. **Add-ons are official and unmodified**, pinned by SHA-256 in `addons/*/pin.json`, and off by default. VI Emotes contains other people's
    music and animations: ship only its pin.

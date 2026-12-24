@@ -106,7 +106,7 @@ def plan(args):
     published = Path(args.published).read_text().split()
     _, releases = anywhere("larp-more-better's releases", lambda host: [r for page in (1, 2) for r in api(host, f"releases?limit=50&per_page=50&page={page}")])
     build, newest = choose(releases, args.tag, args.rebuild, published)
-    out = {"newest": newest, "matrix": [{"tag": t, "pre": "-" in t} for t in build]}
+    out = {"newest": newest, "matrix": [{"tag": t, "pre": "-" in t, "latest": t == newest} for t in build]}
     print(json.dumps(out))
 
 

@@ -26,8 +26,6 @@ for tag in "$@"; do
   check "bin/ is larp-more-better's own" diff -r -x SHA256SUMS.txt official/bin w/bin
   check "updates come from $repo" grep -aqF "api.github.com/repos/$repo/releases" w/Amer-LARP.exe
   check "no other launcher inside" test ! -e w/larp-launcher.exe
-  latest=$(curl -fsSLI -o /dev/null -w '%{url_effective}' "https://github.com/$repo/releases/latest")
-  check "Latest is still Amer on VODKA (${latest##*/})" test "${latest##*/}" = "$(echo "${latest##*/}" | grep -v '^larp-')"
   cd "$work"; rm -rf "$d"
 done
 [ $bad = 0 ] && echo "All good." || { echo "Something is wrong."; exit 1; }

@@ -9,8 +9,7 @@ name: Amer LARP
 #             A published release is never replaced, unless "rebuild" is ticked together with its tag.
 # 2. test     Puts app/ into larp-more-better's source (scripts/larp/prepare.py) and runs Amer's tests.
 #    windows  Does the same and builds it, packs it with the official files (scripts/larp/package.py), and starts it.
-# 3. publish  The release "Amer LARP v0.8.1", tag larp-v0.8.1. Never "Latest": that one belongs to Amer on VODKA, whose
-#             launchers look there for their update.
+# 3. publish  The release "Amer LARP v0.8.1", tag larp-v0.8.1. The newest stable one is "Latest".
 # 4. finish   Closes the failure issue. report: on a failure, one issue with the first errors and the end of the log.
 #
 # Amer on VODKA is another workflow on another branch (vodka). Nothing here touches its releases.
@@ -247,6 +246,7 @@ jobs:
       GH_TOKEN: ${{ github.token }}
       TAG: larp-${{ matrix.tag }}
       PRE: ${{ matrix.pre }}
+      LATEST: ${{ matrix.latest }}
     steps:
       - uses: actions/download-artifact@v4
         with:
@@ -264,14 +264,11 @@ jobs:
             [ "${{ inputs.rebuild }}" = "true" ] || { echo "::error::$TAG is already published; it is not replaced"; exit 1; }
             gh release upload "$TAG" SHA256SUMS.txt $assets --repo "$GITHUB_REPOSITORY" --clobber
             # The notes, with the new build number, come after the files: a launcher never sees half a release.
-            gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --title "$title" --notes-file notes.md --latest=false --prerelease="$PRE"
+            gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --title "$title" --notes-file notes.md --latest="$LATEST" --prerelease="$PRE"
           else
             gh release create "$TAG" SHA256SUMS.txt $assets --repo "$GITHUB_REPOSITORY" --target "${{ needs.plan.outputs.sha }}" \
-              --title "$title" --notes-file notes.md --latest=false --prerelease="$PRE"
+              --title "$title" --notes-file notes.md --latest="$LATEST" --prerelease="$PRE"
           fi
-          # Launchers of Amer on VODKA read "Latest". It must still be theirs.
-          latest=$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)
-          case "$latest" in larp-*) echo "::error::$latest became Latest; mark the newest Amer (VODKA) release as latest again"; exit 1 ;; esac
           echo "- ✅ [$title]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/tag/$TAG)" >> "$GITHUB_STEP_SUMMARY"
 
   finish:
