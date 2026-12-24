@@ -6,7 +6,7 @@ do not apply here.
 
 ## What this is
 
-Amer is [ZuanCrisp](https://github.com/ZuanCrisp)'s rebrand of [VODKA](https://git.vodka.build/skuza/vodka) by skuza
+Amer is [ZuanCrisp](https://github.com/ZuanCrisp)'s rebrand of [VODKA](https://git.gtahub.st/skuza/vodka) by skuza
 (GPL-3.0: a Windows D3D12 compatibility layer plus a Tauri launcher). It was called Arak Bali until 2026-12-22.
 The game runs exactly as with VODKA. Amer rebuilds only the **launcher** and adds optional, official add-ons.
 
@@ -131,7 +131,7 @@ bash scripts/amer/dev.sh save <tag> /tmp/<tag>
   Settings → Launcher → Folders → VODKA core.
 - `Amer.exe` is not signed, so SmartScreen says "Unknown publisher".
 - The F9 overlay cannot show watts or temperatures: it would need new code in `vodka.exe` (rule 1).
-- VODKA moved from GitHub to git.vodka.build (Forgejo) in December 2026; `VODKA_HOST` and `VODKA_REPO` in the workflow say
+- VODKA moved from GitHub to git.gtahub.st (Forgejo) in December 2026; `VODKA_HOST` and `VODKA_REPO` in the workflow say
   where. Never send a GitHub token there. Amer's own updater still asks only `ZuanCrisp/Amer-Launcher` on GitHub: leave
   out VODKA's `Source::Vodka` and CDN code when porting `updater.rs` and `updater/history.rs`.
 - Rich Presence stays at v1.1.1: v1.2.0 has no `gta6_rpc.exe`, and installed launchers would drop its new files on Update.

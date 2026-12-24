@@ -2,7 +2,7 @@
 
   python prepare.py --tag v0.7.7 --kind windows|linux --repo <amer checkout> --work <dir>
 
-1. Clone VODKA (git.vodka.build/skuza/vodka) at the tag into <work>/upstream, apply
+1. Clone VODKA (git.gtahub.st/skuza/vodka) at the tag into <work>/upstream, apply
    patches/<tag>.patch (without tauri.conf.json) and brand tauri.conf.json.
 2. Download the official VODKA package for the platform and its SHA256SUMS.txt,
    check the hash and unpack it into <work>/stage (Windows ZIP) or keep the tarball (Linux).
@@ -37,7 +37,7 @@ import zipfile
 from pathlib import Path
 
 # The workflow sets both; the defaults are for running this by hand.
-UPSTREAM = f"{os.environ.get('VODKA_HOST') or 'https://git.vodka.build'}/{os.environ.get('VODKA_REPO') or 'skuza/vodka'}"
+UPSTREAM = f"{os.environ.get('VODKA_HOST') or 'https://git.gtahub.st'}/{os.environ.get('VODKA_REPO') or 'skuza/vodka'}"
 OFFICIAL = {"windows": "vodka-win64.zip", "linux": "vodka-linux-x86_64.tar.gz"}
 
 

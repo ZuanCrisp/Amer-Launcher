@@ -9,7 +9,7 @@
 set -euo pipefail
 
 new="$1"; patches="$(cd "$2" && pwd)"; work="$3"
-upstream_url="${VODKA_HOST:-https://git.vodka.build}/${VODKA_REPO:-skuza/vodka}.git"
+upstream_url="${VODKA_HOST:-https://git.gtahub.st}/${VODKA_REPO:-skuza/vodka}.git"
 [[ "$new" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$ ]] || { echo "bad tag $new" >&2; exit 1; }
 
 # Newest existing patch older than the new tag.

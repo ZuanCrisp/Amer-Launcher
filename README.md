@@ -4,7 +4,7 @@
 
 **Maintainer: [ZuanCrisp](https://github.com/ZuanCrisp)**
 
-Amer is a rebranded build of **[VODKA](https://git.vodka.build/skuza/vodka)** by skuza
+Amer is a rebranded build of **[VODKA](https://git.gtahub.st/skuza/vodka)** by skuza
 (a Windows D3D12 Xbox Series compatibility layer and desktop launcher), with GTA VI Discord Rich Presence and the
 Kerosene trainer built in, and on Windows TrueKeys (native keyboard and mouse) and VI Emotes (emote wheel).
 **The game runs exactly as with VODKA**: `vodka.exe` and `shader-replace` are the official files of the
@@ -30,7 +30,7 @@ skuza: [☕ Ko-fi](https://ko-fi.com/skuza) · [💬 VODKA on Fluxer](https://fl
 | Launcher | `vodka-launcher.exe` | `Amer.exe` (Linux: `amer-launcher`), new name and icon |
 | Runtime (`vodka.exe`, `shader-replace`) | official | **the same official files**; only the F9 overlay shows AMER and the wine glass logo |
 | Logo and themes | VODKA "V", 6 themes | Amer wine glass, black and maroon by default, 9 themes (VODKA 0.8's six plus Zinc, Chalk and Ink from 0.7) |
-| Updates | git.vodka.build + mirrors | this repository, so the launcher always matches the bundled runtime |
+| Updates | git.gtahub.st + mirrors | this repository, so the launcher always matches the bundled runtime |
 | Data folder (saves, `settings.ini`, shader cache, launcher settings) | `%APPDATA%\app.skuza.vodka` | **the same folder**: switching from VODKA keeps everything |
 | Discord Rich Presence | – | **Settings → Game → General → Discord Rich Presence (GTA VI)** |
 | Trainer / mod menu | – | **Settings → Game → General → Kerosene trainer (mod menu)**, F4 in game |
@@ -115,7 +115,7 @@ workflow. Leave both fields as they are to bring everything up to date. A run wi
 | --- | --- |
 | [ZuanCrisp](https://github.com/ZuanCrisp) | Maintainer: Amer concept, branding and releases |
 | Claude (Anthropic) | Launcher patches, release and auto-update workflows |
-| [skuza](https://git.vodka.build/skuza/vodka) and VODKA contributors | VODKA: the runtime and launcher Amer is built on, and all of the work that makes the game run |
+| [skuza](https://git.gtahub.st/skuza/vodka) and VODKA contributors | VODKA: the runtime and launcher Amer is built on, and all of the work that makes the game run |
 | [michaelpopi1](https://github.com/michaelpopi1/GTA-VI-Rich-Presence) | GTA VI Discord Rich Presence |
 | [ACDevkit and the Kerosene contributors](https://github.com/ACDevkit/Kerosene) | Kerosene trainer (built on [ViceHook](https://github.com/0x000NULL/vicehook)) |
 | [FiveNine](https://github.com/FiveNine/truekeys) and ClearW0lf | TrueKeys native keyboard and mouse, and its bindings editor |

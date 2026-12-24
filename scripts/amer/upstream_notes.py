@@ -27,7 +27,7 @@ def main() -> int:
     title = f"Amer {a.tag}"
     # VODKA's own server, not GitHub: never send a GitHub token there.
     headers = {"Accept": "application/json", "User-Agent": "amer-ci"}
-    host = os.environ.get("VODKA_HOST") or "https://git.vodka.build"
+    host = os.environ.get("VODKA_HOST") or "https://git.gtahub.st"
     repo = os.environ.get("VODKA_REPO") or "skuza/vodka"
     url = f"{host}/api/v1/repos/{repo}/releases/tags/{a.tag}"
     try:

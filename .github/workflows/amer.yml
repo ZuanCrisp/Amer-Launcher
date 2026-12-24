@@ -3,7 +3,7 @@ name: Amer
 # The only workflow. It runs by hand only: Actions -> Amer -> Run workflow.
 # Leave both fields as they are and it brings everything up to date; when nothing is new it builds nothing.
 #
-# 1. plan     Which VODKA releases (git.vodka.build/skuza/vodka) to build: every stable one from v0.8.0 on, and the newest
+# 1. plan     Which VODKA releases (git.gtahub.st/skuza/vodka) to build: every stable one from v0.8.0 on, and the newest
 #             pre-release while it is ahead of the newest stable one. Add-ons move to their newest official release
 #             (scripts/amer/update-pins.sh). A new VODKA release gets the newest patches/<tag>.patch ported to it
 #             (scripts/amer/port-patch.sh: three-way merge + UI tests). Both are committed to main.
@@ -34,7 +34,7 @@ on:
 # Where VODKA lives (a Forgejo server). The scripts in scripts/amer read these two, too.
 # If VODKA moves again, this is the only place in the workflow to change.
 env:
-  VODKA_HOST: https://git.vodka.build
+  VODKA_HOST: https://git.gtahub.st
   VODKA_REPO: skuza/vodka
 
 permissions:

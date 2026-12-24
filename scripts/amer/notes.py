@@ -20,7 +20,7 @@ def main() -> int:
     upstream = m.group(0).strip() if m else f"See the upstream {a.tag} release."
     notes = f"""# Amer {a.tag}
 
-Based on the official VODKA {a.tag} release by skuza ([skuza/vodka](https://git.vodka.build/skuza/vodka/releases/tag/{a.tag})).
+Based on the official VODKA {a.tag} release by skuza ([skuza/vodka](https://git.gtahub.st/skuza/vodka/releases/tag/{a.tag})).
 `vodka.exe` and `shader-replace` are the official files; the only change in `vodka.exe` is the F9 overlay's title and logo (VODKA → AMER, V → the Amer wine glass; data only, no code). The launcher is rebuilt.
 Maintained by [ZuanCrisp](https://github.com/ZuanCrisp). Not made or supported by skuza; please support VODKA: [Ko-fi](https://ko-fi.com/skuza) · [Fluxer](https://fluxer.gg/KWtkSeP9).
 
