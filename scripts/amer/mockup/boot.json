@@ -45,9 +45,58 @@
   "messages": []
  },
  "firstRun": false,
- "appVersion": "0.9.0",
+ "appVersion": "0.9.2",
  "systemLanguage": null,
  "config": {
+  "activeProfile": "Default",
+  "language": "auto",
+  "launch": {
+   "allowTearing": true,
+   "asyncCompute": true,
+   "autoMinimize": true,
+   "autoRuntimes": true,
+   "cardBudget": null,
+   "console": "series-s",
+   "disableNativeMods": false,
+   "discordRpc": false,
+   "dlssInt8": "off",
+   "dlssPreset": "default",
+   "dsHaptics": true,
+   "dsInput": "auto",
+   "dsLightbar": "dynamic",
+   "dsTriggerStrength": "strong",
+   "dsTriggers": true,
+   "dstorageCacheGb": null,
+   "gameDisplay": "last",
+   "gameDisplayName": "",
+   "gameLanguage": "auto",
+   "gpuCrashAuto": true,
+   "gpuCrashDiagnostics": false,
+   "hidePipelineBanner": false,
+   "keptMipsMb": null,
+   "keroseneTrainer": false,
+   "lazyPipelines": false,
+   "mfgUnlocker": "",
+   "mipBias": null,
+   "noLetterbox": false,
+   "prepareMode": "full",
+   "rainFix": false,
+   "resolution": "default",
+   "rrPreset": "auto",
+   "rt": "hardware",
+   "skipIntro": true,
+   "steadierSound": false,
+   "streamBudget": null,
+   "subrenderWorkers": 0,
+   "trueKeys": false,
+   "ultimateEdition": false,
+   "ultrawide": false,
+   "useMfgUnlocker": true,
+   "viEmotes": false,
+   "viceCityPack": false,
+   "vsync": false,
+   "weatherFix": false
+  },
   "linux": null,
   "paths": {
    "gameDir": "D:\\Games\\GTA VI",
@@ -58,95 +107,62 @@
    "shaderReplace": "",
    "modsDir": ""
   },
-  "launch": {
-   "console": "series-s",
-   "resolution": "default",
-   "skipIntro": true,
-   "streamBudget": null,
-   "cardBudget": null,
-   "keptMipsMb": null,
-   "ultimateEdition": false,
-   "viceCityPack": false,
-   "dlssPreset": "default",
-   "dlssInt8": "off",
-   "rt": "hardware",
-   "mipBias": null,
-   "subrenderWorkers": 0,
-   "lazyPipelines": false,
-   "prepareMode": "full",
-   "perfOverlay": false,
-   "hidePipelineBanner": false,
-   "autoMinimize": true,
-   "autoRuntimes": true,
-   "gameLanguage": "auto",
-   "ultrawide": false,
-   "disableNativeMods": false,
-   "allowTearing": true,
-   "vsync": false,
-   "asyncCompute": true,
-   "weatherFix": false,
-   "rainFix": false,
-   "gpuCrashDiagnostics": false,
-   "dsInput": "auto",
-   "dsTriggers": true,
-   "dsTriggerStrength": "strong",
-   "dsLightbar": "dynamic",
-   "dsHaptics": true,
-   "dstorageCacheGb": null,
-   "useMfgUnlocker": true,
-   "mfgUnlocker": "",
-   "discordRpc": false,
-   "keroseneTrainer": false
-  },
-  "activeProfile": "Default",
+  "prereleases": false,
   "profiles": {},
+  "rainFixDefaultV090": true,
+  "rememberWindowState": true,
   "theme": {
    "preset": "ember",
    "colors": {}
-  },
-  "language": "auto",
-  "rememberWindowState": true
+  }
  },
  "configPath": "C:\\Users\\Player\\AppData\\Local\\Amer\\launcher-config.json",
  "defaultLaunch": {
-  "console": "series-s",
-  "resolution": "default",
-  "skipIntro": true,
-  "streamBudget": null,
-  "cardBudget": null,
-  "keptMipsMb": null,
-  "ultimateEdition": false,
-  "viceCityPack": false,
-  "dlssPreset": "default",
-  "dlssInt8": "off",
-  "rt": "hardware",
-  "mipBias": null,
-  "subrenderWorkers": 0,
-  "lazyPipelines": false,
-  "prepareMode": "full",
-  "perfOverlay": false,
-  "hidePipelineBanner": false,
+  "allowTearing": true,
+  "asyncCompute": true,
   "autoMinimize": true,
   "autoRuntimes": true,
-  "gameLanguage": "auto",
-  "ultrawide": false,
+  "cardBudget": null,
+  "console": "series-s",
   "disableNativeMods": false,
-  "allowTearing": true,
-  "vsync": false,
-  "asyncCompute": true,
-  "weatherFix": false,
-  "rainFix": false,
-  "gpuCrashDiagnostics": false,
-  "dsInput": "auto",
-  "dsTriggers": true,
-  "dsTriggerStrength": "strong",
-  "dsLightbar": "dynamic",
-  "dsHaptics": true,
-  "dstorageCacheGb": null,
-  "useMfgUnlocker": true,
-  "mfgUnlocker": "",
   "discordRpc": false,
-  "keroseneTrainer": false
+  "dlssInt8": "off",
+  "dlssPreset": "default",
+  "dsHaptics": true,
+  "dsInput": "auto",
+  "dsLightbar": "dynamic",
+  "dsTriggerStrength": "strong",
+  "dsTriggers": true,
+  "dstorageCacheGb": null,
+  "gameDisplay": "last",
+  "gameDisplayName": "",
+  "gameLanguage": "auto",
+  "gpuCrashAuto": true,
+  "gpuCrashDiagnostics": false,
+  "hidePipelineBanner": false,
+  "keptMipsMb": null,
+  "keroseneTrainer": false,
+  "lazyPipelines": false,
+  "mfgUnlocker": "",
+  "mipBias": null,
+  "noLetterbox": false,
+  "prepareMode": "full",
+  "rainFix": true,
+  "resolution": "default",
+  "rrPreset": "auto",
+  "rt": "hardware",
+  "skipIntro": true,
+  "steadierSound": false,
+  "streamBudget": null,
+  "subrenderWorkers": 0,
+  "trueKeys": false,
+  "ultimateEdition": false,
+  "ultrawide": false,
+  "useMfgUnlocker": true,
+  "viEmotes": false,
+  "viceCityPack": false,
+  "vsync": false,
+  "weatherFix": false
  },
  "singleKeyActions": [
   "Headlights",
@@ -158,59 +174,74 @@
   "Handbrake",
   "AircraftYawLeft",
   "AircraftYawRight",
+  "AircraftFire",
   "AircraftGear",
   "RightStickMouse"
  ],
  "definitions": [
   {
-   "key": "resolution",
-   "label": "Resolution",
-   "description": "Output size the title renders at: its window, its back buffers and the targets sized from the output (the render size is a part of it).",
+   "advanced": false,
    "choices": [
+    "5120x2160",
+    "5120x1440",
     "3840x2400",
     "3840x2160",
+    "3840x1600",
+    "3840x1080",
     "3440x1440",
+    "2880x1920",
+    "2880x1800",
     "2560x1600",
     "2560x1440",
+    "2560x1080",
+    "2160x1440",
     "1920x1200",
     "1920x1080",
     "1680x1050",
     "1664x936",
+    "1600x1200",
+    "1600x900",
+    "1440x1080",
+    "1440x900",
+    "1280x960",
     "1280x800",
     "1280x720"
    ],
    "defaultDetail": null,
-   "advanced": false,
+   "description": "Output size the title renders at: its window, its back buffers and the targets sized from the output (the render size is a part of it).",
+   "inProfiles": true,
+   "key": "resolution",
+   "label": "Resolution",
    "launchOnly": true
   },
   {
-   "key": "display_mode",
-   "label": "Window mode",
-   "description": "Borderless: fills the whole monitor with Direct Flip and instant Alt+Tab (default). Windowed: standard movable window with a frame. Alt+Enter toggles while playing.",
+   "advanced": false,
    "choices": [
     "borderless",
     "windowed"
    ],
    "defaultDetail": "borderless",
-   "advanced": false,
+   "description": "Borderless: fills the whole monitor with Direct Flip and instant Alt+Tab (default). Windowed: standard movable window with a frame. Alt+Enter toggles while playing.",
+   "inProfiles": true,
+   "key": "display_mode",
+   "label": "Window mode",
    "launchOnly": false
   },
   {
-   "key": "hdr",
-   "label": "HDR10",
-   "description": "HDR10 output (BT.2020 PQ). Requires Windows HDR turned on for your display; falls back cleanly to SDR otherwise.",
+   "advanced": false,
    "choices": [
     "off",
     "on"
    ],
    "defaultDetail": "off",
-   "advanced": false,
+   "description": "HDR10 output (BT.2020 PQ). Requires Windows HDR turned on for your display; falls back cleanly to SDR otherwise.",
+   "inProfiles": true,
+   "key": "hdr",
+   "label": "HDR10",
    "launchOnly": false
   },
   {
-   "key": "hdr_peak_brightness",
-   "label": "HDR peak brightness",
-   "description": "Brightest highlights in HDR, in nits. Set it to your display's peak brightness. The game's default is 1000.",
+   "advanced": false,
    "choices": [
     "400",
     "500",
@@ -234,13 +265,46 @@
     "4000"
    ],
    "defaultDetail": null,
-   "advanced": false,
+   "description": "Brightest highlights in HDR, in nits. Set it to your display's peak brightness. The game's default is 1000.",
+   "inProfiles": true,
+   "key": "hdr_peak_brightness",
+   "label": "HDR peak brightness",
    "launchOnly": false
   },
   {
+   "advanced": false,
+   "choices": [
+    "0",
+    "5",
+    "10",
+    "15",
+    "20",
+    "25",
+    "30",
+    "35",
+    "40",
+    "45",
+    "50",
+    "55",
+    "60",
+    "65",
+    "70",
+    "75",
+    "80",
+    "85",
+    "90",
+    "95",
+    "100"
+   ],
+   "defaultDetail": null,
+   "description": "How dark the shadows get in HDR. Lower gives deeper blacks. The game's default is 50.",
+   "inProfiles": true,
    "key": "hdr_black_level",
    "label": "HDR black level",
-   "description": "How dark the shadows get in HDR. Lower gives deeper blacks. The game's default is 50.",
+   "launchOnly": false
+  },
+  {
+   "advanced": false,
    "choices": [
     "0",
     "5",
@@ -265,44 +329,14 @@
     "100"
    ],
    "defaultDetail": null,
-   "advanced": false,
-   "launchOnly": false
-  },
-  {
+   "description": "Overall brightness of the picture in HDR. Highlights stay under the peak brightness. The game's default is 50.",
+   "inProfiles": true,
    "key": "hdr_brightness",
    "label": "HDR brightness",
-   "description": "Overall brightness of the picture in HDR. Highlights stay under the peak brightness. The game's default is 50.",
-   "choices": [
-    "0",
-    "5",
-    "10",
-    "15",
-    "20",
-    "25",
-    "30",
-    "35",
-    "40",
-    "45",
-    "50",
-    "55",
-    "60",
-    "65",
-    "70",
-    "75",
-    "80",
-    "85",
-    "90",
-    "95",
-    "100"
-   ],
-   "defaultDetail": null,
-   "advanced": false,
    "launchOnly": false
   },
   {
-   "key": "hdr_paper_white",
-   "label": "HDR HUD brightness",
-   "description": "Brightness of the HUD, the game's menus and the F9 and F10 overlays in HDR, in nits. The default is 150.",
+   "advanced": false,
    "choices": [
     "80",
     "100",
@@ -316,13 +350,14 @@
     "500"
    ],
    "defaultDetail": "150",
-   "advanced": false,
+   "description": "Brightness of the HUD, the game's menus and the performance and settings overlays in HDR, in nits. The default is 150.",
+   "inProfiles": true,
+   "key": "hdr_paper_white",
+   "label": "HDR HUD brightness",
    "launchOnly": false
   },
   {
-   "key": "frame_rate",
-   "label": "Frame-rate cap",
-   "description": "Frames a second the title aims for: the frame interval it asks for and the least step of its game clock.",
+   "advanced": false,
    "choices": [
     "20",
     "30",
@@ -331,13 +366,27 @@
     "120"
    ],
    "defaultDetail": null,
-   "advanced": false,
+   "description": "Frames a second the title aims for: the frame interval it asks for and the least step of its game clock.",
+   "inProfiles": true,
+   "key": "frame_rate",
+   "label": "Frame-rate cap",
    "launchOnly": false
   },
   {
-   "key": "upscaler",
-   "label": "Upscaler",
-   "description": "Game Default (TAAU) uses the game's upscaler. At 1920x1080 it renders at 1280x720. Select DLSS, FSR or XeSS to change the render scale.",
+   "advanced": false,
+   "choices": [
+    "off",
+    "on"
+   ],
+   "defaultDetail": "on",
+   "description": "Keeps frames evenly spaced when the game runs below the frame rate limit. May add a little input delay.",
+   "inProfiles": true,
+   "key": "frame_pacing",
+   "label": "Smooth frame pacing",
+   "launchOnly": false
+  },
+  {
+   "advanced": false,
    "choices": [
     "off",
     "dlss",
@@ -345,13 +394,14 @@
     "xess"
    ],
    "defaultDetail": "DLSS where the card has it, else FSR",
-   "advanced": false,
+   "description": "Game Default (TAAU) uses the game's upscaler. At 1920x1080 it renders at 1280x720. Select DLSS, FSR or XeSS to change the render scale.",
+   "inProfiles": true,
+   "key": "upscaler",
+   "label": "Upscaler",
    "launchOnly": false
   },
   {
-   "key": "upscaler_mode",
-   "label": "Upscaler mode",
-   "description": "Series S defaults to Quality (1280x720 at 1920x1080), Series X to Performance. Native DLAA on Series S is experimental up to 2560x1440.",
+   "advanced": false,
    "choices": [
     "native",
     "ultra quality",
@@ -361,13 +411,14 @@
     "ultra performance"
    ],
    "defaultDetail": null,
-   "advanced": false,
+   "description": "Series S defaults to Quality (1280x720 at 1920x1080), Series X to Performance. Native DLAA on Series S is experimental up to 2560x1440.",
+   "inProfiles": true,
+   "key": "upscaler_mode",
+   "label": "Upscaler mode",
    "launchOnly": false
   },
   {
-   "key": "upscaler_sharpening",
-   "label": "Upscaler sharpening",
-   "description": "Sharpening strength for the upscaled picture (off to 1.0): RCAS or NIS with DLSS and FSR, CAS with DLSS only.",
+   "advanced": false,
    "choices": [
     "off",
     "0.1",
@@ -382,50 +433,67 @@
     "1"
    ],
    "defaultDetail": "0.2",
-   "advanced": false,
+   "description": "Sharpening strength for the upscaled picture (off to 1.0): RCAS or NIS with DLSS and FSR, CAS with DLSS only.",
+   "inProfiles": true,
+   "key": "upscaler_sharpening",
+   "label": "Upscaler sharpening",
    "launchOnly": false
   },
   {
-   "key": "upscaler_sharpener",
-   "label": "Sharpening filter",
-   "description": "RCAS (default) or NIS with DLSS and FSR. CAS requires DLSS. Switches live.",
+   "advanced": false,
    "choices": [
     "rcas",
     "cas",
     "nis"
    ],
    "defaultDetail": "rcas",
-   "advanced": false,
+   "description": "RCAS (default) or NIS with DLSS and FSR. CAS requires DLSS. Switches live.",
+   "inProfiles": true,
+   "key": "upscaler_sharpener",
+   "label": "Sharpening filter",
    "launchOnly": false
   },
   {
+   "advanced": false,
+   "choices": [
+    "off",
+    "on"
+   ],
+   "defaultDetail": "off",
+   "description": "Use DLSS to denoise ray-traced reflections and shadows. Requires nvngx_dlssd.dll. The title's spatial filters are configured at startup.",
+   "inProfiles": true,
    "key": "ray_reconstruction",
    "label": "Ray Reconstruction",
-   "description": "Use DLSS to denoise ray-traced reflections and shadows. Requires nvngx_dlssd.dll. The title's spatial filters are configured at startup.",
+   "launchOnly": false
+  },
+  {
+   "advanced": false,
    "choices": [
     "off",
     "on"
    ],
    "defaultDetail": "off",
-   "advanced": false,
+   "description": "Sharper, fuller reflections: the title hands them on unfiltered and Ray Reconstruction cleans them. Costs GPU time. Needs DLSS with ray_reconstruction on at the start; both stay on while they run.",
+   "inProfiles": true,
+   "key": "raw_reflections",
+   "label": "Raw reflections",
    "launchOnly": false
   },
   {
+   "advanced": false,
+   "choices": [
+    "off",
+    "on"
+   ],
+   "defaultDetail": "off",
+   "description": "Off by default. Native Windows + upscaler. Get Runtimes in System. RTX 50 uses NVIDIA-signed NGX. RTX 20/30/40 uses hash-pinned openNR.",
+   "inProfiles": true,
    "key": "neural_rendering",
    "label": "Neural Rendering (DLSS 5)",
-   "description": "Off by default. Native Windows + upscaler. Get Runtimes in System. RTX 50 uses NVIDIA-signed NGX. RTX 20/30/40 uses hash-pinned openNR.",
-   "choices": [
-    "off",
-    "on"
-   ],
-   "defaultDetail": "off",
-   "advanced": false,
    "launchOnly": false
   },
   {
-   "key": "neural_rendering_scale",
-   "label": "Neural Rendering resolution",
-   "description": "Sets the model resolution. Lower settings reduce GPU work and fine detail. The display resolution stays the same.",
+   "advanced": false,
    "choices": [
     "100%",
     "75%",
@@ -433,13 +501,134 @@
     "25%"
    ],
    "defaultDetail": "100%",
-   "advanced": false,
+   "description": "Sets the model resolution. Lower settings reduce GPU work and fine detail. The display resolution stays the same.",
+   "inProfiles": true,
+   "key": "neural_rendering_scale",
+   "label": "Neural Rendering resolution",
    "launchOnly": false
   },
   {
-   "key": "frame_generation",
-   "label": "Frame generation",
-   "description": "Pictures generated between the title's frames: one, two or three to each (2x to 4x; FSR is 2x; XeSS is 2x on NVIDIA/AMD and up to 4x on Intel Arc). Needs DLSS, FSR or XeSS upscaling.",
+   "advanced": false,
+   "choices": [
+    "1x",
+    "2x",
+    "3x"
+   ],
+   "defaultDetail": "1x",
+   "description": "Extra passes cost GPU time and VRAM. Cards with 8 GB or low available memory run at 1x even when you choose 2x or 3x.",
+   "inProfiles": true,
+   "key": "neural_rendering_passes",
+   "label": "Neural Rendering passes",
+   "launchOnly": false
+  },
+  {
+   "advanced": false,
+   "choices": [
+    "natural",
+    "standard",
+    "cinematic"
+   ],
+   "defaultDetail": "natural",
+   "description": "Natural keeps the game's exposure and colours. Standard and cinematic add stronger contrast and shadow darkening.",
+   "inProfiles": true,
+   "key": "neural_rendering_style",
+   "label": "Neural Rendering style",
+   "launchOnly": false
+  },
+  {
+   "advanced": false,
+   "choices": [
+    "100%",
+    "80%",
+    "60%",
+    "40%",
+    "20%"
+   ],
+   "defaultDetail": "100%",
+   "description": "Blends the neural picture with the game's own picture in linear light. Lower values keep more of the original lighting.",
+   "inProfiles": true,
+   "key": "neural_rendering_strength",
+   "label": "Neural Rendering strength",
+   "launchOnly": false
+  },
+  {
+   "advanced": false,
+   "choices": [
+    "100%",
+    "75%",
+    "50%",
+    "25%",
+    "0%"
+   ],
+   "defaultDetail": "100%",
+   "description": "Fine surface detail and micro-contrast added by DLSS 5. Lower values reduce sharpening without lowering resolution.",
+   "inProfiles": true,
+   "key": "neural_rendering_detail",
+   "label": "Neural Rendering detail",
+   "launchOnly": false
+  },
+  {
+   "advanced": false,
+   "choices": [
+    "0%",
+    "25%",
+    "50%",
+    "75%",
+    "100%"
+   ],
+   "defaultDetail": "0%",
+   "description": "Local contrast and tone mapping strength applied by DLSS 5 (default 0%). Updates live without recreating the model.",
+   "inProfiles": true,
+   "key": "neural_rendering_local_tone",
+   "label": "Neural Rendering local tone",
+   "launchOnly": false
+  },
+  {
+   "advanced": false,
+   "choices": [
+    "auto",
+    "0%",
+    "25%",
+    "50%",
+    "75%",
+    "100%"
+   ],
+   "defaultDetail": "auto",
+   "description": "Detail strength on character skin: Auto follows the model default, or set 0% to 100% live without recreating the model.",
+   "inProfiles": true,
+   "key": "neural_rendering_skin_detail",
+   "label": "Neural Rendering skin detail",
+   "launchOnly": false
+  },
+  {
+   "advanced": false,
+   "choices": [
+    "off",
+    "on"
+   ],
+   "defaultDetail": "on",
+   "description": "Lets DLSS 5 automatically mask characters and foreground elements (default on). Updates live.",
+   "inProfiles": true,
+   "key": "neural_rendering_auto_mask",
+   "label": "Neural Rendering auto mask",
+   "launchOnly": false
+  },
+  {
+   "advanced": false,
+   "choices": [
+    "auto",
+    "A",
+    "B"
+   ],
+   "defaultDetail": "auto",
+   "description": "Model variant: Auto lets the driver choose, A is the main model, and B is the lighter, faster model.",
+   "inProfiles": true,
+   "key": "neural_rendering_preset",
+   "label": "Neural Rendering preset",
+   "launchOnly": false
+  },
+  {
+   "advanced": false,
    "choices": [
     "off",
     "2x",
@@ -447,51 +636,55 @@
     "4x"
    ],
    "defaultDetail": "off",
-   "advanced": false,
+   "description": "Pictures generated between the title's frames: one, two or three to each (2x to 4x; FSR is 2x; XeSS is 2x on NVIDIA/AMD and up to 4x on Intel Arc). Needs DLSS, FSR or XeSS upscaling.",
+   "inProfiles": true,
+   "key": "frame_generation",
+   "label": "Frame generation",
    "launchOnly": false
   },
   {
-   "key": "frame_generator",
-   "label": "Frame generator",
-   "description": "What generates the pictures between the title's frames: NVIDIA DLSS frame generation (Streamline; RTX 40/50 or MFG-Unlocker), AMD FSR (2x on any card), or Intel XeSS (2x on NVIDIA/AMD, 2x-4x on Intel Arc; libxess_fg.dll + libxell.dll in xess\\ beside vodka.exe; takes effect on restart).",
+   "advanced": false,
    "choices": [
     "dlss",
     "fsr",
     "xess"
    ],
    "defaultDetail": "DLSS where the card has it, else FSR",
-   "advanced": false,
+   "description": "What generates the pictures between the title's frames: NVIDIA DLSS frame generation (Streamline; RTX 40/50 or MFG-Unlocker), AMD FSR (2x on any card), or Intel XeSS (2x on NVIDIA/AMD, 2x-4x on Intel Arc; libxess_fg.dll + libxell.dll in xess\\ beside vodka.exe; takes effect on restart).",
+   "inProfiles": true,
+   "key": "frame_generator",
+   "label": "Frame generator",
    "launchOnly": false
   },
   {
-   "key": "reflex",
-   "label": "NVIDIA Reflex",
-   "description": "The driver starts each frame's game tick as late as the card can take the frame, so what the pad does shows sooner. Boost also holds the card at its highest clock. NVIDIA cards.",
+   "advanced": false,
    "choices": [
     "off",
     "on",
     "boost"
    ],
    "defaultDetail": "on",
-   "advanced": false,
+   "description": "The driver starts each frame's game tick as late as the card can take the frame, so what the pad does shows sooner. Boost also holds the card at its highest clock. NVIDIA cards.",
+   "inProfiles": true,
+   "key": "reflex",
+   "label": "NVIDIA Reflex",
    "launchOnly": false
   },
   {
-   "key": "frame_warp",
-   "label": "Reflex 2 Frame Warp",
-   "description": "Experimental. Warps the 3D view to your aim. RTX, nvngx_latewarp.dll and an upscaler. Alone or with DLSS FG, not FSR/XeSS FG. Off by default.",
+   "advanced": false,
    "choices": [
     "off",
     "on"
    ],
    "defaultDetail": "off",
-   "advanced": false,
+   "description": "Experimental. Warps the 3D view to your aim. RTX, nvngx_latewarp.dll and an upscaler. Alone or with DLSS FG, not FSR/XeSS FG. Off by default.",
+   "inProfiles": true,
+   "key": "frame_warp",
+   "label": "Reflex 2 Frame Warp",
    "launchOnly": false
   },
   {
-   "key": "frame_warp_reach",
-   "label": "Frame Warp reach",
-   "description": "Degrees Frame Warp may turn a frame (less in 3rd person, vehicles, low FPS). Above 1.9 leaves NGX's cleanest kernel: more edge smear.",
+   "advanced": false,
    "choices": [
     "1.0",
     "1.5",
@@ -501,50 +694,94 @@
     "4.0"
    ],
    "defaultDetail": "1.9",
-   "advanced": false,
+   "description": "Degrees Frame Warp may turn a frame (less in 3rd person, vehicles, low FPS). Above 1.9 leaves NGX's cleanest kernel: more edge smear.",
+   "inProfiles": true,
+   "key": "frame_warp_reach",
+   "label": "Frame Warp reach",
    "launchOnly": false
   },
   {
-   "key": "texture_detail",
-   "label": "Texture detail",
-   "description": "Streamed textures one or two levels coarser than the title asks for, at every distance: each level down takes about three quarters off the nearest textures' memory on the card. For a card whose memory fills (the VRAM row of the panel, F9).",
+   "advanced": false,
    "choices": [
     "full",
     "1 level down",
     "2 levels down"
    ],
    "defaultDetail": "full",
-   "advanced": false,
+   "description": "Streamed textures one or two levels coarser than the title asks for, at every distance: each level down takes about three quarters off the nearest textures' memory on the card. For a card whose memory fills (the VRAM row of the performance overlay).",
+   "inProfiles": true,
+   "key": "texture_detail",
+   "label": "Texture detail",
    "launchOnly": false
   },
   {
-   "key": "depth_of_field",
-   "label": "Depth of field",
-   "description": "Experimental. Off: no depth-of-field blur, everything stays in focus.",
+   "advanced": false,
+   "choices": [
+    "sharp",
+    "soft",
+    "off"
+   ],
+   "defaultDetail": "sharp",
+   "description": "Sharp keeps fine texture detail when upscaling, as the title asks. Soft is one level softer, for grating or fabric that shimmers. Off looks blurry.",
+   "inProfiles": true,
+   "key": "texture_sharpness",
+   "label": "Texture sharpness",
+   "launchOnly": false
+  },
+  {
+   "advanced": false,
    "choices": [
     "off",
     "on"
    ],
    "defaultDetail": "on",
-   "advanced": false,
+   "description": "Keeps roads, floors and walls sharp when seen at a low angle. Off uses the title's own, lower levels. A change prepares some pipelines again.",
+   "inProfiles": true,
+   "key": "anisotropic_filtering",
+   "label": "16x anisotropic filtering",
    "launchOnly": false
   },
   {
-   "key": "first_person",
-   "label": "First-person view",
-   "description": "Switches to the character's view on foot and while driving. F7 also toggles it. Game build 1.0.2.1 only.",
+   "advanced": false,
    "choices": [
     "off",
     "on"
    ],
    "defaultDetail": "off",
-   "advanced": false,
+   "description": "Traces ray-traced reflections at full detail at every quality level, as the title's Ultra does. Costs GPU time.",
+   "inProfiles": true,
+   "key": "full_reflections",
+   "label": "Full-detail reflections",
    "launchOnly": false
   },
   {
-   "key": "first_person_fov",
-   "label": "First-person FOV",
-   "description": "Base horizontal field of view at 16:9. Zoom still works.",
+   "advanced": false,
+   "choices": [
+    "off",
+    "on"
+   ],
+   "defaultDetail": "on",
+   "description": "Experimental. Off: no depth-of-field blur, everything stays in focus.",
+   "inProfiles": true,
+   "key": "depth_of_field",
+   "label": "Depth of field",
+   "launchOnly": false
+  },
+  {
+   "advanced": false,
+   "choices": [
+    "off",
+    "on"
+   ],
+   "defaultDetail": "off",
+   "description": "Switches to the character's view on foot and while driving. Game build 1.0.2.1 only.",
+   "inProfiles": true,
+   "key": "first_person",
+   "label": "First-person view",
+   "launchOnly": false
+  },
+  {
+   "advanced": false,
    "choices": [
     "70",
     "71",
@@ -599,61 +836,82 @@
     "120"
    ],
    "defaultDetail": "game",
-   "advanced": false,
+   "description": "Base horizontal field of view at 16:9. Zoom still works.",
+   "inProfiles": true,
+   "key": "first_person_fov",
+   "label": "First-person FOV",
    "launchOnly": false
   },
   {
+   "advanced": false,
+   "choices": [
+    "0%",
+    "25%",
+    "50%",
+    "75%",
+    "100%"
+   ],
+   "defaultDetail": "0%",
+   "description": "Reduces the yellow cast in the picture. 0% leaves it unchanged; 100% gives the strongest correction.",
+   "inProfiles": true,
+   "key": "color_filter",
+   "label": "Colour filter",
+   "launchOnly": false
+  },
+  {
+   "advanced": false,
+   "choices": [
+    "off",
+    "on"
+   ],
+   "defaultDetail": "on",
+   "description": "Experimental. Off: the corners of the picture are not darkened (the final pass runs a little slower).",
+   "inProfiles": true,
    "key": "vignette",
    "label": "Vignette",
-   "description": "Experimental. Off: the corners of the picture are not darkened (the final pass runs a little slower).",
+   "launchOnly": false
+  },
+  {
+   "advanced": false,
    "choices": [
     "off",
     "on"
    ],
    "defaultDetail": "on",
-   "advanced": false,
-   "launchOnly": false
-  },
-  {
+   "description": "Experimental, game build 1.0.2.1 only. Off: no dark vignette when aiming or moving fast; the exposure then stays as it is too.",
+   "inProfiles": true,
    "key": "aim_vignette",
    "label": "Aim and speed vignette",
-   "description": "Experimental, game build 1.0.2.1 only. Off: no dark vignette when aiming or moving fast; the exposure then stays as it is too.",
+   "launchOnly": false
+  },
+  {
+   "advanced": false,
    "choices": [
     "off",
     "on"
    ],
    "defaultDetail": "on",
-   "advanced": false,
-   "launchOnly": false
-  },
-  {
+   "description": "Experimental, partial: if square blocks show, turn it back on. Off: the top, bottom and sides are not darkened.",
+   "inProfiles": true,
    "key": "dark_edges",
    "label": "Dark screen edges",
-   "description": "Experimental, partial: if square blocks show, turn it back on. Off: the top, bottom and sides are not darkened.",
+   "launchOnly": false
+  },
+  {
+   "advanced": false,
    "choices": [
     "off",
     "on"
    ],
    "defaultDetail": "on",
-   "advanced": false,
-   "launchOnly": false
-  },
-  {
+   "description": "Experimental. Off: skips heat shimmer distortion while keeping sky and atmosphere intact.",
+   "inProfiles": true,
    "key": "heat_haze",
    "label": "Heat haze",
-   "description": "Experimental. Off: skips heat shimmer distortion while keeping sky and atmosphere intact.",
-   "choices": [
-    "off",
-    "on"
-   ],
-   "defaultDetail": "on",
-   "advanced": false,
    "launchOnly": false
   },
   {
-   "key": "draw_scale",
-   "label": "Draw distance scale",
-   "description": "Scales object and grass detail distances and raises small-object culling below 100% to cut CPU draw calls live.",
+   "advanced": false,
    "choices": [
     "20%",
     "30%",
@@ -668,13 +926,36 @@
     "150%"
    ],
    "defaultDetail": "100%",
-   "advanced": false,
+   "description": "Scales object and grass detail distances and raises small-object culling below 100% to cut CPU draw calls live.",
+   "inProfiles": true,
+   "key": "draw_scale",
+   "label": "Draw distance scale",
    "launchOnly": false
   },
   {
+   "advanced": false,
+   "choices": [
+    "0%",
+    "10%",
+    "25%",
+    "40%",
+    "50%",
+    "65%",
+    "75%",
+    "85%",
+    "100%",
+    "125%",
+    "150%"
+   ],
+   "defaultDetail": "100%",
+   "description": "Scales ambient pedestrian and scenario spawn density live (0% to 150%) to cut CPU AI and draw load (1.0.2.1).",
+   "inProfiles": true,
    "key": "crowd_density",
    "label": "Crowd density",
-   "description": "Scales ambient pedestrian and scenario spawn density live (0% to 150%) to cut CPU AI and draw load (1.0.2.1).",
+   "launchOnly": false
+  },
+  {
+   "advanced": false,
    "choices": [
     "0%",
     "10%",
@@ -689,34 +970,14 @@
     "150%"
    ],
    "defaultDetail": "100%",
-   "advanced": false,
-   "launchOnly": false
-  },
-  {
+   "description": "Scales road and parked vehicle spawn density live (0% to 150%) to cut CPU simulation and draw load (1.0.2.1).",
+   "inProfiles": true,
    "key": "traffic_density",
    "label": "Traffic density",
-   "description": "Scales road and parked vehicle spawn density live (0% to 150%) to cut CPU simulation and draw load (1.0.2.1).",
-   "choices": [
-    "0%",
-    "10%",
-    "25%",
-    "40%",
-    "50%",
-    "65%",
-    "75%",
-    "85%",
-    "100%",
-    "125%",
-    "150%"
-   ],
-   "defaultDetail": "100%",
-   "advanced": false,
    "launchOnly": false
   },
   {
-   "key": "scaling_mode",
-   "label": "Render scale (title's)",
-   "description": "The title's own render size as a part of the output size; while DLSS or FSR upscales its size is used instead.",
+   "advanced": false,
    "choices": [
     "1/1",
     "1/2",
@@ -731,38 +992,41 @@
     "29/30"
    ],
    "defaultDetail": null,
-   "advanced": false,
+   "description": "The title's own render size as a part of the output size; while DLSS or FSR upscales its size is used instead.",
+   "inProfiles": true,
+   "key": "scaling_mode",
+   "label": "Render scale (title's)",
    "launchOnly": false
   },
   {
-   "key": "taa",
-   "label": "Temporal anti-aliasing",
-   "description": "The title's temporal anti-aliasing: 0 turns it off, above 0 on (1 is the title's default).",
+   "advanced": false,
    "choices": [
     "0",
     "1",
     "2"
    ],
    "defaultDetail": null,
-   "advanced": false,
+   "description": "The title's temporal anti-aliasing: 0 turns it off, above 0 on (1 is the title's default).",
+   "inProfiles": true,
+   "key": "taa",
+   "label": "Temporal anti-aliasing",
    "launchOnly": false
   },
   {
-   "key": "motion_blur",
-   "label": "Motion blur",
-   "description": "The title's motion blur.",
+   "advanced": false,
    "choices": [
     "off",
     "on"
    ],
    "defaultDetail": null,
-   "advanced": false,
+   "description": "The title's motion blur.",
+   "inProfiles": true,
+   "key": "motion_blur",
+   "label": "Motion blur",
    "launchOnly": false
   },
   {
-   "key": "motion_blur_limit",
-   "label": "Motion blur limit",
-   "description": "Longest blur, the limit of the motion blur's length (the title's default is 16).",
+   "advanced": false,
    "choices": [
     "4",
     "8",
@@ -772,13 +1036,14 @@
     "32"
    ],
    "defaultDetail": null,
-   "advanced": false,
+   "description": "Longest blur, the limit of the motion blur's length (the title's default is 16).",
+   "inProfiles": true,
+   "key": "motion_blur_limit",
+   "label": "Motion blur limit",
    "launchOnly": false
   },
   {
-   "key": "motion_blur_scale",
-   "label": "Motion blur scale",
-   "description": "Strength of the motion blur, a factor on its length (the title's default is 1).",
+   "advanced": false,
    "choices": [
     "0.25",
     "0.5",
@@ -788,13 +1053,14 @@
     "2"
    ],
    "defaultDetail": null,
-   "advanced": false,
+   "description": "Strength of the motion blur, a factor on its length (the title's default is 1).",
+   "inProfiles": true,
+   "key": "motion_blur_scale",
+   "label": "Motion blur scale",
    "launchOnly": false
   },
   {
-   "key": "gamma",
-   "label": "Gamma",
-   "description": "The picture's gamma, 2.4 at the title's default of 15 (gamma x 0.0533 + 1.6).",
+   "advanced": false,
    "choices": [
     "0",
     "1",
@@ -829,13 +1095,14 @@
     "30"
    ],
    "defaultDetail": null,
-   "advanced": false,
+   "description": "The picture's gamma, 2.4 at the title's default of 15 (gamma x 0.0533 + 1.6).",
+   "inProfiles": true,
+   "key": "gamma",
+   "label": "Gamma",
    "launchOnly": false
   },
   {
-   "key": "sync_interval",
-   "label": "Sync interval",
-   "description": "Display refreshes a frame; it sets the frame rate only while the frame-rate cap is 0.",
+   "advanced": false,
    "choices": [
     "1",
     "2",
@@ -843,25 +1110,70 @@
     "4"
    ],
    "defaultDetail": null,
-   "advanced": false,
+   "description": "Display refreshes a frame; it sets the frame rate only while the frame-rate cap is 0.",
+   "inProfiles": true,
+   "key": "sync_interval",
+   "label": "Sync interval",
    "launchOnly": false
   },
   {
-   "key": "rain_fix",
-   "label": "Rain Fix override (F10)",
-   "description": "Default follows the launcher. On or Off overrides it immediately. Missions and cutscenes keep their own rain.",
+   "advanced": false,
    "choices": [
     "off",
     "on"
    ],
    "defaultDetail": "launcher",
-   "advanced": false,
+   "description": "Default follows the launcher. On or Off overrides it immediately. Missions and cutscenes keep their own rain.",
+   "inProfiles": true,
+   "key": "rain_fix",
+   "label": "Rain Fix override (F10)",
    "launchOnly": false
   },
   {
-   "key": "panel_scale",
-   "label": "Performance overlay size",
-   "description": "Resize the F9 performance overlay and its text. Large sizes shrink to fit the screen.",
+   "advanced": false,
+   "choices": [
+    "f1",
+    "f2",
+    "f3",
+    "f4",
+    "f10"
+   ],
+   "defaultDetail": "f10",
+   "description": "Open or close settings. Reset to restore F10.",
+   "inProfiles": true,
+   "key": "menu_key",
+   "label": "Settings menu key",
+   "launchOnly": false
+  },
+  {
+   "advanced": false,
+   "choices": [
+    "f7",
+    "off"
+   ],
+   "defaultDetail": "f7",
+   "description": "Choose Off to free F7 for another action.",
+   "inProfiles": true,
+   "key": "first_person_key",
+   "label": "First-person key",
+   "launchOnly": false
+  },
+  {
+   "advanced": false,
+   "choices": [
+    "off",
+    "simple",
+    "full"
+   ],
+   "defaultDetail": "off",
+   "description": "Show a compact frame rate display or detailed performance statistics.",
+   "inProfiles": true,
+   "key": "perf_overlay",
+   "label": "Performance overlay",
+   "launchOnly": false
+  },
+  {
+   "advanced": false,
    "choices": [
     "75%",
     "100%",
@@ -870,62 +1182,97 @@
     "200%"
    ],
    "defaultDetail": "100%",
-   "advanced": false,
+   "description": "Resize the performance overlay and its text. Large sizes shrink to fit the screen.",
+   "inProfiles": true,
+   "key": "panel_scale",
+   "label": "Performance overlay size",
    "launchOnly": false
   },
   {
-   "key": "perf_alerts",
-   "label": "Perf Alerts",
-   "description": "Auto warns only when VRAM, memory or shader compiling hurts FPS (F11 hides it). Always shows what limits FPS at the top. Off: none.",
+   "advanced": false,
+   "choices": [
+    "f1",
+    "f2",
+    "f3",
+    "f4",
+    "f5",
+    "f6",
+    "f7",
+    "f8",
+    "f9",
+    "f11",
+    "f12",
+    "insert",
+    "home",
+    "end",
+    "pageup",
+    "pagedown",
+    "pause",
+    "scrolllock",
+    "printscreen",
+    "off"
+   ],
+   "defaultDetail": "f9",
+   "description": "Cycle the performance overlay between Off, Simple and Full. Choose Off to disable the shortcut.",
+   "inProfiles": true,
+   "key": "panel_key",
+   "label": "Performance overlay key",
+   "launchOnly": false
+  },
+  {
+   "advanced": false,
    "choices": [
     "auto",
     "always",
     "off"
    ],
    "defaultDetail": "auto",
-   "advanced": false,
+   "description": "Auto warns only when VRAM, memory or shader compiling hurts FPS (F11 hides it). Always shows what limits FPS at the top. Off: none.",
+   "inProfiles": true,
+   "key": "perf_alerts",
+   "label": "Perf Alerts",
    "launchOnly": false
   },
   {
+   "advanced": false,
+   "choices": [
+    "25%",
+    "50%",
+    "60%",
+    "70%",
+    "80%",
+    "90%",
+    "100%",
+    "110%",
+    "120%",
+    "130%",
+    "140%",
+    "150%",
+    "175%",
+    "200%"
+   ],
+   "defaultDetail": "100%",
+   "description": "Controller only. Below 100%, a full push reduces movement and steering.",
+   "inProfiles": true,
    "key": "left_stick_sensitivity",
    "label": "Left stick sensitivity",
-   "description": "Controller only. Below 100%, a full push reduces movement and steering.",
-   "choices": [
-    "25%",
-    "50%",
-    "60%",
-    "70%",
-    "80%",
-    "90%",
-    "100%",
-    "110%",
-    "120%",
-    "130%",
-    "140%",
-    "150%",
-    "175%",
-    "200%"
-   ],
-   "defaultDetail": "100%",
-   "advanced": false,
    "launchOnly": false
   },
   {
+   "advanced": false,
+   "choices": [
+    "linear",
+    "quadratic"
+   ],
+   "defaultDetail": "linear",
+   "description": "Controller only. Quadratic softens small moves and keeps the full push.",
+   "inProfiles": true,
    "key": "left_stick_curve",
    "label": "Left stick curve",
-   "description": "Controller only. Quadratic softens small moves and keeps the full push.",
-   "choices": [
-    "linear",
-    "quadratic"
-   ],
-   "defaultDetail": "linear",
-   "advanced": false,
    "launchOnly": false
   },
   {
-   "key": "right_stick_sensitivity",
-   "label": "Right stick sensitivity",
-   "description": "Controller only. Below 100%, a full push turns the camera more slowly.",
+   "advanced": false,
    "choices": [
     "25%",
     "50%",
@@ -943,38 +1290,56 @@
     "200%"
    ],
    "defaultDetail": "100%",
-   "advanced": false,
+   "description": "Controller only. Below 100%, a full push turns the camera more slowly.",
+   "inProfiles": true,
+   "key": "right_stick_sensitivity",
+   "label": "Right stick sensitivity",
    "launchOnly": false
   },
   {
-   "key": "right_stick_curve",
-   "label": "Right stick curve",
-   "description": "Controller only. Quadratic softens small moves and keeps the full push.",
+   "advanced": false,
    "choices": [
     "linear",
     "quadratic"
    ],
    "defaultDetail": "linear",
-   "advanced": false,
+   "description": "Controller only. Quadratic softens small moves and keeps the full push.",
+   "inProfiles": true,
+   "key": "right_stick_curve",
+   "label": "Right stick curve",
    "launchOnly": false
   },
   {
-   "key": "desired_fps",
-   "label": "Desired frame rate",
-   "description": "A frame rate the title keeps beside the cap; no reader of it was found.",
+   "advanced": true,
    "choices": [
     "30",
     "40",
     "60"
    ],
    "defaultDetail": null,
-   "advanced": true,
+   "description": "A frame rate the title keeps beside the cap; no reader of it was found.",
+   "inProfiles": true,
+   "key": "desired_fps",
+   "label": "Desired frame rate",
    "launchOnly": false
   },
   {
+   "advanced": true,
+   "choices": [
+    "low",
+    "medium",
+    "high",
+    "ultra"
+   ],
+   "defaultDetail": null,
+   "description": "Quality of the sun's shadows.",
+   "inProfiles": true,
    "key": "directional_shadow_quality",
    "label": "Sun shadow quality",
-   "description": "Quality of the sun's shadows.",
+   "launchOnly": false
+  },
+  {
+   "advanced": true,
    "choices": [
     "low",
     "medium",
@@ -982,41 +1347,44 @@
     "ultra"
    ],
    "defaultDetail": null,
-   "advanced": true,
-   "launchOnly": false
-  },
-  {
+   "description": "Quality of the global illumination.",
+   "inProfiles": true,
    "key": "global_illumination_quality",
    "label": "Global illumination quality",
-   "description": "Quality of the global illumination.",
-   "choices": [
-    "low",
-    "medium",
-    "high",
-    "ultra"
-   ],
-   "defaultDetail": null,
-   "advanced": true,
    "launchOnly": false
   },
   {
+   "advanced": true,
+   "choices": [
+    "0",
+    "1",
+    "2",
+    "3"
+   ],
+   "defaultDetail": null,
+   "description": "The title's graphics preset number; no reader of it was found.",
+   "inProfiles": true,
    "key": "graphics_quality_preset",
    "label": "Graphics quality preset",
-   "description": "The title's graphics preset number; no reader of it was found.",
-   "choices": [
-    "0",
-    "1",
-    "2",
-    "3"
-   ],
-   "defaultDetail": null,
-   "advanced": true,
    "launchOnly": false
   },
   {
+   "advanced": true,
+   "choices": [
+    "low",
+    "medium",
+    "high",
+    "ultra"
+   ],
+   "defaultDetail": null,
+   "description": "Quality of the lighting.",
+   "inProfiles": true,
    "key": "lighting_quality",
    "label": "Lighting quality",
-   "description": "Quality of the lighting.",
+   "launchOnly": false
+  },
+  {
+   "advanced": true,
    "choices": [
     "low",
     "medium",
@@ -1024,13 +1392,14 @@
     "ultra"
    ],
    "defaultDetail": null,
-   "advanced": true,
-   "launchOnly": false
-  },
-  {
+   "description": "Quality of the shadows of local lights.",
+   "inProfiles": true,
    "key": "local_shadow_quality",
    "label": "Local shadow quality",
-   "description": "Quality of the shadows of local lights.",
+   "launchOnly": false
+  },
+  {
+   "advanced": true,
    "choices": [
     "low",
     "medium",
@@ -1038,13 +1407,14 @@
     "ultra"
    ],
    "defaultDetail": null,
-   "advanced": true,
-   "launchOnly": false
-  },
-  {
+   "description": "Quality of mirror reflections.",
+   "inProfiles": true,
    "key": "mirror_quality",
    "label": "Mirror quality",
-   "description": "Quality of mirror reflections.",
+   "launchOnly": false
+  },
+  {
+   "advanced": true,
    "choices": [
     "low",
     "medium",
@@ -1052,13 +1422,14 @@
     "ultra"
    ],
    "defaultDetail": null,
-   "advanced": true,
-   "launchOnly": false
-  },
-  {
+   "description": "Quality of particles.",
+   "inProfiles": true,
    "key": "particle_quality",
    "label": "Particle quality",
-   "description": "Quality of particles.",
+   "launchOnly": false
+  },
+  {
+   "advanced": true,
    "choices": [
     "low",
     "medium",
@@ -1066,13 +1437,14 @@
     "ultra"
    ],
    "defaultDetail": null,
-   "advanced": true,
-   "launchOnly": false
-  },
-  {
+   "description": "Quality of reflections.",
+   "inProfiles": true,
    "key": "reflection_quality",
    "label": "Reflection quality",
-   "description": "Quality of reflections.",
+   "launchOnly": false
+  },
+  {
+   "advanced": true,
    "choices": [
     "low",
     "medium",
@@ -1080,13 +1452,14 @@
     "ultra"
    ],
    "defaultDetail": null,
-   "advanced": true,
-   "launchOnly": false
-  },
-  {
+   "description": "Quality of subsurface scattering (skin and the like).",
+   "inProfiles": true,
    "key": "subsurface_scatter_quality",
    "label": "Subsurface scattering",
-   "description": "Quality of subsurface scattering (skin and the like).",
+   "launchOnly": false
+  },
+  {
+   "advanced": true,
    "choices": [
     "low",
     "medium",
@@ -1094,13 +1467,14 @@
     "ultra"
    ],
    "defaultDetail": null,
-   "advanced": true,
-   "launchOnly": false
-  },
-  {
+   "description": "Tessellation level.",
+   "inProfiles": true,
    "key": "tessellation",
    "label": "Tessellation",
-   "description": "Tessellation level.",
+   "launchOnly": false
+  },
+  {
+   "advanced": true,
    "choices": [
     "low",
     "medium",
@@ -1108,13 +1482,14 @@
     "ultra"
    ],
    "defaultDetail": null,
-   "advanced": true,
-   "launchOnly": false
-  },
-  {
+   "description": "Texture quality; no reader of it was found.",
+   "inProfiles": true,
    "key": "texture_quality",
    "label": "Texture quality",
-   "description": "Texture quality; no reader of it was found.",
+   "launchOnly": false
+  },
+  {
+   "advanced": true,
    "choices": [
     "low",
     "medium",
@@ -1122,13 +1497,14 @@
     "ultra"
    ],
    "defaultDetail": null,
-   "advanced": true,
-   "launchOnly": false
-  },
-  {
+   "description": "Quality of volumetric effects (fog, light shafts).",
+   "inProfiles": true,
    "key": "volumetrics_quality",
    "label": "Volumetrics quality",
-   "description": "Quality of volumetric effects (fog, light shafts).",
+   "launchOnly": false
+  },
+  {
+   "advanced": true,
    "choices": [
     "low",
     "medium",
@@ -1136,39 +1512,42 @@
     "ultra"
    ],
    "defaultDetail": null,
-   "advanced": true,
-   "launchOnly": false
-  },
-  {
+   "description": "Quality of water.",
+   "inProfiles": true,
    "key": "water_quality",
    "label": "Water quality",
-   "description": "Quality of water.",
-   "choices": [
-    "low",
-    "medium",
-    "high",
-    "ultra"
-   ],
-   "defaultDetail": null,
-   "advanced": true,
    "launchOnly": false
   },
   {
+   "advanced": true,
+   "choices": [
+    "off",
+    "on"
+   ],
+   "defaultDetail": null,
+   "description": "Lets the title run work on its asynchronous compute queue.",
+   "inProfiles": true,
    "key": "async_compute_enabled",
    "label": "Asynchronous compute",
-   "description": "Lets the title run work on its asynchronous compute queue.",
-   "choices": [
-    "off",
-    "on"
-   ],
-   "defaultDetail": null,
-   "advanced": true,
    "launchOnly": false
   },
   {
+   "advanced": true,
+   "choices": [
+    "low",
+    "medium",
+    "high",
+    "ultra"
+   ],
+   "defaultDetail": null,
+   "description": "Quality of light through thin surfaces (leaves, cloth).",
+   "inProfiles": true,
    "key": "alpha_transmission",
    "label": "Light through thin surfaces",
-   "description": "Quality of light through thin surfaces (leaves, cloth).",
+   "launchOnly": false
+  },
+  {
+   "advanced": true,
    "choices": [
     "low",
     "medium",
@@ -1176,81 +1555,72 @@
     "ultra"
    ],
    "defaultDetail": null,
-   "advanced": true,
-   "launchOnly": false
-  },
-  {
+   "description": "Quality of the ray-tracing structures.",
+   "inProfiles": true,
    "key": "bvh_quality",
    "label": "Ray-tracing structure quality",
-   "description": "Quality of the ray-tracing structures.",
-   "choices": [
-    "low",
-    "medium",
-    "high",
-    "ultra"
-   ],
-   "defaultDetail": null,
-   "advanced": true,
    "launchOnly": false
   },
   {
-   "key": "damage_models_enabled",
-   "label": "Damage models",
-   "description": "Damage models of vehicles and objects.",
+   "advanced": true,
    "choices": [
     "off",
     "on"
    ],
    "defaultDetail": null,
-   "advanced": true,
+   "description": "Damage models of vehicles and objects.",
+   "inProfiles": true,
+   "key": "damage_models_enabled",
+   "label": "Damage models",
    "launchOnly": false
   },
   {
+   "advanced": true,
+   "choices": [
+    "low",
+    "medium",
+    "high",
+    "ultra"
+   ],
+   "defaultDetail": null,
+   "description": "Quality of decals.",
+   "inProfiles": true,
    "key": "decal_quality",
    "label": "Decal quality",
-   "description": "Quality of decals.",
-   "choices": [
-    "low",
-    "medium",
-    "high",
-    "ultra"
-   ],
-   "defaultDetail": null,
-   "advanced": true,
    "launchOnly": false
   },
   {
+   "advanced": true,
+   "choices": [
+    "0",
+    "1",
+    "2",
+    "3"
+   ],
+   "defaultDetail": null,
+   "description": "Resolution of decoration textures, as a power-of-two shift down.",
+   "inProfiles": true,
    "key": "decoration_resolution_shift",
    "label": "Decoration texture shift",
-   "description": "Resolution of decoration textures, as a power-of-two shift down.",
-   "choices": [
-    "0",
-    "1",
-    "2",
-    "3"
-   ],
-   "defaultDetail": null,
-   "advanced": true,
    "launchOnly": false
   },
   {
+   "advanced": true,
+   "choices": [
+    "low",
+    "medium",
+    "high",
+    "ultra"
+   ],
+   "defaultDetail": null,
+   "description": "Quality of deep surfaces (snow, mud, sand that deforms).",
+   "inProfiles": true,
    "key": "deepsurface_quality",
    "label": "Deep surface quality",
-   "description": "Quality of deep surfaces (snow, mud, sand that deforms).",
-   "choices": [
-    "low",
-    "medium",
-    "high",
-    "ultra"
-   ],
-   "defaultDetail": null,
-   "advanced": true,
    "launchOnly": false
   },
   {
-   "key": "directional_screen_space_shadow_quality",
-   "label": "Sun screen-space shadows",
-   "description": "Quality of the sun's screen-space shadows.",
+   "advanced": true,
    "choices": [
     "0",
     "1",
@@ -1258,44 +1628,62 @@
     "3"
    ],
    "defaultDetail": null,
-   "advanced": true,
+   "description": "Quality of the sun's screen-space shadows.",
+   "inProfiles": true,
+   "key": "directional_screen_space_shadow_quality",
+   "label": "Sun screen-space shadows",
    "launchOnly": false
   },
   {
+   "advanced": true,
+   "choices": [
+    "low",
+    "medium",
+    "high",
+    "ultra"
+   ],
+   "defaultDetail": null,
+   "description": "Quality of fur.",
+   "inProfiles": true,
    "key": "fur_display_quality",
    "label": "Fur display quality",
-   "description": "Quality of fur.",
-   "choices": [
-    "low",
-    "medium",
-    "high",
-    "ultra"
-   ],
-   "defaultDetail": null,
-   "advanced": true,
    "launchOnly": false
   },
   {
+   "advanced": true,
+   "choices": [
+    "0.25",
+    "0.5",
+    "0.75",
+    "1",
+    "1.5",
+    "2",
+    "4"
+   ],
+   "defaultDetail": null,
+   "description": "Distance scale of grass detail.",
+   "inProfiles": true,
    "key": "grass_lod",
    "label": "Grass detail distance",
-   "description": "Distance scale of grass detail.",
-   "choices": [
-    "0.25",
-    "0.5",
-    "0.75",
-    "1",
-    "1.5",
-    "2",
-    "4"
-   ],
-   "defaultDetail": null,
-   "advanced": true,
    "launchOnly": false
   },
   {
+   "advanced": true,
+   "choices": [
+    "low",
+    "medium",
+    "high",
+    "ultra"
+   ],
+   "defaultDetail": null,
+   "description": "Memory budget of hair on the card.",
+   "inProfiles": true,
    "key": "hair_gpu_memory_budget",
    "label": "Hair memory budget",
-   "description": "Memory budget of hair on the card.",
+   "launchOnly": false
+  },
+  {
+   "advanced": true,
    "choices": [
     "low",
     "medium",
@@ -1303,27 +1691,32 @@
     "ultra"
    ],
    "defaultDetail": null,
-   "advanced": true,
-   "launchOnly": false
-  },
-  {
+   "description": "Quality of the hair simulation.",
+   "inProfiles": true,
    "key": "hair_simulation_quality",
    "label": "Hair simulation quality",
-   "description": "Quality of the hair simulation.",
-   "choices": [
-    "low",
-    "medium",
-    "high",
-    "ultra"
-   ],
-   "defaultDetail": null,
-   "advanced": true,
    "launchOnly": false
   },
   {
+   "advanced": true,
+   "choices": [
+    "0.25",
+    "0.5",
+    "0.75",
+    "1",
+    "1.5",
+    "2",
+    "4"
+   ],
+   "defaultDetail": null,
+   "description": "Distance scale of object detail.",
+   "inProfiles": true,
    "key": "lod_scale",
    "label": "Object detail distance",
-   "description": "Distance scale of object detail.",
+   "launchOnly": false
+  },
+  {
+   "advanced": true,
    "choices": [
     "0.25",
     "0.5",
@@ -1334,30 +1727,14 @@
     "4"
    ],
    "defaultDetail": null,
-   "advanced": true,
-   "launchOnly": false
-  },
-  {
+   "description": "Texture detail distance scale, all textures.",
+   "inProfiles": true,
    "key": "tex_lod_scale_global",
    "label": "Texture distance, all",
-   "description": "Texture detail distance scale, all textures.",
-   "choices": [
-    "0.25",
-    "0.5",
-    "0.75",
-    "1",
-    "1.5",
-    "2",
-    "4"
-   ],
-   "defaultDetail": null,
-   "advanced": true,
    "launchOnly": false
   },
   {
-   "key": "tex_lod_scale_mat_high",
-   "label": "Texture distance, high mat.",
-   "description": "Texture detail distance scale, high-detail materials.",
+   "advanced": true,
    "choices": [
     "0.0625",
     "0.125",
@@ -1368,13 +1745,14 @@
     "1"
    ],
    "defaultDetail": null,
-   "advanced": true,
+   "description": "Texture detail distance scale, high-detail materials.",
+   "inProfiles": true,
+   "key": "tex_lod_scale_mat_high",
+   "label": "Texture distance, high mat.",
    "launchOnly": false
   },
   {
-   "key": "tex_lod_scale_mat_med",
-   "label": "Texture distance, medium mat.",
-   "description": "Texture detail distance scale, medium-detail materials.",
+   "advanced": true,
    "choices": [
     "0.125",
     "0.25",
@@ -1385,13 +1763,32 @@
     "2"
    ],
    "defaultDetail": null,
-   "advanced": true,
+   "description": "Texture detail distance scale, medium-detail materials.",
+   "inProfiles": true,
+   "key": "tex_lod_scale_mat_med",
+   "label": "Texture distance, medium mat.",
    "launchOnly": false
   },
   {
+   "advanced": true,
+   "choices": [
+    "0.25",
+    "0.5",
+    "0.75",
+    "1",
+    "1.5",
+    "2",
+    "4"
+   ],
+   "defaultDetail": null,
+   "description": "Texture detail distance scale, low-detail materials.",
+   "inProfiles": true,
    "key": "tex_lod_scale_mat_low",
    "label": "Texture distance, low mat.",
-   "description": "Texture detail distance scale, low-detail materials.",
+   "launchOnly": false
+  },
+  {
+   "advanced": true,
    "choices": [
     "0.25",
     "0.5",
@@ -1402,13 +1799,14 @@
     "4"
    ],
    "defaultDetail": null,
-   "advanced": true,
-   "launchOnly": false
-  },
-  {
+   "description": "Texture detail distance scale, buildings.",
+   "inProfiles": true,
    "key": "tex_lod_scale_buildings",
    "label": "Texture distance, buildings",
-   "description": "Texture detail distance scale, buildings.",
+   "launchOnly": false
+  },
+  {
+   "advanced": true,
    "choices": [
     "0.25",
     "0.5",
@@ -1419,13 +1817,14 @@
     "4"
    ],
    "defaultDetail": null,
-   "advanced": true,
-   "launchOnly": false
-  },
-  {
+   "description": "Texture detail distance scale, objects.",
+   "inProfiles": true,
    "key": "tex_lod_scale_objects",
    "label": "Texture distance, objects",
-   "description": "Texture detail distance scale, objects.",
+   "launchOnly": false
+  },
+  {
+   "advanced": true,
    "choices": [
     "0.25",
     "0.5",
@@ -1436,13 +1835,14 @@
     "4"
    ],
    "defaultDetail": null,
-   "advanced": true,
-   "launchOnly": false
-  },
-  {
+   "description": "Texture detail distance scale, high-detail models.",
+   "inProfiles": true,
    "key": "tex_lod_scale_hd",
    "label": "Texture distance, HD models",
-   "description": "Texture detail distance scale, high-detail models.",
+   "launchOnly": false
+  },
+  {
+   "advanced": true,
    "choices": [
     "0.25",
     "0.5",
@@ -1453,30 +1853,14 @@
     "4"
    ],
    "defaultDetail": null,
-   "advanced": true,
-   "launchOnly": false
-  },
-  {
+   "description": "Texture detail distance scale, high-detail models without a parent.",
+   "inProfiles": true,
    "key": "tex_lod_scale_orphan_hd",
    "label": "Texture distance, lone HD",
-   "description": "Texture detail distance scale, high-detail models without a parent.",
-   "choices": [
-    "0.25",
-    "0.5",
-    "0.75",
-    "1",
-    "1.5",
-    "2",
-    "4"
-   ],
-   "defaultDetail": null,
-   "advanced": true,
    "launchOnly": false
   },
   {
-   "key": "tex_lod_scale_lod",
-   "label": "Texture distance, distant",
-   "description": "Texture detail distance scale, distant models.",
+   "advanced": true,
    "choices": [
     "0.5",
     "1",
@@ -1487,13 +1871,14 @@
     "8"
    ],
    "defaultDetail": null,
-   "advanced": true,
+   "description": "Texture detail distance scale, distant models.",
+   "inProfiles": true,
+   "key": "tex_lod_scale_lod",
+   "label": "Texture distance, distant",
    "launchOnly": false
   },
   {
-   "key": "tex_lod_scale_slod1",
-   "label": "Texture distance, far 1",
-   "description": "Texture detail distance scale, far models, level 1.",
+   "advanced": true,
    "choices": [
     "1",
     "2",
@@ -1504,13 +1889,14 @@
     "16"
    ],
    "defaultDetail": null,
-   "advanced": true,
+   "description": "Texture detail distance scale, far models, level 1.",
+   "inProfiles": true,
+   "key": "tex_lod_scale_slod1",
+   "label": "Texture distance, far 1",
    "launchOnly": false
   },
   {
-   "key": "tex_lod_scale_slod2",
-   "label": "Texture distance, far 2",
-   "description": "Texture detail distance scale, far models, level 2.",
+   "advanced": true,
    "choices": [
     "2",
     "4",
@@ -1521,13 +1907,14 @@
     "32"
    ],
    "defaultDetail": null,
-   "advanced": true,
+   "description": "Texture detail distance scale, far models, level 2.",
+   "inProfiles": true,
+   "key": "tex_lod_scale_slod2",
+   "label": "Texture distance, far 2",
    "launchOnly": false
   },
   {
-   "key": "tex_lod_scale_slod3",
-   "label": "Texture distance, far 3",
-   "description": "Texture detail distance scale, far models, level 3.",
+   "advanced": true,
    "choices": [
     "4",
     "8",
@@ -1538,13 +1925,14 @@
     "64"
    ],
    "defaultDetail": null,
-   "advanced": true,
+   "description": "Texture detail distance scale, far models, level 3.",
+   "inProfiles": true,
+   "key": "tex_lod_scale_slod3",
+   "label": "Texture distance, far 3",
    "launchOnly": false
   },
   {
-   "key": "tex_lod_scale_slod4",
-   "label": "Texture distance, far 4",
-   "description": "Texture detail distance scale, far models, level 4.",
+   "advanced": true,
    "choices": [
     "8",
     "16",
@@ -1555,13 +1943,14 @@
     "128"
    ],
    "defaultDetail": null,
-   "advanced": true,
+   "description": "Texture detail distance scale, far models, level 4.",
+   "inProfiles": true,
+   "key": "tex_lod_scale_slod4",
+   "label": "Texture distance, far 4",
    "launchOnly": false
   },
   {
-   "key": "small_cull_threshold",
-   "label": "Small object cull size",
-   "description": "Size under which small objects are not drawn.",
+   "advanced": true,
    "choices": [
     "0",
     "0.5",
@@ -1570,13 +1959,14 @@
     "4"
    ],
    "defaultDetail": null,
-   "advanced": true,
+   "description": "Size under which small objects are not drawn.",
+   "inProfiles": true,
+   "key": "small_cull_threshold",
+   "label": "Small object cull size",
    "launchOnly": false
   },
   {
-   "key": "max_tex_upgrades_per_frame",
-   "label": "Texture upgrades a frame",
-   "description": "Texture detail upgrades the streamer makes a frame at most.",
+   "advanced": true,
    "choices": [
     "1",
     "2",
@@ -1586,13 +1976,14 @@
     "40"
    ],
    "defaultDetail": null,
-   "advanced": true,
+   "description": "Texture detail upgrades the streamer makes a frame at most.",
+   "inProfiles": true,
+   "key": "max_tex_upgrades_per_frame",
+   "label": "Texture upgrades a frame",
    "launchOnly": false
   },
   {
-   "key": "texture_streaming_quality",
-   "label": "Texture streaming quality",
-   "description": "Quality of texture streaming.",
+   "advanced": true,
    "choices": [
     "low",
     "medium",
@@ -1600,13 +1991,14 @@
     "ultra"
    ],
    "defaultDetail": null,
-   "advanced": true,
+   "description": "Quality of texture streaming.",
+   "inProfiles": true,
+   "key": "texture_streaming_quality",
+   "label": "Texture streaming quality",
    "launchOnly": false
   },
   {
-   "key": "lens_flares_screen_res_div_exponent",
-   "label": "Lens flare resolution shift",
-   "description": "Resolution of lens flares, as a power-of-two division of the screen.",
+   "advanced": true,
    "choices": [
     "0",
     "1",
@@ -1615,13 +2007,29 @@
     "4"
    ],
    "defaultDetail": null,
-   "advanced": true,
+   "description": "Resolution of lens flares, as a power-of-two division of the screen.",
+   "inProfiles": true,
+   "key": "lens_flares_screen_res_div_exponent",
+   "label": "Lens flare resolution shift",
    "launchOnly": false
   },
   {
+   "advanced": true,
+   "choices": [
+    "low",
+    "medium",
+    "high",
+    "ultra"
+   ],
+   "defaultDetail": null,
+   "description": "Highest texture quality of people.",
+   "inProfiles": true,
    "key": "ped_max_texture_quality",
    "label": "People texture limit",
-   "description": "Highest texture quality of people.",
+   "launchOnly": false
+  },
+  {
+   "advanced": true,
    "choices": [
     "low",
     "medium",
@@ -1629,13 +2037,14 @@
     "ultra"
    ],
    "defaultDetail": null,
-   "advanced": true,
-   "launchOnly": false
-  },
-  {
+   "description": "Highest texture quality of people's props.",
+   "inProfiles": true,
    "key": "ped_prop_max_texture_quality",
    "label": "People props texture limit",
-   "description": "Highest texture quality of people's props.",
+   "launchOnly": false
+  },
+  {
+   "advanced": true,
    "choices": [
     "low",
     "medium",
@@ -1643,13 +2052,14 @@
     "ultra"
    ],
    "defaultDetail": null,
-   "advanced": true,
-   "launchOnly": false
-  },
-  {
+   "description": "Quality of parallax occlusion mapping.",
+   "inProfiles": true,
    "key": "pom_quality",
    "label": "Parallax occlusion quality",
-   "description": "Quality of parallax occlusion mapping.",
+   "launchOnly": false
+  },
+  {
+   "advanced": true,
    "choices": [
     "low",
     "medium",
@@ -1657,13 +2067,14 @@
     "ultra"
    ],
    "defaultDetail": null,
-   "advanced": true,
-   "launchOnly": false
-  },
-  {
+   "description": "Ray-traced shadows of the sun.",
+   "inProfiles": true,
    "key": "rt_directional_shadows",
    "label": "Ray-traced sun shadows",
-   "description": "Ray-traced shadows of the sun.",
+   "launchOnly": false
+  },
+  {
+   "advanced": true,
    "choices": [
     "low",
     "medium",
@@ -1671,115 +2082,109 @@
     "ultra"
    ],
    "defaultDetail": null,
-   "advanced": true,
-   "launchOnly": false
-  },
-  {
+   "description": "Ray-traced shadows of local lights.",
+   "inProfiles": true,
    "key": "rt_local_shadows",
    "label": "Ray-traced local shadows",
-   "description": "Ray-traced shadows of local lights.",
-   "choices": [
-    "low",
-    "medium",
-    "high",
-    "ultra"
-   ],
-   "defaultDetail": null,
-   "advanced": true,
    "launchOnly": false
   },
   {
+   "advanced": true,
+   "choices": [
+    "off",
+    "on"
+   ],
+   "defaultDetail": null,
+   "description": "Ray-traced shadows of distant lights.",
+   "inProfiles": true,
    "key": "rt_lod_light_shadows",
    "label": "Ray-traced distant lights",
-   "description": "Ray-traced shadows of distant lights.",
+   "launchOnly": false
+  },
+  {
+   "advanced": true,
    "choices": [
     "off",
     "on"
    ],
    "defaultDetail": null,
-   "advanced": true,
-   "launchOnly": false
-  },
-  {
+   "description": "Ray-traced shadows of moving objects.",
+   "inProfiles": true,
    "key": "rt_dynamic_shadows",
    "label": "Ray-traced moving shadows",
-   "description": "Ray-traced shadows of moving objects.",
-   "choices": [
-    "off",
-    "on"
-   ],
-   "defaultDetail": null,
-   "advanced": true,
    "launchOnly": false
   },
   {
+   "advanced": true,
+   "choices": [
+    "low",
+    "medium",
+    "high",
+    "ultra"
+   ],
+   "defaultDetail": null,
+   "description": "Quality of shadows of see-through surfaces.",
+   "inProfiles": true,
    "key": "shadow_alpha_shadow_quality",
    "label": "See-through shadow quality",
-   "description": "Quality of shadows of see-through surfaces.",
-   "choices": [
-    "low",
-    "medium",
-    "high",
-    "ultra"
-   ],
-   "defaultDetail": null,
-   "advanced": true,
    "launchOnly": false
   },
   {
+   "advanced": true,
+   "choices": [
+    "off",
+    "on"
+   ],
+   "defaultDetail": null,
+   "description": "Tinted shadows of see-through surfaces.",
+   "inProfiles": true,
    "key": "shadow_alpha_tinted_shadows",
    "label": "Tinted see-through shadows",
-   "description": "Tinted shadows of see-through surfaces.",
-   "choices": [
-    "off",
-    "on"
-   ],
-   "defaultDetail": null,
-   "advanced": true,
    "launchOnly": false
   },
   {
+   "advanced": true,
+   "choices": [
+    "low",
+    "medium",
+    "high",
+    "ultra"
+   ],
+   "defaultDetail": null,
+   "description": "Quality of grass shadows.",
+   "inProfiles": true,
    "key": "shadow_grass_shadows",
    "label": "Grass shadows",
-   "description": "Quality of grass shadows.",
-   "choices": [
-    "low",
-    "medium",
-    "high",
-    "ultra"
-   ],
-   "defaultDetail": null,
-   "advanced": true,
    "launchOnly": false
   },
   {
+   "advanced": true,
+   "choices": [
+    "off",
+    "on"
+   ],
+   "defaultDetail": null,
+   "description": "Long shadows.",
+   "inProfiles": true,
    "key": "shadow_long_shadows",
    "label": "Long shadows",
-   "description": "Long shadows.",
+   "launchOnly": false
+  },
+  {
+   "advanced": true,
    "choices": [
     "off",
     "on"
    ],
    "defaultDetail": null,
-   "advanced": true,
-   "launchOnly": false
-  },
-  {
+   "description": "Shadows of particles.",
+   "inProfiles": true,
    "key": "shadow_particle_shadows",
    "label": "Particle shadows",
-   "description": "Shadows of particles.",
-   "choices": [
-    "off",
-    "on"
-   ],
-   "defaultDetail": null,
-   "advanced": true,
    "launchOnly": false
   },
   {
-   "key": "shadow_soft_shadows",
-   "label": "Soft shadows",
-   "description": "Soft shadows.",
+   "advanced": true,
    "choices": [
     "low",
     "medium",
@@ -1787,13 +2192,14 @@
     "ultra"
    ],
    "defaultDetail": null,
-   "advanced": true,
+   "description": "Soft shadows.",
+   "inProfiles": true,
+   "key": "shadow_soft_shadows",
+   "label": "Soft shadows",
    "launchOnly": false
   },
   {
-   "key": "sharpen_intensity",
-   "label": "Sharpening strength (adv.)",
-   "description": "A second sharpening strength, of the advanced part; no reader of it was found.",
+   "advanced": true,
    "choices": [
     "0",
     "0.25",
@@ -1805,13 +2211,14 @@
     "2"
    ],
    "defaultDetail": null,
-   "advanced": true,
+   "description": "A second sharpening strength, of the advanced part; no reader of it was found.",
+   "inProfiles": true,
+   "key": "sharpen_intensity",
+   "label": "Sharpening strength (adv.)",
    "launchOnly": false
   },
   {
-   "key": "ssro_sample_count",
-   "label": "Screen-space samples",
-   "description": "Samples of the screen-space reflection and occlusion.",
+   "advanced": true,
    "choices": [
     "1",
     "2",
@@ -1819,51 +2226,55 @@
     "8"
    ],
    "defaultDetail": null,
-   "advanced": true,
+   "description": "Samples of the screen-space reflection and occlusion.",
+   "inProfiles": true,
+   "key": "ssro_sample_count",
+   "label": "Screen-space samples",
    "launchOnly": false
   },
   {
+   "advanced": true,
+   "choices": [
+    "off",
+    "on"
+   ],
+   "defaultDetail": null,
+   "description": "Lets the title use its transfer queues.",
+   "inProfiles": true,
    "key": "transfer_queues_enabled",
    "label": "Transfer queues",
-   "description": "Lets the title use its transfer queues.",
-   "choices": [
-    "off",
-    "on"
-   ],
-   "defaultDetail": null,
-   "advanced": true,
    "launchOnly": false
   },
   {
+   "advanced": true,
+   "choices": [
+    "low",
+    "medium",
+    "high",
+    "ultra"
+   ],
+   "defaultDetail": null,
+   "description": "Quality of trees.",
+   "inProfiles": true,
    "key": "tree_quality",
    "label": "Tree quality",
-   "description": "Quality of trees.",
-   "choices": [
-    "low",
-    "medium",
-    "high",
-    "ultra"
-   ],
-   "defaultDetail": null,
-   "advanced": true,
    "launchOnly": false
   },
   {
-   "key": "tree_tessellation_enabled",
-   "label": "Tree tessellation",
-   "description": "Tessellation of trees.",
+   "advanced": true,
    "choices": [
     "off",
     "on"
    ],
    "defaultDetail": null,
-   "advanced": true,
+   "description": "Tessellation of trees.",
+   "inProfiles": true,
+   "key": "tree_tessellation_enabled",
+   "label": "Tree tessellation",
    "launchOnly": false
   },
   {
-   "key": "imposter_quality",
-   "label": "Imposter quality",
-   "description": "Quality of imposters (flat stand-ins for distant objects).",
+   "advanced": true,
    "choices": [
     "low",
     "medium",
@@ -1871,13 +2282,14 @@
     "ultra"
    ],
    "defaultDetail": null,
-   "advanced": true,
+   "description": "Quality of imposters (flat stand-ins for distant objects).",
+   "inProfiles": true,
+   "key": "imposter_quality",
+   "label": "Imposter quality",
    "launchOnly": false
   },
   {
-   "key": "vehicle_lod_bias",
-   "label": "Vehicle detail bias",
-   "description": "Detail bias of vehicles.",
+   "advanced": true,
    "choices": [
     "-1",
     "-0.5",
@@ -1886,13 +2298,14 @@
     "1"
    ],
    "defaultDetail": null,
-   "advanced": true,
+   "description": "Detail bias of vehicles.",
+   "inProfiles": true,
+   "key": "vehicle_lod_bias",
+   "label": "Vehicle detail bias",
    "launchOnly": false
   },
   {
-   "key": "vehicle_max_texture_quality",
-   "label": "Vehicle texture limit",
-   "description": "Highest texture quality of vehicles.",
+   "advanced": true,
    "choices": [
     "low",
     "medium",
@@ -1900,13 +2313,14 @@
     "ultra"
    ],
    "defaultDetail": null,
-   "advanced": true,
+   "description": "Highest texture quality of vehicles.",
+   "inProfiles": true,
+   "key": "vehicle_max_texture_quality",
+   "label": "Vehicle texture limit",
    "launchOnly": false
   },
   {
-   "key": "vehicle_hd_count",
-   "label": "High-detail vehicles",
-   "description": "Vehicles in high detail at once.",
+   "advanced": true,
    "choices": [
     "0",
     "1",
@@ -1917,13 +2331,14 @@
     "8"
    ],
    "defaultDetail": null,
-   "advanced": true,
+   "description": "Vehicles in high detail at once.",
+   "inProfiles": true,
+   "key": "vehicle_hd_count",
+   "label": "High-detail vehicles",
    "launchOnly": false
   },
   {
-   "key": "volumetrics_lighting_quality",
-   "label": "Volumetric lighting quality",
-   "description": "Quality of the lighting of volumetric effects.",
+   "advanced": true,
    "choices": [
     "low",
     "medium",
@@ -1931,25 +2346,27 @@
     "ultra"
    ],
    "defaultDetail": null,
-   "advanced": true,
+   "description": "Quality of the lighting of volumetric effects.",
+   "inProfiles": true,
+   "key": "volumetrics_lighting_quality",
+   "label": "Volumetric lighting quality",
    "launchOnly": false
   },
   {
-   "key": "volumetrics_raymarch_resolution_unclamped",
-   "label": "Volumetric full resolution",
-   "description": "Ray marching of volumetric effects at an unclamped resolution.",
+   "advanced": true,
    "choices": [
     "off",
     "on"
    ],
    "defaultDetail": null,
-   "advanced": true,
+   "description": "Ray marching of volumetric effects at an unclamped resolution.",
+   "inProfiles": true,
+   "key": "volumetrics_raymarch_resolution_unclamped",
+   "label": "Volumetric full resolution",
    "launchOnly": false
   },
   {
-   "key": "water_lighting_quality",
-   "label": "Water lighting quality",
-   "description": "Quality of the lighting of water.",
+   "advanced": true,
    "choices": [
     "low",
     "medium",
@@ -1957,13 +2374,14 @@
     "ultra"
    ],
    "defaultDetail": null,
-   "advanced": true,
+   "description": "Quality of the lighting of water.",
+   "inProfiles": true,
+   "key": "water_lighting_quality",
+   "label": "Water lighting quality",
    "launchOnly": false
   },
   {
-   "key": "water_reflection_res_x",
-   "label": "Water reflection width",
-   "description": "Width of the water reflection.",
+   "advanced": true,
    "choices": [
     "256",
     "512",
@@ -1971,13 +2389,14 @@
     "2048"
    ],
    "defaultDetail": null,
-   "advanced": true,
+   "description": "Width of the water reflection.",
+   "inProfiles": true,
+   "key": "water_reflection_res_x",
+   "label": "Water reflection width",
    "launchOnly": false
   },
   {
-   "key": "water_reflection_res_y",
-   "label": "Water reflection height",
-   "description": "Height of the water reflection.",
+   "advanced": true,
    "choices": [
     "128",
     "256",
@@ -1985,25 +2404,42 @@
     "1024"
    ],
    "defaultDetail": null,
-   "advanced": true,
+   "description": "Height of the water reflection.",
+   "inProfiles": true,
+   "key": "water_reflection_res_y",
+   "label": "Water reflection height",
    "launchOnly": false
   },
   {
-   "key": "water_reflection_ssr",
-   "label": "Water screen-space reflection",
-   "description": "Screen-space reflections on water.",
+   "advanced": true,
    "choices": [
     "off",
     "on"
    ],
    "defaultDetail": null,
-   "advanced": true,
+   "description": "Screen-space reflections on water.",
+   "inProfiles": true,
+   "key": "water_reflection_ssr",
+   "label": "Water screen-space reflection",
    "launchOnly": false
   },
   {
+   "advanced": true,
+   "choices": [
+    "low",
+    "medium",
+    "high",
+    "ultra"
+   ],
+   "defaultDetail": null,
+   "description": "Quality of the water simulation.",
+   "inProfiles": true,
    "key": "water_simulation_quality",
    "label": "Water simulation quality",
-   "description": "Quality of the water simulation.",
+   "launchOnly": false
+  },
+  {
+   "advanced": true,
    "choices": [
     "low",
     "medium",
@@ -2011,13 +2447,14 @@
     "ultra"
    ],
    "defaultDetail": null,
-   "advanced": true,
-   "launchOnly": false
-  },
-  {
+   "description": "Quality of the water surface wave simulation.",
+   "inProfiles": true,
    "key": "water_surface_wave_sim_quality",
    "label": "Water wave simulation",
-   "description": "Quality of the water surface wave simulation.",
+   "launchOnly": false
+  },
+  {
+   "advanced": true,
    "choices": [
     "low",
     "medium",
@@ -2025,13 +2462,14 @@
     "ultra"
    ],
    "defaultDetail": null,
-   "advanced": true,
-   "launchOnly": false
-  },
-  {
+   "description": "Tessellation of water.",
+   "inProfiles": true,
    "key": "water_tessellation_quality",
    "label": "Water tessellation",
-   "description": "Tessellation of water.",
+   "launchOnly": false
+  },
+  {
+   "advanced": true,
    "choices": [
     "low",
     "medium",
@@ -2039,27 +2477,14 @@
     "ultra"
    ],
    "defaultDetail": null,
-   "advanced": true,
-   "launchOnly": false
-  },
-  {
+   "description": "Highest texture quality of weapons.",
+   "inProfiles": true,
    "key": "weapon_max_texture_quality",
    "label": "Weapon texture limit",
-   "description": "Highest texture quality of weapons.",
-   "choices": [
-    "low",
-    "medium",
-    "high",
-    "ultra"
-   ],
-   "defaultDetail": null,
-   "advanced": true,
    "launchOnly": false
   },
   {
-   "key": "world_height_shadow_quality",
-   "label": "Height-map shadow quality",
-   "description": "Quality of the world height-map shadows.",
+   "advanced": true,
    "choices": [
     "0",
     "1",
@@ -2067,37 +2492,40 @@
     "3"
    ],
    "defaultDetail": null,
-   "advanced": true,
+   "description": "Quality of the world height-map shadows.",
+   "inProfiles": true,
+   "key": "world_height_shadow_quality",
+   "label": "Height-map shadow quality",
    "launchOnly": false
   },
   {
+   "advanced": true,
+   "choices": [
+    "off",
+    "on"
+   ],
+   "defaultDetail": null,
+   "description": "Multisampling of the map.",
+   "inProfiles": true,
    "key": "map_msaa",
    "label": "Map multisampling",
-   "description": "Multisampling of the map.",
+   "launchOnly": false
+  },
+  {
+   "advanced": true,
    "choices": [
     "off",
     "on"
    ],
    "defaultDetail": null,
-   "advanced": true,
-   "launchOnly": false
-  },
-  {
+   "description": "Variable-rate shading.",
+   "inProfiles": true,
    "key": "vrs_enabled",
    "label": "Variable-rate shading",
-   "description": "Variable-rate shading.",
-   "choices": [
-    "off",
-    "on"
-   ],
-   "defaultDetail": null,
-   "advanced": true,
    "launchOnly": false
   },
   {
-   "key": "timecycle_quality",
-   "label": "Time-of-day quality",
-   "description": "Quality of the time-of-day effects.",
+   "advanced": true,
    "choices": [
     "low",
     "medium",
@@ -2105,13 +2533,14 @@
     "ultra"
    ],
    "defaultDetail": null,
-   "advanced": true,
+   "description": "Quality of the time-of-day effects.",
+   "inProfiles": true,
+   "key": "timecycle_quality",
+   "label": "Time-of-day quality",
    "launchOnly": false
   },
   {
-   "key": "manual_mip_bias",
-   "label": "Texture level bias",
-   "description": "Texture level bias added by hand (below 0 sharper, above 0 blurrier).",
+   "advanced": true,
    "choices": [
     "-2",
     "-1",
@@ -2121,7 +2550,2943 @@
     "1"
    ],
    "defaultDetail": null,
-   "advanced": true,
+   "description": "Texture level bias added by hand (below 0 sharper, above 0 blurrier).",
+   "inProfiles": true,
+   "key": "manual_mip_bias",
+   "label": "Texture level bias",
+   "launchOnly": false
+  },
+  {
+   "advanced": false,
+   "choices": [
+    "off",
+    "on"
+   ],
+   "defaultDetail": "on",
+   "description": "Police lights on the light bar. Turn this off to keep your Light bar color on all the time. Also works with a PS4 controller.",
+   "inProfiles": false,
+   "key": "controller_light_bar",
+   "label": "Light bar effect",
+   "launchOnly": false
+  },
+  {
+   "advanced": false,
+   "choices": [
+    "blue",
+    "red",
+    "amber",
+    "magenta",
+    "green",
+    "purple",
+    "white"
+   ],
+   "defaultDetail": "controller's own",
+   "description": "Not on PS5. The light bar's color while the police are not chasing you. Also works with a PS4 controller.",
+   "inProfiles": false,
+   "key": "controller_light_bar_color",
+   "label": "Light bar color",
+   "launchOnly": false
+  },
+  {
+   "advanced": false,
+   "choices": [
+    "blue",
+    "red",
+    "amber",
+    "magenta",
+    "green",
+    "purple",
+    "white"
+   ],
+   "defaultDetail": "light bar color",
+   "description": "Not on PS5. Instead of Light bar color while you play Jason. Police lights still win. Also works with a PS4 controller.",
+   "inProfiles": false,
+   "key": "controller_light_bar_jason",
+   "label": "Jason's light bar color",
+   "launchOnly": false
+  },
+  {
+   "advanced": false,
+   "choices": [
+    "blue",
+    "red",
+    "amber",
+    "magenta",
+    "green",
+    "purple",
+    "white"
+   ],
+   "defaultDetail": "light bar color",
+   "description": "Not on PS5. Instead of Light bar color while you play Lucia. Police lights still win. Also works with a PS4 controller.",
+   "inProfiles": false,
+   "key": "controller_light_bar_lucia",
+   "label": "Lucia's light bar color",
+   "launchOnly": false
+  },
+  {
+   "advanced": false,
+   "choices": [
+    "off",
+    "on"
+   ],
+   "defaultDetail": "off",
+   "description": "DualSense only, not on PS5. Player lights show wanted stars like PS5 player numbers. All off with none, all five blink at six.",
+   "inProfiles": false,
+   "key": "controller_wanted_stars",
+   "label": "Wanted stars on player lights",
+   "launchOnly": false
+  },
+  {
+   "advanced": false,
+   "choices": [
+    "off",
+    "on",
+    "both"
+   ],
+   "defaultDetail": "on",
+   "description": "DualSense: phone, calls, GPS and police radio on its speaker, or on your normal output too. Off with headphones in the controller.",
+   "inProfiles": false,
+   "key": "controller_speaker",
+   "label": "Controller speaker",
+   "launchOnly": false
+  },
+  {
+   "advanced": false,
+   "choices": [
+    "1",
+    "2",
+    "3",
+    "4",
+    "5",
+    "6",
+    "7",
+    "8",
+    "9",
+    "10"
+   ],
+   "defaultDetail": "10",
+   "description": "DualSense: how loud its speaker is, 1 to 10. Needs Controller speaker on.",
+   "inProfiles": false,
+   "key": "controller_speaker_volume",
+   "label": "Controller speaker volume",
+   "launchOnly": false
+  },
+  {
+   "advanced": false,
+   "choices": [
+    "off",
+    "controller speaker"
+   ],
+   "defaultDetail": "off",
+   "description": "DualSense: a press moves its speaker's sounds to the normal output, or back. Lit while muted.",
+   "inProfiles": false,
+   "key": "controller_mute_button",
+   "label": "Mute button",
+   "launchOnly": false
+  },
+  {
+   "advanced": false,
+   "choices": [
+    "off",
+    "on"
+   ],
+   "defaultDetail": "on",
+   "description": "DualSense: phone, calls and GPS play on the controller. Needs Controller speaker on.",
+   "inProfiles": false,
+   "key": "controller_speaker_phone",
+   "label": "Controller phone and GPS",
+   "launchOnly": false
+  },
+  {
+   "advanced": false,
+   "choices": [
+    "off",
+    "on"
+   ],
+   "defaultDetail": "on",
+   "description": "DualSense: the cop scanner plays on the controller. Needs Controller speaker on.",
+   "inProfiles": false,
+   "key": "controller_cop_scanner",
+   "label": "Controller cop scanner",
+   "launchOnly": false
+  },
+  {
+   "advanced": false,
+   "choices": [
+    "auto",
+    "bluetooth",
+    "usb"
+   ],
+   "defaultDetail": "auto",
+   "description": "Auto: cable if it's in, else Bluetooth. Bluetooth: always wireless. USB: no haptics or sound without cable. Also works with a PS4 controller.",
+   "inProfiles": false,
+   "key": "controller_connection",
+   "label": "Controller connection",
+   "launchOnly": false
+  },
+  {
+   "advanced": false,
+   "choices": [
+    "off",
+    "1",
+    "2",
+    "3",
+    "4",
+    "5",
+    "6",
+    "7",
+    "8",
+    "9",
+    "10"
+   ],
+   "defaultDetail": "10",
+   "description": "DualSense, on top of the game's own vibration setting: off there is off here. A low Windows volume for the controller makes it weaker.",
+   "inProfiles": false,
+   "key": "controller_vibration_strength",
+   "label": "Vibration strength",
+   "launchOnly": false
+  },
+  {
+   "advanced": false,
+   "choices": [
+    "off",
+    "low",
+    "medium",
+    "high",
+    "max"
+   ],
+   "defaultDetail": "off",
+   "description": "DualSense, USB and Bluetooth. Makes vibration stronger than on PS5, up to about Xbox strength at Max.",
+   "inProfiles": false,
+   "key": "controller_haptics_boost",
+   "label": "Haptics boost",
+   "launchOnly": false
+  },
+  {
+   "advanced": false,
+   "choices": [
+    "off",
+    "1",
+    "2",
+    "3",
+    "4",
+    "5",
+    "6",
+    "7",
+    "8",
+    "9",
+    "10",
+    "11",
+    "12",
+    "13",
+    "14",
+    "15",
+    "16",
+    "17",
+    "18",
+    "19",
+    "20"
+   ],
+   "defaultDetail": "10",
+   "description": "DualSense: how strong the adaptive triggers are. 10 is as on PS5. Above 10: stronger than PS5, uses more battery.",
+   "inProfiles": false,
+   "key": "controller_trigger_strength",
+   "label": "Trigger strength",
+   "launchOnly": false
+  },
+  {
+   "advanced": false,
+   "choices": [
+    "off",
+    "1",
+    "2",
+    "3",
+    "4",
+    "5",
+    "6",
+    "7",
+    "8",
+    "9",
+    "10",
+    "11",
+    "12",
+    "13",
+    "14",
+    "15",
+    "16",
+    "17",
+    "18",
+    "19",
+    "20"
+   ],
+   "defaultDetail": "match trigger strength",
+   "description": "Not on PS5. L2 on foot and as a passenger. Default and when unsure: Trigger strength. Above 10: stronger than PS5, uses more battery.",
+   "inProfiles": false,
+   "key": "controller_trigger_aim",
+   "label": "Aim trigger",
+   "launchOnly": false
+  },
+  {
+   "advanced": false,
+   "choices": [
+    "off",
+    "1",
+    "2",
+    "3",
+    "4",
+    "5",
+    "6",
+    "7",
+    "8",
+    "9",
+    "10",
+    "11",
+    "12",
+    "13",
+    "14",
+    "15",
+    "16",
+    "17",
+    "18",
+    "19",
+    "20"
+   ],
+   "defaultDetail": "match trigger strength",
+   "description": "Not on PS5. R2 on foot and as a passenger. Default and when unsure: Trigger strength. Above 10: stronger than PS5, uses more battery.",
+   "inProfiles": false,
+   "key": "controller_trigger_shoot",
+   "label": "Shoot trigger",
+   "launchOnly": false
+  },
+  {
+   "advanced": false,
+   "choices": [
+    "off",
+    "1",
+    "2",
+    "3",
+    "4",
+    "5",
+    "6",
+    "7",
+    "8",
+    "9",
+    "10",
+    "11",
+    "12",
+    "13",
+    "14",
+    "15",
+    "16",
+    "17",
+    "18",
+    "19",
+    "20"
+   ],
+   "defaultDetail": "match trigger strength",
+   "description": "Not on PS5. L2 in the driver's seat of any vehicle. Default and when unsure: Trigger strength. Above 10: stronger than PS5, uses more battery.",
+   "inProfiles": false,
+   "key": "controller_trigger_brake",
+   "label": "Brake trigger",
+   "launchOnly": false
+  },
+  {
+   "advanced": false,
+   "choices": [
+    "off",
+    "1",
+    "2",
+    "3",
+    "4",
+    "5",
+    "6",
+    "7",
+    "8",
+    "9",
+    "10",
+    "11",
+    "12",
+    "13",
+    "14",
+    "15",
+    "16",
+    "17",
+    "18",
+    "19",
+    "20"
+   ],
+   "defaultDetail": "match trigger strength",
+   "description": "Not on PS5. R2 in the driver's seat of any vehicle. Default and when unsure: Trigger strength. Above 10: stronger than PS5, uses more battery.",
+   "inProfiles": false,
+   "key": "controller_trigger_gas",
+   "label": "Gas trigger",
+   "launchOnly": false
+  },
+  {
+   "advanced": false,
+   "choices": [
+    "off",
+    "1",
+    "2",
+    "3",
+    "4",
+    "5",
+    "6",
+    "7",
+    "8",
+    "9",
+    "10"
+   ],
+   "defaultDetail": "off",
+   "description": "Not on PS5, uses more battery. Steady resistance on both triggers, 10 is full. Adds to light game effects. Off in menus, the map and F10.",
+   "inProfiles": false,
+   "key": "controller_trigger_stiffness",
+   "label": "Always on stiffness",
+   "launchOnly": false
+  },
+  {
+   "advanced": false,
+   "choices": [
+    "off",
+    "map",
+    "swipes",
+    "map and swipes"
+   ],
+   "defaultDetail": "map and swipes",
+   "description": "Not on PS5. One finger moves around the map, two zoom it. Swipes are D-pad presses outside the map. Also works with a PS4 controller.",
+   "inProfiles": false,
+   "key": "controller_touchpad",
+   "label": "Touchpad",
+   "launchOnly": false
+  },
+  {
+   "advanced": false,
+   "choices": [
+    "1",
+    "2",
+    "3",
+    "4",
+    "5",
+    "6",
+    "7",
+    "8",
+    "9",
+    "10"
+   ],
+   "defaultDetail": "5",
+   "description": "How fast the touchpad moves and zooms the map, 1 to 10. Higher also takes shorter swipes. Also works with a PS4 controller.",
+   "inProfiles": false,
+   "key": "controller_touchpad_sensitivity",
+   "label": "Touchpad sensitivity",
+   "launchOnly": false
+  },
+  {
+   "advanced": false,
+   "choices": [
+    "off",
+    "on"
+   ],
+   "defaultDetail": "off",
+   "description": "Off: you move across the map the way your finger goes. On: your finger pulls the map along. Also works with a PS4 controller.",
+   "inProfiles": false,
+   "key": "controller_touchpad_invert",
+   "label": "Invert touchpad map",
+   "launchOnly": false
+  },
+  {
+   "advanced": false,
+   "choices": [
+    "off",
+    "cross",
+    "circle",
+    "square",
+    "triangle",
+    "L1",
+    "R1",
+    "L2",
+    "R2",
+    "L3",
+    "R3",
+    "d-pad up",
+    "d-pad down",
+    "d-pad left",
+    "d-pad right",
+    "options",
+    "touchpad click"
+   ],
+   "defaultDetail": "d-pad up",
+   "description": "What this swipe on the touchpad presses while you play. Needs Swipes on under Touchpad. Also works with a PS4 controller.",
+   "inProfiles": false,
+   "key": "controller_swipe_up",
+   "label": "Swipe up",
+   "launchOnly": false
+  },
+  {
+   "advanced": false,
+   "choices": [
+    "off",
+    "cross",
+    "circle",
+    "square",
+    "triangle",
+    "L1",
+    "R1",
+    "L2",
+    "R2",
+    "L3",
+    "R3",
+    "d-pad up",
+    "d-pad down",
+    "d-pad left",
+    "d-pad right",
+    "options",
+    "touchpad click"
+   ],
+   "defaultDetail": "d-pad down",
+   "description": "What this swipe on the touchpad presses while you play. Needs Swipes on under Touchpad. Also works with a PS4 controller.",
+   "inProfiles": false,
+   "key": "controller_swipe_down",
+   "label": "Swipe down",
+   "launchOnly": false
+  },
+  {
+   "advanced": false,
+   "choices": [
+    "off",
+    "cross",
+    "circle",
+    "square",
+    "triangle",
+    "L1",
+    "R1",
+    "L2",
+    "R2",
+    "L3",
+    "R3",
+    "d-pad up",
+    "d-pad down",
+    "d-pad left",
+    "d-pad right",
+    "options",
+    "touchpad click"
+   ],
+   "defaultDetail": "d-pad left",
+   "description": "What this swipe on the touchpad presses while you play. Needs Swipes on under Touchpad. Also works with a PS4 controller.",
+   "inProfiles": false,
+   "key": "controller_swipe_left",
+   "label": "Swipe left",
+   "launchOnly": false
+  },
+  {
+   "advanced": false,
+   "choices": [
+    "off",
+    "cross",
+    "circle",
+    "square",
+    "triangle",
+    "L1",
+    "R1",
+    "L2",
+    "R2",
+    "L3",
+    "R3",
+    "d-pad up",
+    "d-pad down",
+    "d-pad left",
+    "d-pad right",
+    "options",
+    "touchpad click"
+   ],
+   "defaultDetail": "d-pad right",
+   "description": "What this swipe on the touchpad presses while you play. Needs Swipes on under Touchpad. Also works with a PS4 controller.",
+   "inProfiles": false,
+   "key": "controller_swipe_right",
+   "label": "Swipe right",
+   "launchOnly": false
+  },
+  {
+   "advanced": false,
+   "choices": [
+    "off",
+    "cross",
+    "circle",
+    "square",
+    "triangle",
+    "L1",
+    "R1",
+    "L2",
+    "R2",
+    "L3",
+    "R3",
+    "d-pad up",
+    "d-pad down",
+    "d-pad left",
+    "d-pad right",
+    "options",
+    "touchpad click"
+   ],
+   "defaultDetail": "off",
+   "description": "Held down while the finger stays after the swipe. Off: only the swipe. Needs Swipes on. Also works with a PS4 controller.",
+   "inProfiles": false,
+   "key": "controller_swipe_up_hold",
+   "label": "Swipe up and hold",
+   "launchOnly": false
+  },
+  {
+   "advanced": false,
+   "choices": [
+    "off",
+    "cross",
+    "circle",
+    "square",
+    "triangle",
+    "L1",
+    "R1",
+    "L2",
+    "R2",
+    "L3",
+    "R3",
+    "d-pad up",
+    "d-pad down",
+    "d-pad left",
+    "d-pad right",
+    "options",
+    "touchpad click"
+   ],
+   "defaultDetail": "off",
+   "description": "Held down while the finger stays after the swipe. Off: only the swipe. Needs Swipes on. Also works with a PS4 controller.",
+   "inProfiles": false,
+   "key": "controller_swipe_down_hold",
+   "label": "Swipe down and hold",
+   "launchOnly": false
+  },
+  {
+   "advanced": false,
+   "choices": [
+    "off",
+    "cross",
+    "circle",
+    "square",
+    "triangle",
+    "L1",
+    "R1",
+    "L2",
+    "R2",
+    "L3",
+    "R3",
+    "d-pad up",
+    "d-pad down",
+    "d-pad left",
+    "d-pad right",
+    "options",
+    "touchpad click"
+   ],
+   "defaultDetail": "off",
+   "description": "Held down while the finger stays after the swipe. Off: only the swipe. Needs Swipes on. Also works with a PS4 controller.",
+   "inProfiles": false,
+   "key": "controller_swipe_left_hold",
+   "label": "Swipe left and hold",
+   "launchOnly": false
+  },
+  {
+   "advanced": false,
+   "choices": [
+    "off",
+    "cross",
+    "circle",
+    "square",
+    "triangle",
+    "L1",
+    "R1",
+    "L2",
+    "R2",
+    "L3",
+    "R3",
+    "d-pad up",
+    "d-pad down",
+    "d-pad left",
+    "d-pad right",
+    "options",
+    "touchpad click"
+   ],
+   "defaultDetail": "off",
+   "description": "Held down while the finger stays after the swipe. Off: only the swipe. Needs Swipes on. Also works with a PS4 controller.",
+   "inProfiles": false,
+   "key": "controller_swipe_right_hold",
+   "label": "Swipe right and hold",
+   "launchOnly": false
+  },
+  {
+   "advanced": false,
+   "choices": [
+    "cross / A",
+    "circle / B",
+    "square / X",
+    "triangle / Y",
+    "L1 / LB",
+    "R1 / RB",
+    "L2 / LT",
+    "R2 / RT",
+    "L3 / LS",
+    "R3 / RS",
+    "d-pad up",
+    "d-pad down",
+    "d-pad left",
+    "d-pad right",
+    "options / Menu",
+    "touchpad click / View"
+   ],
+   "defaultDetail": "cross / A",
+   "description": "What this button presses while you play. Menus, the map and F10 stay normal. Prompts on screen still show the original buttons.",
+   "inProfiles": false,
+   "key": "controller_remap_cross",
+   "label": "Cross / A",
+   "launchOnly": false
+  },
+  {
+   "advanced": false,
+   "choices": [
+    "cross / A",
+    "circle / B",
+    "square / X",
+    "triangle / Y",
+    "L1 / LB",
+    "R1 / RB",
+    "L2 / LT",
+    "R2 / RT",
+    "L3 / LS",
+    "R3 / RS",
+    "d-pad up",
+    "d-pad down",
+    "d-pad left",
+    "d-pad right",
+    "options / Menu",
+    "touchpad click / View"
+   ],
+   "defaultDetail": "circle / B",
+   "description": "What this button presses while you play. Menus, the map and F10 stay normal. Prompts on screen still show the original buttons.",
+   "inProfiles": false,
+   "key": "controller_remap_circle",
+   "label": "Circle / B",
+   "launchOnly": false
+  },
+  {
+   "advanced": false,
+   "choices": [
+    "cross / A",
+    "circle / B",
+    "square / X",
+    "triangle / Y",
+    "L1 / LB",
+    "R1 / RB",
+    "L2 / LT",
+    "R2 / RT",
+    "L3 / LS",
+    "R3 / RS",
+    "d-pad up",
+    "d-pad down",
+    "d-pad left",
+    "d-pad right",
+    "options / Menu",
+    "touchpad click / View"
+   ],
+   "defaultDetail": "square / X",
+   "description": "What this button presses while you play. Menus, the map and F10 stay normal. Prompts on screen still show the original buttons.",
+   "inProfiles": false,
+   "key": "controller_remap_square",
+   "label": "Square / X",
+   "launchOnly": false
+  },
+  {
+   "advanced": false,
+   "choices": [
+    "cross / A",
+    "circle / B",
+    "square / X",
+    "triangle / Y",
+    "L1 / LB",
+    "R1 / RB",
+    "L2 / LT",
+    "R2 / RT",
+    "L3 / LS",
+    "R3 / RS",
+    "d-pad up",
+    "d-pad down",
+    "d-pad left",
+    "d-pad right",
+    "options / Menu",
+    "touchpad click / View"
+   ],
+   "defaultDetail": "triangle / Y",
+   "description": "What this button presses while you play. Menus, the map and F10 stay normal. Prompts on screen still show the original buttons.",
+   "inProfiles": false,
+   "key": "controller_remap_triangle",
+   "label": "Triangle / Y",
+   "launchOnly": false
+  },
+  {
+   "advanced": false,
+   "choices": [
+    "cross / A",
+    "circle / B",
+    "square / X",
+    "triangle / Y",
+    "L1 / LB",
+    "R1 / RB",
+    "L2 / LT",
+    "R2 / RT",
+    "L3 / LS",
+    "R3 / RS",
+    "d-pad up",
+    "d-pad down",
+    "d-pad left",
+    "d-pad right",
+    "options / Menu",
+    "touchpad click / View"
+   ],
+   "defaultDetail": "L1 / LB",
+   "description": "What this button presses while you play. Menus, the map and F10 stay normal. Prompts on screen still show the original buttons.",
+   "inProfiles": false,
+   "key": "controller_remap_l1",
+   "label": "L1 / LB",
+   "launchOnly": false
+  },
+  {
+   "advanced": false,
+   "choices": [
+    "cross / A",
+    "circle / B",
+    "square / X",
+    "triangle / Y",
+    "L1 / LB",
+    "R1 / RB",
+    "L2 / LT",
+    "R2 / RT",
+    "L3 / LS",
+    "R3 / RS",
+    "d-pad up",
+    "d-pad down",
+    "d-pad left",
+    "d-pad right",
+    "options / Menu",
+    "touchpad click / View"
+   ],
+   "defaultDetail": "R1 / RB",
+   "description": "What this button presses while you play. Menus, the map and F10 stay normal. Prompts on screen still show the original buttons.",
+   "inProfiles": false,
+   "key": "controller_remap_r1",
+   "label": "R1 / RB",
+   "launchOnly": false
+  },
+  {
+   "advanced": false,
+   "choices": [
+    "cross / A",
+    "circle / B",
+    "square / X",
+    "triangle / Y",
+    "L1 / LB",
+    "R1 / RB",
+    "L2 / LT",
+    "R2 / RT",
+    "L3 / LS",
+    "R3 / RS",
+    "d-pad up",
+    "d-pad down",
+    "d-pad left",
+    "d-pad right",
+    "options / Menu",
+    "touchpad click / View"
+   ],
+   "defaultDetail": "L2 / LT",
+   "description": "What this button presses while you play. Menus, the map and F10 stay normal. Prompts on screen still show the original buttons.",
+   "inProfiles": false,
+   "key": "controller_remap_l2",
+   "label": "L2 / LT",
+   "launchOnly": false
+  },
+  {
+   "advanced": false,
+   "choices": [
+    "cross / A",
+    "circle / B",
+    "square / X",
+    "triangle / Y",
+    "L1 / LB",
+    "R1 / RB",
+    "L2 / LT",
+    "R2 / RT",
+    "L3 / LS",
+    "R3 / RS",
+    "d-pad up",
+    "d-pad down",
+    "d-pad left",
+    "d-pad right",
+    "options / Menu",
+    "touchpad click / View"
+   ],
+   "defaultDetail": "R2 / RT",
+   "description": "What this button presses while you play. Menus, the map and F10 stay normal. Prompts on screen still show the original buttons.",
+   "inProfiles": false,
+   "key": "controller_remap_r2",
+   "label": "R2 / RT",
+   "launchOnly": false
+  },
+  {
+   "advanced": false,
+   "choices": [
+    "cross / A",
+    "circle / B",
+    "square / X",
+    "triangle / Y",
+    "L1 / LB",
+    "R1 / RB",
+    "L2 / LT",
+    "R2 / RT",
+    "L3 / LS",
+    "R3 / RS",
+    "d-pad up",
+    "d-pad down",
+    "d-pad left",
+    "d-pad right",
+    "options / Menu",
+    "touchpad click / View"
+   ],
+   "defaultDetail": "L3 / LS",
+   "description": "What this button presses while you play. Menus, the map and F10 stay normal. Prompts on screen still show the original buttons.",
+   "inProfiles": false,
+   "key": "controller_remap_l3",
+   "label": "L3 / LS",
+   "launchOnly": false
+  },
+  {
+   "advanced": false,
+   "choices": [
+    "cross / A",
+    "circle / B",
+    "square / X",
+    "triangle / Y",
+    "L1 / LB",
+    "R1 / RB",
+    "L2 / LT",
+    "R2 / RT",
+    "L3 / LS",
+    "R3 / RS",
+    "d-pad up",
+    "d-pad down",
+    "d-pad left",
+    "d-pad right",
+    "options / Menu",
+    "touchpad click / View"
+   ],
+   "defaultDetail": "R3 / RS",
+   "description": "What this button presses while you play. Menus, the map and F10 stay normal. Prompts on screen still show the original buttons.",
+   "inProfiles": false,
+   "key": "controller_remap_r3",
+   "label": "R3 / RS",
+   "launchOnly": false
+  },
+  {
+   "advanced": false,
+   "choices": [
+    "cross / A",
+    "circle / B",
+    "square / X",
+    "triangle / Y",
+    "L1 / LB",
+    "R1 / RB",
+    "L2 / LT",
+    "R2 / RT",
+    "L3 / LS",
+    "R3 / RS",
+    "d-pad up",
+    "d-pad down",
+    "d-pad left",
+    "d-pad right",
+    "options / Menu",
+    "touchpad click / View"
+   ],
+   "defaultDetail": "d-pad up",
+   "description": "What this button presses while you play. Menus, the map and F10 stay normal. Prompts on screen still show the original buttons.",
+   "inProfiles": false,
+   "key": "controller_remap_up",
+   "label": "D-pad up",
+   "launchOnly": false
+  },
+  {
+   "advanced": false,
+   "choices": [
+    "cross / A",
+    "circle / B",
+    "square / X",
+    "triangle / Y",
+    "L1 / LB",
+    "R1 / RB",
+    "L2 / LT",
+    "R2 / RT",
+    "L3 / LS",
+    "R3 / RS",
+    "d-pad up",
+    "d-pad down",
+    "d-pad left",
+    "d-pad right",
+    "options / Menu",
+    "touchpad click / View"
+   ],
+   "defaultDetail": "d-pad down",
+   "description": "What this button presses while you play. Menus, the map and F10 stay normal. Prompts on screen still show the original buttons.",
+   "inProfiles": false,
+   "key": "controller_remap_down",
+   "label": "D-pad down",
+   "launchOnly": false
+  },
+  {
+   "advanced": false,
+   "choices": [
+    "cross / A",
+    "circle / B",
+    "square / X",
+    "triangle / Y",
+    "L1 / LB",
+    "R1 / RB",
+    "L2 / LT",
+    "R2 / RT",
+    "L3 / LS",
+    "R3 / RS",
+    "d-pad up",
+    "d-pad down",
+    "d-pad left",
+    "d-pad right",
+    "options / Menu",
+    "touchpad click / View"
+   ],
+   "defaultDetail": "d-pad left",
+   "description": "What this button presses while you play. Menus, the map and F10 stay normal. Prompts on screen still show the original buttons.",
+   "inProfiles": false,
+   "key": "controller_remap_left",
+   "label": "D-pad left",
+   "launchOnly": false
+  },
+  {
+   "advanced": false,
+   "choices": [
+    "cross / A",
+    "circle / B",
+    "square / X",
+    "triangle / Y",
+    "L1 / LB",
+    "R1 / RB",
+    "L2 / LT",
+    "R2 / RT",
+    "L3 / LS",
+    "R3 / RS",
+    "d-pad up",
+    "d-pad down",
+    "d-pad left",
+    "d-pad right",
+    "options / Menu",
+    "touchpad click / View"
+   ],
+   "defaultDetail": "d-pad right",
+   "description": "What this button presses while you play. Menus, the map and F10 stay normal. Prompts on screen still show the original buttons.",
+   "inProfiles": false,
+   "key": "controller_remap_right",
+   "label": "D-pad right",
+   "launchOnly": false
+  },
+  {
+   "advanced": false,
+   "choices": [
+    "cross / A",
+    "circle / B",
+    "square / X",
+    "triangle / Y",
+    "L1 / LB",
+    "R1 / RB",
+    "L2 / LT",
+    "R2 / RT",
+    "L3 / LS",
+    "R3 / RS",
+    "d-pad up",
+    "d-pad down",
+    "d-pad left",
+    "d-pad right",
+    "options / Menu",
+    "touchpad click / View"
+   ],
+   "defaultDetail": "options / Menu",
+   "description": "What this button presses while you play. Menus, the map and F10 stay normal. Prompts on screen still show the original buttons.",
+   "inProfiles": false,
+   "key": "controller_remap_options",
+   "label": "Options / Menu",
+   "launchOnly": false
+  },
+  {
+   "advanced": false,
+   "choices": [
+    "cross / A",
+    "circle / B",
+    "square / X",
+    "triangle / Y",
+    "L1 / LB",
+    "R1 / RB",
+    "L2 / LT",
+    "R2 / RT",
+    "L3 / LS",
+    "R3 / RS",
+    "d-pad up",
+    "d-pad down",
+    "d-pad left",
+    "d-pad right",
+    "options / Menu",
+    "touchpad click / View"
+   ],
+   "defaultDetail": "touchpad click / View",
+   "description": "What this button presses while you play. Menus, the map and F10 stay normal. Prompts on screen still show the original buttons.",
+   "inProfiles": false,
+   "key": "controller_remap_touchpad_click",
+   "label": "Create / Touchpad click / View",
+   "launchOnly": false
+  },
+  {
+   "advanced": false,
+   "choices": [
+    "cross / A",
+    "circle / B",
+    "square / X",
+    "triangle / Y",
+    "L1 / LB",
+    "R1 / RB",
+    "L2 / LT",
+    "R2 / RT",
+    "L3 / LS",
+    "R3 / RS",
+    "d-pad up",
+    "d-pad down",
+    "d-pad left",
+    "d-pad right",
+    "options / Menu",
+    "touchpad click / View"
+   ],
+   "defaultDetail": "cross / A",
+   "description": "What this button presses while you play. Menus, the map and F10 stay normal. Prompts on screen still show the original buttons.",
+   "inProfiles": false,
+   "key": "controller_remap_drive_cross",
+   "label": "Cross / A",
+   "launchOnly": false
+  },
+  {
+   "advanced": false,
+   "choices": [
+    "cross / A",
+    "circle / B",
+    "square / X",
+    "triangle / Y",
+    "L1 / LB",
+    "R1 / RB",
+    "L2 / LT",
+    "R2 / RT",
+    "L3 / LS",
+    "R3 / RS",
+    "d-pad up",
+    "d-pad down",
+    "d-pad left",
+    "d-pad right",
+    "options / Menu",
+    "touchpad click / View"
+   ],
+   "defaultDetail": "circle / B",
+   "description": "What this button presses while you play. Menus, the map and F10 stay normal. Prompts on screen still show the original buttons.",
+   "inProfiles": false,
+   "key": "controller_remap_drive_circle",
+   "label": "Circle / B",
+   "launchOnly": false
+  },
+  {
+   "advanced": false,
+   "choices": [
+    "cross / A",
+    "circle / B",
+    "square / X",
+    "triangle / Y",
+    "L1 / LB",
+    "R1 / RB",
+    "L2 / LT",
+    "R2 / RT",
+    "L3 / LS",
+    "R3 / RS",
+    "d-pad up",
+    "d-pad down",
+    "d-pad left",
+    "d-pad right",
+    "options / Menu",
+    "touchpad click / View"
+   ],
+   "defaultDetail": "square / X",
+   "description": "What this button presses while you play. Menus, the map and F10 stay normal. Prompts on screen still show the original buttons.",
+   "inProfiles": false,
+   "key": "controller_remap_drive_square",
+   "label": "Square / X",
+   "launchOnly": false
+  },
+  {
+   "advanced": false,
+   "choices": [
+    "cross / A",
+    "circle / B",
+    "square / X",
+    "triangle / Y",
+    "L1 / LB",
+    "R1 / RB",
+    "L2 / LT",
+    "R2 / RT",
+    "L3 / LS",
+    "R3 / RS",
+    "d-pad up",
+    "d-pad down",
+    "d-pad left",
+    "d-pad right",
+    "options / Menu",
+    "touchpad click / View"
+   ],
+   "defaultDetail": "triangle / Y",
+   "description": "What this button presses while you play. Menus, the map and F10 stay normal. Prompts on screen still show the original buttons.",
+   "inProfiles": false,
+   "key": "controller_remap_drive_triangle",
+   "label": "Triangle / Y",
+   "launchOnly": false
+  },
+  {
+   "advanced": false,
+   "choices": [
+    "cross / A",
+    "circle / B",
+    "square / X",
+    "triangle / Y",
+    "L1 / LB",
+    "R1 / RB",
+    "L2 / LT",
+    "R2 / RT",
+    "L3 / LS",
+    "R3 / RS",
+    "d-pad up",
+    "d-pad down",
+    "d-pad left",
+    "d-pad right",
+    "options / Menu",
+    "touchpad click / View"
+   ],
+   "defaultDetail": "L1 / LB",
+   "description": "What this button presses while you play. Menus, the map and F10 stay normal. Prompts on screen still show the original buttons.",
+   "inProfiles": false,
+   "key": "controller_remap_drive_l1",
+   "label": "L1 / LB",
+   "launchOnly": false
+  },
+  {
+   "advanced": false,
+   "choices": [
+    "cross / A",
+    "circle / B",
+    "square / X",
+    "triangle / Y",
+    "L1 / LB",
+    "R1 / RB",
+    "L2 / LT",
+    "R2 / RT",
+    "L3 / LS",
+    "R3 / RS",
+    "d-pad up",
+    "d-pad down",
+    "d-pad left",
+    "d-pad right",
+    "options / Menu",
+    "touchpad click / View"
+   ],
+   "defaultDetail": "R1 / RB",
+   "description": "What this button presses while you play. Menus, the map and F10 stay normal. Prompts on screen still show the original buttons.",
+   "inProfiles": false,
+   "key": "controller_remap_drive_r1",
+   "label": "R1 / RB",
+   "launchOnly": false
+  },
+  {
+   "advanced": false,
+   "choices": [
+    "cross / A",
+    "circle / B",
+    "square / X",
+    "triangle / Y",
+    "L1 / LB",
+    "R1 / RB",
+    "L2 / LT",
+    "R2 / RT",
+    "L3 / LS",
+    "R3 / RS",
+    "d-pad up",
+    "d-pad down",
+    "d-pad left",
+    "d-pad right",
+    "options / Menu",
+    "touchpad click / View"
+   ],
+   "defaultDetail": "L2 / LT",
+   "description": "What this button presses while you play. Menus, the map and F10 stay normal. Prompts on screen still show the original buttons.",
+   "inProfiles": false,
+   "key": "controller_remap_drive_l2",
+   "label": "L2 / LT",
+   "launchOnly": false
+  },
+  {
+   "advanced": false,
+   "choices": [
+    "cross / A",
+    "circle / B",
+    "square / X",
+    "triangle / Y",
+    "L1 / LB",
+    "R1 / RB",
+    "L2 / LT",
+    "R2 / RT",
+    "L3 / LS",
+    "R3 / RS",
+    "d-pad up",
+    "d-pad down",
+    "d-pad left",
+    "d-pad right",
+    "options / Menu",
+    "touchpad click / View"
+   ],
+   "defaultDetail": "R2 / RT",
+   "description": "What this button presses while you play. Menus, the map and F10 stay normal. Prompts on screen still show the original buttons.",
+   "inProfiles": false,
+   "key": "controller_remap_drive_r2",
+   "label": "R2 / RT",
+   "launchOnly": false
+  },
+  {
+   "advanced": false,
+   "choices": [
+    "cross / A",
+    "circle / B",
+    "square / X",
+    "triangle / Y",
+    "L1 / LB",
+    "R1 / RB",
+    "L2 / LT",
+    "R2 / RT",
+    "L3 / LS",
+    "R3 / RS",
+    "d-pad up",
+    "d-pad down",
+    "d-pad left",
+    "d-pad right",
+    "options / Menu",
+    "touchpad click / View"
+   ],
+   "defaultDetail": "L3 / LS",
+   "description": "What this button presses while you play. Menus, the map and F10 stay normal. Prompts on screen still show the original buttons.",
+   "inProfiles": false,
+   "key": "controller_remap_drive_l3",
+   "label": "L3 / LS",
+   "launchOnly": false
+  },
+  {
+   "advanced": false,
+   "choices": [
+    "cross / A",
+    "circle / B",
+    "square / X",
+    "triangle / Y",
+    "L1 / LB",
+    "R1 / RB",
+    "L2 / LT",
+    "R2 / RT",
+    "L3 / LS",
+    "R3 / RS",
+    "d-pad up",
+    "d-pad down",
+    "d-pad left",
+    "d-pad right",
+    "options / Menu",
+    "touchpad click / View"
+   ],
+   "defaultDetail": "R3 / RS",
+   "description": "What this button presses while you play. Menus, the map and F10 stay normal. Prompts on screen still show the original buttons.",
+   "inProfiles": false,
+   "key": "controller_remap_drive_r3",
+   "label": "R3 / RS",
+   "launchOnly": false
+  },
+  {
+   "advanced": false,
+   "choices": [
+    "cross / A",
+    "circle / B",
+    "square / X",
+    "triangle / Y",
+    "L1 / LB",
+    "R1 / RB",
+    "L2 / LT",
+    "R2 / RT",
+    "L3 / LS",
+    "R3 / RS",
+    "d-pad up",
+    "d-pad down",
+    "d-pad left",
+    "d-pad right",
+    "options / Menu",
+    "touchpad click / View"
+   ],
+   "defaultDetail": "d-pad up",
+   "description": "What this button presses while you play. Menus, the map and F10 stay normal. Prompts on screen still show the original buttons.",
+   "inProfiles": false,
+   "key": "controller_remap_drive_up",
+   "label": "D-pad up",
+   "launchOnly": false
+  },
+  {
+   "advanced": false,
+   "choices": [
+    "cross / A",
+    "circle / B",
+    "square / X",
+    "triangle / Y",
+    "L1 / LB",
+    "R1 / RB",
+    "L2 / LT",
+    "R2 / RT",
+    "L3 / LS",
+    "R3 / RS",
+    "d-pad up",
+    "d-pad down",
+    "d-pad left",
+    "d-pad right",
+    "options / Menu",
+    "touchpad click / View"
+   ],
+   "defaultDetail": "d-pad down",
+   "description": "What this button presses while you play. Menus, the map and F10 stay normal. Prompts on screen still show the original buttons.",
+   "inProfiles": false,
+   "key": "controller_remap_drive_down",
+   "label": "D-pad down",
+   "launchOnly": false
+  },
+  {
+   "advanced": false,
+   "choices": [
+    "cross / A",
+    "circle / B",
+    "square / X",
+    "triangle / Y",
+    "L1 / LB",
+    "R1 / RB",
+    "L2 / LT",
+    "R2 / RT",
+    "L3 / LS",
+    "R3 / RS",
+    "d-pad up",
+    "d-pad down",
+    "d-pad left",
+    "d-pad right",
+    "options / Menu",
+    "touchpad click / View"
+   ],
+   "defaultDetail": "d-pad left",
+   "description": "What this button presses while you play. Menus, the map and F10 stay normal. Prompts on screen still show the original buttons.",
+   "inProfiles": false,
+   "key": "controller_remap_drive_left",
+   "label": "D-pad left",
+   "launchOnly": false
+  },
+  {
+   "advanced": false,
+   "choices": [
+    "cross / A",
+    "circle / B",
+    "square / X",
+    "triangle / Y",
+    "L1 / LB",
+    "R1 / RB",
+    "L2 / LT",
+    "R2 / RT",
+    "L3 / LS",
+    "R3 / RS",
+    "d-pad up",
+    "d-pad down",
+    "d-pad left",
+    "d-pad right",
+    "options / Menu",
+    "touchpad click / View"
+   ],
+   "defaultDetail": "d-pad right",
+   "description": "What this button presses while you play. Menus, the map and F10 stay normal. Prompts on screen still show the original buttons.",
+   "inProfiles": false,
+   "key": "controller_remap_drive_right",
+   "label": "D-pad right",
+   "launchOnly": false
+  },
+  {
+   "advanced": false,
+   "choices": [
+    "cross / A",
+    "circle / B",
+    "square / X",
+    "triangle / Y",
+    "L1 / LB",
+    "R1 / RB",
+    "L2 / LT",
+    "R2 / RT",
+    "L3 / LS",
+    "R3 / RS",
+    "d-pad up",
+    "d-pad down",
+    "d-pad left",
+    "d-pad right",
+    "options / Menu",
+    "touchpad click / View"
+   ],
+   "defaultDetail": "options / Menu",
+   "description": "What this button presses while you play. Menus, the map and F10 stay normal. Prompts on screen still show the original buttons.",
+   "inProfiles": false,
+   "key": "controller_remap_drive_options",
+   "label": "Options / Menu",
+   "launchOnly": false
+  },
+  {
+   "advanced": false,
+   "choices": [
+    "cross / A",
+    "circle / B",
+    "square / X",
+    "triangle / Y",
+    "L1 / LB",
+    "R1 / RB",
+    "L2 / LT",
+    "R2 / RT",
+    "L3 / LS",
+    "R3 / RS",
+    "d-pad up",
+    "d-pad down",
+    "d-pad left",
+    "d-pad right",
+    "options / Menu",
+    "touchpad click / View"
+   ],
+   "defaultDetail": "touchpad click / View",
+   "description": "What this button presses while you play. Menus, the map and F10 stay normal. Prompts on screen still show the original buttons.",
+   "inProfiles": false,
+   "key": "controller_remap_drive_touchpad_click",
+   "label": "Create / Touchpad click / View",
+   "launchOnly": false
+  },
+  {
+   "advanced": false,
+   "choices": [
+    "cross / A",
+    "circle / B",
+    "square / X",
+    "triangle / Y",
+    "L1 / LB",
+    "R1 / RB",
+    "L2 / LT",
+    "R2 / RT",
+    "L3 / LS",
+    "R3 / RS",
+    "d-pad up",
+    "d-pad down",
+    "d-pad left",
+    "d-pad right",
+    "options / Menu",
+    "touchpad click / View"
+   ],
+   "defaultDetail": "cross / A",
+   "description": "What this button presses while you play. Menus, the map and F10 stay normal. Prompts on screen still show the original buttons.",
+   "inProfiles": false,
+   "key": "controller_remap_boat_cross",
+   "label": "Cross / A",
+   "launchOnly": false
+  },
+  {
+   "advanced": false,
+   "choices": [
+    "cross / A",
+    "circle / B",
+    "square / X",
+    "triangle / Y",
+    "L1 / LB",
+    "R1 / RB",
+    "L2 / LT",
+    "R2 / RT",
+    "L3 / LS",
+    "R3 / RS",
+    "d-pad up",
+    "d-pad down",
+    "d-pad left",
+    "d-pad right",
+    "options / Menu",
+    "touchpad click / View"
+   ],
+   "defaultDetail": "circle / B",
+   "description": "What this button presses while you play. Menus, the map and F10 stay normal. Prompts on screen still show the original buttons.",
+   "inProfiles": false,
+   "key": "controller_remap_boat_circle",
+   "label": "Circle / B",
+   "launchOnly": false
+  },
+  {
+   "advanced": false,
+   "choices": [
+    "cross / A",
+    "circle / B",
+    "square / X",
+    "triangle / Y",
+    "L1 / LB",
+    "R1 / RB",
+    "L2 / LT",
+    "R2 / RT",
+    "L3 / LS",
+    "R3 / RS",
+    "d-pad up",
+    "d-pad down",
+    "d-pad left",
+    "d-pad right",
+    "options / Menu",
+    "touchpad click / View"
+   ],
+   "defaultDetail": "square / X",
+   "description": "What this button presses while you play. Menus, the map and F10 stay normal. Prompts on screen still show the original buttons.",
+   "inProfiles": false,
+   "key": "controller_remap_boat_square",
+   "label": "Square / X",
+   "launchOnly": false
+  },
+  {
+   "advanced": false,
+   "choices": [
+    "cross / A",
+    "circle / B",
+    "square / X",
+    "triangle / Y",
+    "L1 / LB",
+    "R1 / RB",
+    "L2 / LT",
+    "R2 / RT",
+    "L3 / LS",
+    "R3 / RS",
+    "d-pad up",
+    "d-pad down",
+    "d-pad left",
+    "d-pad right",
+    "options / Menu",
+    "touchpad click / View"
+   ],
+   "defaultDetail": "triangle / Y",
+   "description": "What this button presses while you play. Menus, the map and F10 stay normal. Prompts on screen still show the original buttons.",
+   "inProfiles": false,
+   "key": "controller_remap_boat_triangle",
+   "label": "Triangle / Y",
+   "launchOnly": false
+  },
+  {
+   "advanced": false,
+   "choices": [
+    "cross / A",
+    "circle / B",
+    "square / X",
+    "triangle / Y",
+    "L1 / LB",
+    "R1 / RB",
+    "L2 / LT",
+    "R2 / RT",
+    "L3 / LS",
+    "R3 / RS",
+    "d-pad up",
+    "d-pad down",
+    "d-pad left",
+    "d-pad right",
+    "options / Menu",
+    "touchpad click / View"
+   ],
+   "defaultDetail": "L1 / LB",
+   "description": "What this button presses while you play. Menus, the map and F10 stay normal. Prompts on screen still show the original buttons.",
+   "inProfiles": false,
+   "key": "controller_remap_boat_l1",
+   "label": "L1 / LB",
+   "launchOnly": false
+  },
+  {
+   "advanced": false,
+   "choices": [
+    "cross / A",
+    "circle / B",
+    "square / X",
+    "triangle / Y",
+    "L1 / LB",
+    "R1 / RB",
+    "L2 / LT",
+    "R2 / RT",
+    "L3 / LS",
+    "R3 / RS",
+    "d-pad up",
+    "d-pad down",
+    "d-pad left",
+    "d-pad right",
+    "options / Menu",
+    "touchpad click / View"
+   ],
+   "defaultDetail": "R1 / RB",
+   "description": "What this button presses while you play. Menus, the map and F10 stay normal. Prompts on screen still show the original buttons.",
+   "inProfiles": false,
+   "key": "controller_remap_boat_r1",
+   "label": "R1 / RB",
+   "launchOnly": false
+  },
+  {
+   "advanced": false,
+   "choices": [
+    "cross / A",
+    "circle / B",
+    "square / X",
+    "triangle / Y",
+    "L1 / LB",
+    "R1 / RB",
+    "L2 / LT",
+    "R2 / RT",
+    "L3 / LS",
+    "R3 / RS",
+    "d-pad up",
+    "d-pad down",
+    "d-pad left",
+    "d-pad right",
+    "options / Menu",
+    "touchpad click / View"
+   ],
+   "defaultDetail": "L2 / LT",
+   "description": "What this button presses while you play. Menus, the map and F10 stay normal. Prompts on screen still show the original buttons.",
+   "inProfiles": false,
+   "key": "controller_remap_boat_l2",
+   "label": "L2 / LT",
+   "launchOnly": false
+  },
+  {
+   "advanced": false,
+   "choices": [
+    "cross / A",
+    "circle / B",
+    "square / X",
+    "triangle / Y",
+    "L1 / LB",
+    "R1 / RB",
+    "L2 / LT",
+    "R2 / RT",
+    "L3 / LS",
+    "R3 / RS",
+    "d-pad up",
+    "d-pad down",
+    "d-pad left",
+    "d-pad right",
+    "options / Menu",
+    "touchpad click / View"
+   ],
+   "defaultDetail": "R2 / RT",
+   "description": "What this button presses while you play. Menus, the map and F10 stay normal. Prompts on screen still show the original buttons.",
+   "inProfiles": false,
+   "key": "controller_remap_boat_r2",
+   "label": "R2 / RT",
+   "launchOnly": false
+  },
+  {
+   "advanced": false,
+   "choices": [
+    "cross / A",
+    "circle / B",
+    "square / X",
+    "triangle / Y",
+    "L1 / LB",
+    "R1 / RB",
+    "L2 / LT",
+    "R2 / RT",
+    "L3 / LS",
+    "R3 / RS",
+    "d-pad up",
+    "d-pad down",
+    "d-pad left",
+    "d-pad right",
+    "options / Menu",
+    "touchpad click / View"
+   ],
+   "defaultDetail": "L3 / LS",
+   "description": "What this button presses while you play. Menus, the map and F10 stay normal. Prompts on screen still show the original buttons.",
+   "inProfiles": false,
+   "key": "controller_remap_boat_l3",
+   "label": "L3 / LS",
+   "launchOnly": false
+  },
+  {
+   "advanced": false,
+   "choices": [
+    "cross / A",
+    "circle / B",
+    "square / X",
+    "triangle / Y",
+    "L1 / LB",
+    "R1 / RB",
+    "L2 / LT",
+    "R2 / RT",
+    "L3 / LS",
+    "R3 / RS",
+    "d-pad up",
+    "d-pad down",
+    "d-pad left",
+    "d-pad right",
+    "options / Menu",
+    "touchpad click / View"
+   ],
+   "defaultDetail": "R3 / RS",
+   "description": "What this button presses while you play. Menus, the map and F10 stay normal. Prompts on screen still show the original buttons.",
+   "inProfiles": false,
+   "key": "controller_remap_boat_r3",
+   "label": "R3 / RS",
+   "launchOnly": false
+  },
+  {
+   "advanced": false,
+   "choices": [
+    "cross / A",
+    "circle / B",
+    "square / X",
+    "triangle / Y",
+    "L1 / LB",
+    "R1 / RB",
+    "L2 / LT",
+    "R2 / RT",
+    "L3 / LS",
+    "R3 / RS",
+    "d-pad up",
+    "d-pad down",
+    "d-pad left",
+    "d-pad right",
+    "options / Menu",
+    "touchpad click / View"
+   ],
+   "defaultDetail": "d-pad up",
+   "description": "What this button presses while you play. Menus, the map and F10 stay normal. Prompts on screen still show the original buttons.",
+   "inProfiles": false,
+   "key": "controller_remap_boat_up",
+   "label": "D-pad up",
+   "launchOnly": false
+  },
+  {
+   "advanced": false,
+   "choices": [
+    "cross / A",
+    "circle / B",
+    "square / X",
+    "triangle / Y",
+    "L1 / LB",
+    "R1 / RB",
+    "L2 / LT",
+    "R2 / RT",
+    "L3 / LS",
+    "R3 / RS",
+    "d-pad up",
+    "d-pad down",
+    "d-pad left",
+    "d-pad right",
+    "options / Menu",
+    "touchpad click / View"
+   ],
+   "defaultDetail": "d-pad down",
+   "description": "What this button presses while you play. Menus, the map and F10 stay normal. Prompts on screen still show the original buttons.",
+   "inProfiles": false,
+   "key": "controller_remap_boat_down",
+   "label": "D-pad down",
+   "launchOnly": false
+  },
+  {
+   "advanced": false,
+   "choices": [
+    "cross / A",
+    "circle / B",
+    "square / X",
+    "triangle / Y",
+    "L1 / LB",
+    "R1 / RB",
+    "L2 / LT",
+    "R2 / RT",
+    "L3 / LS",
+    "R3 / RS",
+    "d-pad up",
+    "d-pad down",
+    "d-pad left",
+    "d-pad right",
+    "options / Menu",
+    "touchpad click / View"
+   ],
+   "defaultDetail": "d-pad left",
+   "description": "What this button presses while you play. Menus, the map and F10 stay normal. Prompts on screen still show the original buttons.",
+   "inProfiles": false,
+   "key": "controller_remap_boat_left",
+   "label": "D-pad left",
+   "launchOnly": false
+  },
+  {
+   "advanced": false,
+   "choices": [
+    "cross / A",
+    "circle / B",
+    "square / X",
+    "triangle / Y",
+    "L1 / LB",
+    "R1 / RB",
+    "L2 / LT",
+    "R2 / RT",
+    "L3 / LS",
+    "R3 / RS",
+    "d-pad up",
+    "d-pad down",
+    "d-pad left",
+    "d-pad right",
+    "options / Menu",
+    "touchpad click / View"
+   ],
+   "defaultDetail": "d-pad right",
+   "description": "What this button presses while you play. Menus, the map and F10 stay normal. Prompts on screen still show the original buttons.",
+   "inProfiles": false,
+   "key": "controller_remap_boat_right",
+   "label": "D-pad right",
+   "launchOnly": false
+  },
+  {
+   "advanced": false,
+   "choices": [
+    "cross / A",
+    "circle / B",
+    "square / X",
+    "triangle / Y",
+    "L1 / LB",
+    "R1 / RB",
+    "L2 / LT",
+    "R2 / RT",
+    "L3 / LS",
+    "R3 / RS",
+    "d-pad up",
+    "d-pad down",
+    "d-pad left",
+    "d-pad right",
+    "options / Menu",
+    "touchpad click / View"
+   ],
+   "defaultDetail": "options / Menu",
+   "description": "What this button presses while you play. Menus, the map and F10 stay normal. Prompts on screen still show the original buttons.",
+   "inProfiles": false,
+   "key": "controller_remap_boat_options",
+   "label": "Options / Menu",
+   "launchOnly": false
+  },
+  {
+   "advanced": false,
+   "choices": [
+    "cross / A",
+    "circle / B",
+    "square / X",
+    "triangle / Y",
+    "L1 / LB",
+    "R1 / RB",
+    "L2 / LT",
+    "R2 / RT",
+    "L3 / LS",
+    "R3 / RS",
+    "d-pad up",
+    "d-pad down",
+    "d-pad left",
+    "d-pad right",
+    "options / Menu",
+    "touchpad click / View"
+   ],
+   "defaultDetail": "touchpad click / View",
+   "description": "What this button presses while you play. Menus, the map and F10 stay normal. Prompts on screen still show the original buttons.",
+   "inProfiles": false,
+   "key": "controller_remap_boat_touchpad_click",
+   "label": "Create / Touchpad click / View",
+   "launchOnly": false
+  },
+  {
+   "advanced": false,
+   "choices": [
+    "cross / A",
+    "circle / B",
+    "square / X",
+    "triangle / Y",
+    "L1 / LB",
+    "R1 / RB",
+    "L2 / LT",
+    "R2 / RT",
+    "L3 / LS",
+    "R3 / RS",
+    "d-pad up",
+    "d-pad down",
+    "d-pad left",
+    "d-pad right",
+    "options / Menu",
+    "touchpad click / View"
+   ],
+   "defaultDetail": "cross / A",
+   "description": "What this button presses while you play. Menus, the map and F10 stay normal. Prompts on screen still show the original buttons.",
+   "inProfiles": false,
+   "key": "controller_remap_fly_cross",
+   "label": "Cross / A",
+   "launchOnly": false
+  },
+  {
+   "advanced": false,
+   "choices": [
+    "cross / A",
+    "circle / B",
+    "square / X",
+    "triangle / Y",
+    "L1 / LB",
+    "R1 / RB",
+    "L2 / LT",
+    "R2 / RT",
+    "L3 / LS",
+    "R3 / RS",
+    "d-pad up",
+    "d-pad down",
+    "d-pad left",
+    "d-pad right",
+    "options / Menu",
+    "touchpad click / View"
+   ],
+   "defaultDetail": "circle / B",
+   "description": "What this button presses while you play. Menus, the map and F10 stay normal. Prompts on screen still show the original buttons.",
+   "inProfiles": false,
+   "key": "controller_remap_fly_circle",
+   "label": "Circle / B",
+   "launchOnly": false
+  },
+  {
+   "advanced": false,
+   "choices": [
+    "cross / A",
+    "circle / B",
+    "square / X",
+    "triangle / Y",
+    "L1 / LB",
+    "R1 / RB",
+    "L2 / LT",
+    "R2 / RT",
+    "L3 / LS",
+    "R3 / RS",
+    "d-pad up",
+    "d-pad down",
+    "d-pad left",
+    "d-pad right",
+    "options / Menu",
+    "touchpad click / View"
+   ],
+   "defaultDetail": "square / X",
+   "description": "What this button presses while you play. Menus, the map and F10 stay normal. Prompts on screen still show the original buttons.",
+   "inProfiles": false,
+   "key": "controller_remap_fly_square",
+   "label": "Square / X",
+   "launchOnly": false
+  },
+  {
+   "advanced": false,
+   "choices": [
+    "cross / A",
+    "circle / B",
+    "square / X",
+    "triangle / Y",
+    "L1 / LB",
+    "R1 / RB",
+    "L2 / LT",
+    "R2 / RT",
+    "L3 / LS",
+    "R3 / RS",
+    "d-pad up",
+    "d-pad down",
+    "d-pad left",
+    "d-pad right",
+    "options / Menu",
+    "touchpad click / View"
+   ],
+   "defaultDetail": "triangle / Y",
+   "description": "What this button presses while you play. Menus, the map and F10 stay normal. Prompts on screen still show the original buttons.",
+   "inProfiles": false,
+   "key": "controller_remap_fly_triangle",
+   "label": "Triangle / Y",
+   "launchOnly": false
+  },
+  {
+   "advanced": false,
+   "choices": [
+    "cross / A",
+    "circle / B",
+    "square / X",
+    "triangle / Y",
+    "L1 / LB",
+    "R1 / RB",
+    "L2 / LT",
+    "R2 / RT",
+    "L3 / LS",
+    "R3 / RS",
+    "d-pad up",
+    "d-pad down",
+    "d-pad left",
+    "d-pad right",
+    "options / Menu",
+    "touchpad click / View"
+   ],
+   "defaultDetail": "L1 / LB",
+   "description": "What this button presses while you play. Menus, the map and F10 stay normal. Prompts on screen still show the original buttons.",
+   "inProfiles": false,
+   "key": "controller_remap_fly_l1",
+   "label": "L1 / LB",
+   "launchOnly": false
+  },
+  {
+   "advanced": false,
+   "choices": [
+    "cross / A",
+    "circle / B",
+    "square / X",
+    "triangle / Y",
+    "L1 / LB",
+    "R1 / RB",
+    "L2 / LT",
+    "R2 / RT",
+    "L3 / LS",
+    "R3 / RS",
+    "d-pad up",
+    "d-pad down",
+    "d-pad left",
+    "d-pad right",
+    "options / Menu",
+    "touchpad click / View"
+   ],
+   "defaultDetail": "R1 / RB",
+   "description": "What this button presses while you play. Menus, the map and F10 stay normal. Prompts on screen still show the original buttons.",
+   "inProfiles": false,
+   "key": "controller_remap_fly_r1",
+   "label": "R1 / RB",
+   "launchOnly": false
+  },
+  {
+   "advanced": false,
+   "choices": [
+    "cross / A",
+    "circle / B",
+    "square / X",
+    "triangle / Y",
+    "L1 / LB",
+    "R1 / RB",
+    "L2 / LT",
+    "R2 / RT",
+    "L3 / LS",
+    "R3 / RS",
+    "d-pad up",
+    "d-pad down",
+    "d-pad left",
+    "d-pad right",
+    "options / Menu",
+    "touchpad click / View"
+   ],
+   "defaultDetail": "L2 / LT",
+   "description": "What this button presses while you play. Menus, the map and F10 stay normal. Prompts on screen still show the original buttons.",
+   "inProfiles": false,
+   "key": "controller_remap_fly_l2",
+   "label": "L2 / LT",
+   "launchOnly": false
+  },
+  {
+   "advanced": false,
+   "choices": [
+    "cross / A",
+    "circle / B",
+    "square / X",
+    "triangle / Y",
+    "L1 / LB",
+    "R1 / RB",
+    "L2 / LT",
+    "R2 / RT",
+    "L3 / LS",
+    "R3 / RS",
+    "d-pad up",
+    "d-pad down",
+    "d-pad left",
+    "d-pad right",
+    "options / Menu",
+    "touchpad click / View"
+   ],
+   "defaultDetail": "R2 / RT",
+   "description": "What this button presses while you play. Menus, the map and F10 stay normal. Prompts on screen still show the original buttons.",
+   "inProfiles": false,
+   "key": "controller_remap_fly_r2",
+   "label": "R2 / RT",
+   "launchOnly": false
+  },
+  {
+   "advanced": false,
+   "choices": [
+    "cross / A",
+    "circle / B",
+    "square / X",
+    "triangle / Y",
+    "L1 / LB",
+    "R1 / RB",
+    "L2 / LT",
+    "R2 / RT",
+    "L3 / LS",
+    "R3 / RS",
+    "d-pad up",
+    "d-pad down",
+    "d-pad left",
+    "d-pad right",
+    "options / Menu",
+    "touchpad click / View"
+   ],
+   "defaultDetail": "L3 / LS",
+   "description": "What this button presses while you play. Menus, the map and F10 stay normal. Prompts on screen still show the original buttons.",
+   "inProfiles": false,
+   "key": "controller_remap_fly_l3",
+   "label": "L3 / LS",
+   "launchOnly": false
+  },
+  {
+   "advanced": false,
+   "choices": [
+    "cross / A",
+    "circle / B",
+    "square / X",
+    "triangle / Y",
+    "L1 / LB",
+    "R1 / RB",
+    "L2 / LT",
+    "R2 / RT",
+    "L3 / LS",
+    "R3 / RS",
+    "d-pad up",
+    "d-pad down",
+    "d-pad left",
+    "d-pad right",
+    "options / Menu",
+    "touchpad click / View"
+   ],
+   "defaultDetail": "R3 / RS",
+   "description": "What this button presses while you play. Menus, the map and F10 stay normal. Prompts on screen still show the original buttons.",
+   "inProfiles": false,
+   "key": "controller_remap_fly_r3",
+   "label": "R3 / RS",
+   "launchOnly": false
+  },
+  {
+   "advanced": false,
+   "choices": [
+    "cross / A",
+    "circle / B",
+    "square / X",
+    "triangle / Y",
+    "L1 / LB",
+    "R1 / RB",
+    "L2 / LT",
+    "R2 / RT",
+    "L3 / LS",
+    "R3 / RS",
+    "d-pad up",
+    "d-pad down",
+    "d-pad left",
+    "d-pad right",
+    "options / Menu",
+    "touchpad click / View"
+   ],
+   "defaultDetail": "d-pad up",
+   "description": "What this button presses while you play. Menus, the map and F10 stay normal. Prompts on screen still show the original buttons.",
+   "inProfiles": false,
+   "key": "controller_remap_fly_up",
+   "label": "D-pad up",
+   "launchOnly": false
+  },
+  {
+   "advanced": false,
+   "choices": [
+    "cross / A",
+    "circle / B",
+    "square / X",
+    "triangle / Y",
+    "L1 / LB",
+    "R1 / RB",
+    "L2 / LT",
+    "R2 / RT",
+    "L3 / LS",
+    "R3 / RS",
+    "d-pad up",
+    "d-pad down",
+    "d-pad left",
+    "d-pad right",
+    "options / Menu",
+    "touchpad click / View"
+   ],
+   "defaultDetail": "d-pad down",
+   "description": "What this button presses while you play. Menus, the map and F10 stay normal. Prompts on screen still show the original buttons.",
+   "inProfiles": false,
+   "key": "controller_remap_fly_down",
+   "label": "D-pad down",
+   "launchOnly": false
+  },
+  {
+   "advanced": false,
+   "choices": [
+    "cross / A",
+    "circle / B",
+    "square / X",
+    "triangle / Y",
+    "L1 / LB",
+    "R1 / RB",
+    "L2 / LT",
+    "R2 / RT",
+    "L3 / LS",
+    "R3 / RS",
+    "d-pad up",
+    "d-pad down",
+    "d-pad left",
+    "d-pad right",
+    "options / Menu",
+    "touchpad click / View"
+   ],
+   "defaultDetail": "d-pad left",
+   "description": "What this button presses while you play. Menus, the map and F10 stay normal. Prompts on screen still show the original buttons.",
+   "inProfiles": false,
+   "key": "controller_remap_fly_left",
+   "label": "D-pad left",
+   "launchOnly": false
+  },
+  {
+   "advanced": false,
+   "choices": [
+    "cross / A",
+    "circle / B",
+    "square / X",
+    "triangle / Y",
+    "L1 / LB",
+    "R1 / RB",
+    "L2 / LT",
+    "R2 / RT",
+    "L3 / LS",
+    "R3 / RS",
+    "d-pad up",
+    "d-pad down",
+    "d-pad left",
+    "d-pad right",
+    "options / Menu",
+    "touchpad click / View"
+   ],
+   "defaultDetail": "d-pad right",
+   "description": "What this button presses while you play. Menus, the map and F10 stay normal. Prompts on screen still show the original buttons.",
+   "inProfiles": false,
+   "key": "controller_remap_fly_right",
+   "label": "D-pad right",
+   "launchOnly": false
+  },
+  {
+   "advanced": false,
+   "choices": [
+    "cross / A",
+    "circle / B",
+    "square / X",
+    "triangle / Y",
+    "L1 / LB",
+    "R1 / RB",
+    "L2 / LT",
+    "R2 / RT",
+    "L3 / LS",
+    "R3 / RS",
+    "d-pad up",
+    "d-pad down",
+    "d-pad left",
+    "d-pad right",
+    "options / Menu",
+    "touchpad click / View"
+   ],
+   "defaultDetail": "options / Menu",
+   "description": "What this button presses while you play. Menus, the map and F10 stay normal. Prompts on screen still show the original buttons.",
+   "inProfiles": false,
+   "key": "controller_remap_fly_options",
+   "label": "Options / Menu",
+   "launchOnly": false
+  },
+  {
+   "advanced": false,
+   "choices": [
+    "cross / A",
+    "circle / B",
+    "square / X",
+    "triangle / Y",
+    "L1 / LB",
+    "R1 / RB",
+    "L2 / LT",
+    "R2 / RT",
+    "L3 / LS",
+    "R3 / RS",
+    "d-pad up",
+    "d-pad down",
+    "d-pad left",
+    "d-pad right",
+    "options / Menu",
+    "touchpad click / View"
+   ],
+   "defaultDetail": "touchpad click / View",
+   "description": "What this button presses while you play. Menus, the map and F10 stay normal. Prompts on screen still show the original buttons.",
+   "inProfiles": false,
+   "key": "controller_remap_fly_touchpad_click",
+   "label": "Create / Touchpad click / View",
+   "launchOnly": false
+  },
+  {
+   "advanced": false,
+   "choices": [
+    "cross / A",
+    "circle / B",
+    "square / X",
+    "triangle / Y",
+    "L1 / LB",
+    "R1 / RB",
+    "L2 / LT",
+    "R2 / RT",
+    "L3 / LS",
+    "R3 / RS",
+    "d-pad up",
+    "d-pad down",
+    "d-pad left",
+    "d-pad right",
+    "options / Menu",
+    "touchpad click / View"
+   ],
+   "defaultDetail": "cross / A",
+   "description": "What this button presses while you play. Menus, the map and F10 stay normal. Prompts on screen still show the original buttons.",
+   "inProfiles": false,
+   "key": "controller_remap_drone_cross",
+   "label": "Cross / A",
+   "launchOnly": false
+  },
+  {
+   "advanced": false,
+   "choices": [
+    "cross / A",
+    "circle / B",
+    "square / X",
+    "triangle / Y",
+    "L1 / LB",
+    "R1 / RB",
+    "L2 / LT",
+    "R2 / RT",
+    "L3 / LS",
+    "R3 / RS",
+    "d-pad up",
+    "d-pad down",
+    "d-pad left",
+    "d-pad right",
+    "options / Menu",
+    "touchpad click / View"
+   ],
+   "defaultDetail": "circle / B",
+   "description": "What this button presses while you play. Menus, the map and F10 stay normal. Prompts on screen still show the original buttons.",
+   "inProfiles": false,
+   "key": "controller_remap_drone_circle",
+   "label": "Circle / B",
+   "launchOnly": false
+  },
+  {
+   "advanced": false,
+   "choices": [
+    "cross / A",
+    "circle / B",
+    "square / X",
+    "triangle / Y",
+    "L1 / LB",
+    "R1 / RB",
+    "L2 / LT",
+    "R2 / RT",
+    "L3 / LS",
+    "R3 / RS",
+    "d-pad up",
+    "d-pad down",
+    "d-pad left",
+    "d-pad right",
+    "options / Menu",
+    "touchpad click / View"
+   ],
+   "defaultDetail": "square / X",
+   "description": "What this button presses while you play. Menus, the map and F10 stay normal. Prompts on screen still show the original buttons.",
+   "inProfiles": false,
+   "key": "controller_remap_drone_square",
+   "label": "Square / X",
+   "launchOnly": false
+  },
+  {
+   "advanced": false,
+   "choices": [
+    "cross / A",
+    "circle / B",
+    "square / X",
+    "triangle / Y",
+    "L1 / LB",
+    "R1 / RB",
+    "L2 / LT",
+    "R2 / RT",
+    "L3 / LS",
+    "R3 / RS",
+    "d-pad up",
+    "d-pad down",
+    "d-pad left",
+    "d-pad right",
+    "options / Menu",
+    "touchpad click / View"
+   ],
+   "defaultDetail": "triangle / Y",
+   "description": "What this button presses while you play. Menus, the map and F10 stay normal. Prompts on screen still show the original buttons.",
+   "inProfiles": false,
+   "key": "controller_remap_drone_triangle",
+   "label": "Triangle / Y",
+   "launchOnly": false
+  },
+  {
+   "advanced": false,
+   "choices": [
+    "cross / A",
+    "circle / B",
+    "square / X",
+    "triangle / Y",
+    "L1 / LB",
+    "R1 / RB",
+    "L2 / LT",
+    "R2 / RT",
+    "L3 / LS",
+    "R3 / RS",
+    "d-pad up",
+    "d-pad down",
+    "d-pad left",
+    "d-pad right",
+    "options / Menu",
+    "touchpad click / View"
+   ],
+   "defaultDetail": "L1 / LB",
+   "description": "What this button presses while you play. Menus, the map and F10 stay normal. Prompts on screen still show the original buttons.",
+   "inProfiles": false,
+   "key": "controller_remap_drone_l1",
+   "label": "L1 / LB",
+   "launchOnly": false
+  },
+  {
+   "advanced": false,
+   "choices": [
+    "cross / A",
+    "circle / B",
+    "square / X",
+    "triangle / Y",
+    "L1 / LB",
+    "R1 / RB",
+    "L2 / LT",
+    "R2 / RT",
+    "L3 / LS",
+    "R3 / RS",
+    "d-pad up",
+    "d-pad down",
+    "d-pad left",
+    "d-pad right",
+    "options / Menu",
+    "touchpad click / View"
+   ],
+   "defaultDetail": "R1 / RB",
+   "description": "What this button presses while you play. Menus, the map and F10 stay normal. Prompts on screen still show the original buttons.",
+   "inProfiles": false,
+   "key": "controller_remap_drone_r1",
+   "label": "R1 / RB",
+   "launchOnly": false
+  },
+  {
+   "advanced": false,
+   "choices": [
+    "cross / A",
+    "circle / B",
+    "square / X",
+    "triangle / Y",
+    "L1 / LB",
+    "R1 / RB",
+    "L2 / LT",
+    "R2 / RT",
+    "L3 / LS",
+    "R3 / RS",
+    "d-pad up",
+    "d-pad down",
+    "d-pad left",
+    "d-pad right",
+    "options / Menu",
+    "touchpad click / View"
+   ],
+   "defaultDetail": "L2 / LT",
+   "description": "What this button presses while you play. Menus, the map and F10 stay normal. Prompts on screen still show the original buttons.",
+   "inProfiles": false,
+   "key": "controller_remap_drone_l2",
+   "label": "L2 / LT",
+   "launchOnly": false
+  },
+  {
+   "advanced": false,
+   "choices": [
+    "cross / A",
+    "circle / B",
+    "square / X",
+    "triangle / Y",
+    "L1 / LB",
+    "R1 / RB",
+    "L2 / LT",
+    "R2 / RT",
+    "L3 / LS",
+    "R3 / RS",
+    "d-pad up",
+    "d-pad down",
+    "d-pad left",
+    "d-pad right",
+    "options / Menu",
+    "touchpad click / View"
+   ],
+   "defaultDetail": "R2 / RT",
+   "description": "What this button presses while you play. Menus, the map and F10 stay normal. Prompts on screen still show the original buttons.",
+   "inProfiles": false,
+   "key": "controller_remap_drone_r2",
+   "label": "R2 / RT",
+   "launchOnly": false
+  },
+  {
+   "advanced": false,
+   "choices": [
+    "cross / A",
+    "circle / B",
+    "square / X",
+    "triangle / Y",
+    "L1 / LB",
+    "R1 / RB",
+    "L2 / LT",
+    "R2 / RT",
+    "L3 / LS",
+    "R3 / RS",
+    "d-pad up",
+    "d-pad down",
+    "d-pad left",
+    "d-pad right",
+    "options / Menu",
+    "touchpad click / View"
+   ],
+   "defaultDetail": "L3 / LS",
+   "description": "What this button presses while you play. Menus, the map and F10 stay normal. Prompts on screen still show the original buttons.",
+   "inProfiles": false,
+   "key": "controller_remap_drone_l3",
+   "label": "L3 / LS",
+   "launchOnly": false
+  },
+  {
+   "advanced": false,
+   "choices": [
+    "cross / A",
+    "circle / B",
+    "square / X",
+    "triangle / Y",
+    "L1 / LB",
+    "R1 / RB",
+    "L2 / LT",
+    "R2 / RT",
+    "L3 / LS",
+    "R3 / RS",
+    "d-pad up",
+    "d-pad down",
+    "d-pad left",
+    "d-pad right",
+    "options / Menu",
+    "touchpad click / View"
+   ],
+   "defaultDetail": "R3 / RS",
+   "description": "What this button presses while you play. Menus, the map and F10 stay normal. Prompts on screen still show the original buttons.",
+   "inProfiles": false,
+   "key": "controller_remap_drone_r3",
+   "label": "R3 / RS",
+   "launchOnly": false
+  },
+  {
+   "advanced": false,
+   "choices": [
+    "cross / A",
+    "circle / B",
+    "square / X",
+    "triangle / Y",
+    "L1 / LB",
+    "R1 / RB",
+    "L2 / LT",
+    "R2 / RT",
+    "L3 / LS",
+    "R3 / RS",
+    "d-pad up",
+    "d-pad down",
+    "d-pad left",
+    "d-pad right",
+    "options / Menu",
+    "touchpad click / View"
+   ],
+   "defaultDetail": "d-pad up",
+   "description": "What this button presses while you play. Menus, the map and F10 stay normal. Prompts on screen still show the original buttons.",
+   "inProfiles": false,
+   "key": "controller_remap_drone_up",
+   "label": "D-pad up",
+   "launchOnly": false
+  },
+  {
+   "advanced": false,
+   "choices": [
+    "cross / A",
+    "circle / B",
+    "square / X",
+    "triangle / Y",
+    "L1 / LB",
+    "R1 / RB",
+    "L2 / LT",
+    "R2 / RT",
+    "L3 / LS",
+    "R3 / RS",
+    "d-pad up",
+    "d-pad down",
+    "d-pad left",
+    "d-pad right",
+    "options / Menu",
+    "touchpad click / View"
+   ],
+   "defaultDetail": "d-pad down",
+   "description": "What this button presses while you play. Menus, the map and F10 stay normal. Prompts on screen still show the original buttons.",
+   "inProfiles": false,
+   "key": "controller_remap_drone_down",
+   "label": "D-pad down",
+   "launchOnly": false
+  },
+  {
+   "advanced": false,
+   "choices": [
+    "cross / A",
+    "circle / B",
+    "square / X",
+    "triangle / Y",
+    "L1 / LB",
+    "R1 / RB",
+    "L2 / LT",
+    "R2 / RT",
+    "L3 / LS",
+    "R3 / RS",
+    "d-pad up",
+    "d-pad down",
+    "d-pad left",
+    "d-pad right",
+    "options / Menu",
+    "touchpad click / View"
+   ],
+   "defaultDetail": "d-pad left",
+   "description": "What this button presses while you play. Menus, the map and F10 stay normal. Prompts on screen still show the original buttons.",
+   "inProfiles": false,
+   "key": "controller_remap_drone_left",
+   "label": "D-pad left",
+   "launchOnly": false
+  },
+  {
+   "advanced": false,
+   "choices": [
+    "cross / A",
+    "circle / B",
+    "square / X",
+    "triangle / Y",
+    "L1 / LB",
+    "R1 / RB",
+    "L2 / LT",
+    "R2 / RT",
+    "L3 / LS",
+    "R3 / RS",
+    "d-pad up",
+    "d-pad down",
+    "d-pad left",
+    "d-pad right",
+    "options / Menu",
+    "touchpad click / View"
+   ],
+   "defaultDetail": "d-pad right",
+   "description": "What this button presses while you play. Menus, the map and F10 stay normal. Prompts on screen still show the original buttons.",
+   "inProfiles": false,
+   "key": "controller_remap_drone_right",
+   "label": "D-pad right",
+   "launchOnly": false
+  },
+  {
+   "advanced": false,
+   "choices": [
+    "cross / A",
+    "circle / B",
+    "square / X",
+    "triangle / Y",
+    "L1 / LB",
+    "R1 / RB",
+    "L2 / LT",
+    "R2 / RT",
+    "L3 / LS",
+    "R3 / RS",
+    "d-pad up",
+    "d-pad down",
+    "d-pad left",
+    "d-pad right",
+    "options / Menu",
+    "touchpad click / View"
+   ],
+   "defaultDetail": "options / Menu",
+   "description": "What this button presses while you play. Menus, the map and F10 stay normal. Prompts on screen still show the original buttons.",
+   "inProfiles": false,
+   "key": "controller_remap_drone_options",
+   "label": "Options / Menu",
+   "launchOnly": false
+  },
+  {
+   "advanced": false,
+   "choices": [
+    "cross / A",
+    "circle / B",
+    "square / X",
+    "triangle / Y",
+    "L1 / LB",
+    "R1 / RB",
+    "L2 / LT",
+    "R2 / RT",
+    "L3 / LS",
+    "R3 / RS",
+    "d-pad up",
+    "d-pad down",
+    "d-pad left",
+    "d-pad right",
+    "options / Menu",
+    "touchpad click / View"
+   ],
+   "defaultDetail": "touchpad click / View",
+   "description": "What this button presses while you play. Menus, the map and F10 stay normal. Prompts on screen still show the original buttons.",
+   "inProfiles": false,
+   "key": "controller_remap_drone_touchpad_click",
+   "label": "Create / Touchpad click / View",
+   "launchOnly": false
+  },
+  {
+   "advanced": false,
+   "choices": [
+    "off",
+    "cross",
+    "circle",
+    "square",
+    "triangle",
+    "L1",
+    "R1",
+    "L2",
+    "R2",
+    "L3",
+    "R3",
+    "d-pad up",
+    "d-pad down",
+    "d-pad left",
+    "d-pad right",
+    "options",
+    "touchpad click"
+   ],
+   "defaultDetail": "off",
+   "description": "DualSense Edge only, untested: the button its left paddle also presses.",
+   "inProfiles": false,
+   "key": "controller_edge_left_paddle",
+   "label": "Left paddle",
+   "launchOnly": false
+  },
+  {
+   "advanced": false,
+   "choices": [
+    "off",
+    "cross",
+    "circle",
+    "square",
+    "triangle",
+    "L1",
+    "R1",
+    "L2",
+    "R2",
+    "L3",
+    "R3",
+    "d-pad up",
+    "d-pad down",
+    "d-pad left",
+    "d-pad right",
+    "options",
+    "touchpad click"
+   ],
+   "defaultDetail": "off",
+   "description": "DualSense Edge only, untested: the button its right paddle also presses.",
+   "inProfiles": false,
+   "key": "controller_edge_right_paddle",
+   "label": "Right paddle",
+   "launchOnly": false
+  },
+  {
+   "advanced": false,
+   "choices": [
+    "off",
+    "cross",
+    "circle",
+    "square",
+    "triangle",
+    "L1",
+    "R1",
+    "L2",
+    "R2",
+    "L3",
+    "R3",
+    "d-pad up",
+    "d-pad down",
+    "d-pad left",
+    "d-pad right",
+    "options",
+    "touchpad click"
+   ],
+   "defaultDetail": "off",
+   "description": "DualSense Edge only, untested: the button its left Fn button also presses.",
+   "inProfiles": false,
+   "key": "controller_edge_left_fn",
+   "label": "Left Fn",
+   "launchOnly": false
+  },
+  {
+   "advanced": false,
+   "choices": [
+    "off",
+    "cross",
+    "circle",
+    "square",
+    "triangle",
+    "L1",
+    "R1",
+    "L2",
+    "R2",
+    "L3",
+    "R3",
+    "d-pad up",
+    "d-pad down",
+    "d-pad left",
+    "d-pad right",
+    "options",
+    "touchpad click"
+   ],
+   "defaultDetail": "off",
+   "description": "DualSense Edge only, untested: the button its right Fn button also presses.",
+   "inProfiles": false,
+   "key": "controller_edge_right_fn",
+   "label": "Right Fn",
    "launchOnly": false
   }
  ],

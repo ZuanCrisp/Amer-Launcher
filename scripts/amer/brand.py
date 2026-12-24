@@ -1,37 +1,201 @@
-"""Apply the Amer names to tauri.conf.json of an upstream VODKA checkout.
+"""Give a patched VODKA checkout Amer's names, links and texts: python brand.py <checkout>
+
+Everything here is a plain replacement, done by rule at build time instead of by patches/*.patch, because
+VODKA keeps changing the lines around it: a rule still fits where a patch no longer applies.
+It runs after the patch. Running it again changes nothing, so it also fits older patches, which have
+these changes in them.
 
 The identifier stays VODKA's ("app.skuza.vodka") on purpose: it names the launcher's
 data folder (%APPDATA%\\app.skuza.vodka: launcher-config.json, data\\ with the saves and
 settings.ini, cache\\ with the shader cache, logs\\), so Amer uses the same saves,
 settings and shader cache as VODKA, and Kerosene finds the game folder there.
-
-Kept out of patches/*.patch on purpose: these lines sit next to the version
-number, which changes every release, so a patch hunk there would never port
-cleanly to a new tag.
 """
 
 from __future__ import annotations
 
+import json
 import re
 import sys
 from pathlib import Path
 
-REPLACEMENTS = [
-    (r'"productName":\s*"VODKA"', '"productName": "Amer Launcher"'),
-    (r'"title":\s*"VODKA"', '"title": "Amer Launcher"'),
+RUST = "src-tauri/src"
+
+# File names, in every source file. The launcher itself and its updater depend on them.
+# config.rs is left out: it refuses VODKA's launcher as a core by that name.
+NAMES = [  # also as written inside a regular expression: vodka-win64\.zip
+    (r"(?<![\w-])vodka-launcher(?=\\?\.exe)", "Amer"),
+    (r"(?<![\w-])vodka-win64(?=\\?\.zip)", "amer-win64"),
+    (r"(?<![\w-])vodka-linux-x86_64(?=\\?\.tar)", "amer-linux-x86_64"),
+]
+
+# (file, pattern, replacement, needed). A needed one that fits nowhere stops the build: without it Update
+# would break, or a player's bug report would go to VODKA. The others are only words: they give a warning.
+RULES = [
+    ("src-tauri/tauri.conf.json", r'"productName":\s*"VODKA"', '"productName": "Amer Launcher"', True),
+    ("src-tauri/tauri.conf.json", r'"title":\s*"VODKA"', '"title": "Amer Launcher"', True),
+    (f"{RUST}/main.rs", r'\("releases", "https://[^"]+"\)', '("releases", "https://github.com/ZuanCrisp/Amer-Launcher/releases")', True),
+    (f"{RUST}/diagnostics.rs", r'"https://[^"?]+/issues/new\?', '"https://github.com/ZuanCrisp/Amer-Launcher/issues/new?', True),
+    (f"{RUST}/diagnostics/tests.rs", r'"/[\w-]+/vodka/issues/new"', '"/ZuanCrisp/Amer-Launcher/issues/new"', False),
+    (f"{RUST}/instance/startup.rs", r"\bVODKA\b", "Amer", False),
+    (f"{RUST}/platform/linux/desktop.rs", r"Open vodka-launcher from", "Open amer-launcher from", False),
+    (f"{RUST}/platform/windows/desktop.rs", r'"VODKA could not open', '"Amer Launcher could not open', False),
+    (f"{RUST}/platform/windows/desktop.rs", r'"VODKA Launcher"', '"Amer Launcher"', False),
+    (f"{RUST}/platform/windows/shortcut.rs", r'"VODKA\.lnk"', '"Amer.lnk"', False),
+    (f"{RUST}/platform/windows/shortcut.rs", r'"VODKA \(quick play\)\.lnk"', '"Amer (quick play).lnk"', False),
+    (f"{RUST}/platform/windows/shortcut.rs", r'"Play VODKA"', '"Play Amer"', False),
 ]
 
 
+# Amer's default theme, black and maroon, in place of VODKA's `ember` (black and orange).
+# The overlays get the same colours from EMBER in the patch's src-tauri/src/amer/mod.rs.
+THEME = {
+    "bg": "#0b0708",
+    "bg-elevated": "#140c0e",
+    "surface": "#1d1114",
+    "surface-hover": "#28171b",
+    "border": "#2e1b20",
+    "border-strong": "#4a2a32",
+    "fg": "#f7efed",
+    "fg-muted": "#b5a0a1",
+    "fg-subtle": "#7d6668",
+    "accent": "#b91c3f",
+    "accent-fg": "#fff4f2",
+    "ok": "#4ade80",
+    "warn": "#fbbf24",
+    "danger": "#ff8a5c",
+}
+TAGLINE = "Black & deep maroon"
+
+# The logo, in VODKA's own logo box: a tile in the accent colour with the wine glass (brand/wine_glyph.py) on it.
+TILE = "M588 630Q588 545 673 545H863Q948 545 948 630V823Q948 908 863 908H673Q588 908 588 823Z"
+GLASS = (
+    "M636 634Q649 799 758 804L764 844Q760 854 714 877L861 856Q811 847 804 838L798 798Q902 764 869 601"
+    "L849 603L855 659Q816 683 787 630L768 558Q815 604 780 613Q744 614 768 558L787 630Q772 699 729 695"
+    "Q688 693 668 716L655 631Z"
+)
+LOGO = f'<path class="dawn-sky" d="{TILE}"/><path class="dawn-gate" fill="var(--accent-fg, {THEME["accent-fg"]})" d="{GLASS}"/>'
+HEX = "#[0-9a-fA-F]{6}"
+
+
+def warn(text: str) -> None:
+    print(f"::warning::{text}")
+
+
+def names(launcher: Path) -> None:
+    seen = ""
+    for folder, kinds in ((RUST, {".rs"}), ("src", {".ts"}), ("tests", {".mjs"})):
+        for path in sorted((launcher / folder).rglob("*")):
+            if path.suffix not in kinds or path == launcher / RUST / "config.rs":
+                continue
+            text = new = path.read_bytes().decode("utf-8")
+            for pattern, name in NAMES:
+                new = re.sub(pattern, name, new)
+            if new != text:
+                path.write_bytes(new.encode("utf-8"))
+            if folder == RUST and "updater" in path.as_posix():
+                seen += new
+    for name in ("Amer.exe", "amer-win64.zip"):
+        if name not in seen:
+            sys.exit(f"the updater does not know {name}: did VODKA rename its own file?")
+
+
+def rules(launcher: Path) -> None:
+    for file, pattern, new, needed in RULES:
+        path = launcher / file
+        text = path.read_bytes().decode("utf-8") if path.is_file() else ""
+        changed, count = re.subn(pattern, lambda _: new, text)
+        if count:
+            path.write_bytes(changed.encode("utf-8"))
+        elif new not in text:
+            if needed:
+                sys.exit(f"{path}: nothing matches {pattern}")
+            warn(f"{file}: nothing matches {pattern}; VODKA's text stays there")
+
+
+def swap(path: Path, pattern: str, new, needed: bool = False) -> None:
+    """Replaces every match in one file; `new` gets the match and may give it back as it was."""
+    text = path.read_bytes().decode("utf-8") if path.is_file() else ""
+    pattern = re.compile(pattern)
+    changed, count = pattern.subn(new, text)
+    if count:
+        path.write_bytes(changed.encode("utf-8"))
+    elif needed:
+        sys.exit(f"{path}: nothing matches {pattern.pattern}")
+    else:
+        warn(f"{path.name}: nothing matches {pattern.pattern}; VODKA's look stays there")
+
+
+def logo(launcher: Path) -> None:
+    mark = r'(<g class="mark"[^>]*>)(?:(?!</g>)[\s\S])*(</g>)'
+    for file in ("index.html", "src/shell.ts"):
+        swap(launcher / file, mark, lambda m: m[1] + LOGO + m[2], needed=True)
+    swap(launcher / "index.html", r'(class="boot-splash-word"[^>]*>)(?:VODKA|AMER)<', r"\1AMER<", needed=True)
+    swap(launcher / "src/shell.ts", r"(\$\{brandMark\}<b[^>]*>)(?:VODKA|AMER)<", r"\1AMER<", needed=True)
+    swap(launcher / "src/pages/settings/graphics-top.ts", r"(const letter = ')[^']*'", rf"\1{GLASS}'")
+
+
+def theme(launcher: Path) -> None:
+    def colours(name_pattern: str):
+        """Sets the colour in group 3 when group 2 names a token of ours. A token VODKA adds keeps its own."""
+        return re.compile(name_pattern), lambda m: m[1] + THEME.get(m[2], m[3]) + m[4]
+
+    def block(pattern: str, inner) -> object:
+        find, new = inner
+        return pattern, lambda m: find.sub(new, m[0])
+
+    swap(launcher / "src/theme.css", *block(r':root\[data-theme="ember"\] \{[^}]*\}', colours(rf"(--([\w-]+):\s*)({HEX})(;)")), needed=True)
+    ember = r"id: 'ember',(?:(?!\bid: ')[\s\S])*?tokens: \{[^}]*\}"
+    swap(launcher / "src/palette.ts", *block(ember, colours(rf"('?([\w-]+)'?:\s*')({HEX})(')")), needed=True)
+    swap(launcher / "src/palette.ts", r"(id: 'ember',(?:(?!\bid: ')[\s\S])*?tagline: ')[^']*'", rf"\1{TAGLINE}'")
+    # What shows while the theme is still loading, and in an exported report.
+    fallback = colours(rf"(var\(--([\w-]+), )({HEX})(\))")
+    swap(launcher / "index.html", *fallback)
+    swap(launcher / "public/boot-splash.css", *fallback)
+    swap(launcher / "public/boot-splash.css", rf"(html, body \{{[^}}]*background: ){HEX}", rf"\g<1>{THEME['bg']}")
+    swap(launcher / "src/pages/benchmark/report.ts", *colours(rf"(token\('--([\w-]+)', ')({HEX})(')"))
+    # The Windows title bar: COLORREF, 0x00BBGGRR.
+    r, g, b = (THEME["bg"][i:i + 2] for i in (1, 3, 5))
+    swap(launcher / RUST / "window_state.rs", r'("ember" => )0x[0-9a-f_]+', rf"\g<1>0x00{b}_{g}{r}")
+    swap(launcher / RUST / "window_state.rs", r'(\("ember", )\[0x..(?:, 0x..){2}\]', rf"\g<1>[0x{r}, 0x{g}, 0x{b}]")
+    # The overlays: the list in amer/mod.rs, and what VODKA's own test expects to be sent.
+    overlay = launcher / RUST / "amer" / "mod.rs"
+    if overlay.is_file():
+        sent = dict(re.findall(rf'\("([\w-]+)", "({HEX})"\)', overlay.read_text(encoding="utf-8")))
+        if sent != THEME:
+            sys.exit(f"{overlay}: EMBER is not THEME in brand.py")
+    sent = [f"{name}={THEME[name]}" for name in sorted(THEME)]
+    swap(launcher / RUST / "process/tests_contract.rs", r'"ember(?:;(?!accent=#abcdef)[^";]*)*(;accent=#abcdef)?"',
+         lambda m: '"' + ";".join(["ember", *(s for s in sent if not (m[1] and s.startswith("accent=")))]) + (m[1] or "") + '"')
+
+
+def locales(launcher: Path) -> None:
+    """Adds Amer's own texts to every language file. One that is not translated yet shows in English."""
+    texts = json.loads((Path(__file__).parent / "locales.json").read_text(encoding="utf-8"))
+    for path in sorted((launcher / "src" / "locales").glob("*.ts")):
+        catalog = path.read_bytes().decode("utf-8")
+        lines = missing = ""
+        for key, words in texts.items():
+            quoted = json.dumps(key, ensure_ascii=False)
+            if f"\n  {quoted}: " in catalog:
+                continue
+            missing = missing or ("" if path.stem in words else key)
+            lines += f"  {quoted}: {json.dumps(words.get(path.stem, key), ensure_ascii=False)},\n"
+        changed, count = re.subn(r"(?m)^export default \{\n", lambda m: m[0] + lines, catalog, count=1)
+        if not count:
+            sys.exit(f"{path}: no 'export default {{'")
+        if missing:
+            warn(f"scripts/amer/locales.json has no {path.stem} for some texts, such as {missing!r}: they show in English")
+        path.write_bytes(changed.encode("utf-8"))
+
+
 def main() -> int:
-    conf = Path(sys.argv[1]) / "launcher" / "src-tauri" / "tauri.conf.json"
-    text = conf.read_text(encoding="utf-8")
-    for pattern, replacement in REPLACEMENTS:
-        text, count = re.subn(pattern, replacement, text)
-        already = replacement in text
-        if count == 0 and not already:
-            sys.exit(f"{conf}: no match for {pattern}")
-    conf.write_text(text, encoding="utf-8")
-    print(f"branded {conf}")
+    launcher = Path(sys.argv[1]) / "launcher"
+    names(launcher)
+    rules(launcher)
+    logo(launcher)
+    theme(launcher)
+    locales(launcher)
+    print(f"branded {launcher}")
     return 0
 
 

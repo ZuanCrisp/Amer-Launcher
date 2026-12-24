@@ -6,7 +6,7 @@ name: Amer
 # 1. plan     Which VODKA releases (git.gtahub.st/skuza/vodka) to build: every stable one from v0.8.0 on, and the newest
 #             pre-release while it is ahead of the newest stable one. Add-ons move to their newest official release
 #             (scripts/amer/update-pins.sh). A new VODKA release gets the newest patches/<tag>.patch ported to it
-#             (scripts/amer/port-patch.sh: three-way merge + UI tests). Both are committed to main.
+#             (scripts/amer/port-patch.sh: merge + UI tests). Both are committed to main.
 #             Only what is not published yet is built. A published release is never replaced, unless "rebuild" is
 #             ticked together with its tag.
 # 2. windows  Amer-Setup.exe and amer-win64.zip. vodka.exe and shader-replace are VODKA's official files; in
@@ -55,6 +55,7 @@ jobs:
       sha: ${{ steps.matrix.outputs.sha }}
       build: ${{ steps.matrix.outputs.build }}
       stuck: ${{ steps.port.outputs.stuck }}
+      ported: ${{ steps.port.outputs.ported }}
       unknown_tag: ${{ steps.vodka.outputs.unknown_tag }}
     env:
       GH_TOKEN: ${{ github.token }}
@@ -144,7 +145,13 @@ jobs:
             bash scripts/amer/port-patch.sh "$TAG" patches "$RUNNER_TEMP/port-$TAG"
             code=$?
             set -e
-            if [ $code -eq 0 ]; then ok="$ok $TAG"; continue; fi
+            if [ $code -eq 0 ]; then
+              ok="$ok $TAG"
+              if [ -s "$RUNNER_TEMP/port-$TAG/notes.txt" ]; then
+                { echo "patches/$TAG.patch was ported by itself in this run:"; cat "$RUNNER_TEMP/port-$TAG/notes.txt"; echo; } >> "$RUNNER_TEMP/ported.txt"
+              fi
+              continue
+            fi
             stuck="$stuck $TAG"
             mkdir -p "$RUNNER_TEMP/port-$TAG"
             report="$RUNNER_TEMP/port-$TAG/report.md"
@@ -158,6 +165,8 @@ jobs:
           done
           echo "build=$ok" >> "$GITHUB_OUTPUT"
           echo "stuck=$stuck" >> "$GITHUB_OUTPUT"
+          end="END_$(openssl rand -hex 8)"
+          { echo "ported<<$end"; head -c 8000 "$RUNNER_TEMP/ported.txt" 2>/dev/null || true; echo; echo "$end"; } >> "$GITHUB_OUTPUT"
           echo "Ready to build:${ok:- none} | needs help:${stuck:- none}"
 
       - name: Commit
@@ -197,6 +206,7 @@ jobs:
             echo "| Add-on | Version | |"
             echo "| --- | --- | --- |"
             cat "$RUNNER_TEMP/pins.md" 2>/dev/null || true
+            if [ -s "$RUNNER_TEMP/ported.txt" ]; then echo; echo '```'; cat "$RUNNER_TEMP/ported.txt"; echo '```'; fi
           } >> "$GITHUB_STEP_SUMMARY"
 
   windows:
@@ -243,13 +253,20 @@ jobs:
           workspaces: upstream/launcher/src-tauri -> target
           key: win-${{ matrix.tag }}
 
-      - name: Test and build the launcher UI
+      - name: Test the launcher UI
+        working-directory: upstream/launcher
+        shell: bash # Git's; from PowerShell, "bash" can be WSL's
+        env:
+          COREPACK_ENABLE_AUTO_PIN: "0"
+        run: |
+          pnpm install --frozen-lockfile
+          bash ../../amer/scripts/amer/test-ui.sh .
+
+      - name: Build the launcher UI
         working-directory: upstream/launcher
         env:
           COREPACK_ENABLE_AUTO_PIN: "0"
         run: |
-          pnpm install --frozen-lockfile; if ($LASTEXITCODE) { throw "pnpm install failed" }
-          pnpm test; if ($LASTEXITCODE) { throw "launcher UI tests failed" }
           pnpm run build; if ($LASTEXITCODE) { throw "launcher UI build failed" }
 
       - name: Build "Amer.exe"
@@ -486,6 +503,7 @@ jobs:
     runs-on: ubuntu-latest
     env:
       GH_TOKEN: ${{ github.token }}
+      PORTED: ${{ needs.plan.outputs.ported }}
     steps:
       - name: One issue with what failed
         run: |
@@ -497,13 +515,18 @@ jobs:
             gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/attempts/$GITHUB_RUN_ATTEMPT/jobs?per_page=100" \
               --jq '.jobs[] | select(.conclusion == "failure") | "\(.id)\t\(.name)\t\([.steps[] | select(.conclusion == "failure") | .name] | join(", "))"' > failed.txt || true
             while IFS=$'\t' read -r id name step; do
-              echo; echo "### $name: $step"; echo; echo '```'
-              # The end of the log up to the error, without timestamps, colours and clean-up steps.
+              echo; echo "### $name: $step"; echo
+              # Without timestamps and colours, up to the error: the clean-up steps after it say nothing.
               gh api "repos/$GITHUB_REPOSITORY/actions/jobs/$id/logs" 2>/dev/null | sed -E 's/^\xEF?\xBB?\xBF?[0-9TZ:.-]+ //; s/\x1b\[[0-9;]*m//g' \
-                | awk '/^##\[error\]/ { last = NR } { line[NR] = $0 } END { if (!last) last = NR; for (i = (last > 60 ? last - 60 : 1); i <= last; i++) print substr(line[i], 1, 400) }' \
-                | sed 's/```/` ` `/g' || echo "(log not available)"
-              echo '```'
+                | awk '/^##\[error\]/ { last = NR } { line[NR] = substr($0, 1, 400) } END { if (!last) last = NR; for (i = 1; i <= last; i++) print line[i] }' \
+                | sed 's/```/` ` `/g' > log.txt || true
+              [ -s log.txt ] || echo "(log not available)" > log.txt
+              # A compiler's first errors are the real ones, and often far above the end of the log.
+              grep -nE -A 12 '^ *(error(\[[A-Z0-9]+\])?:|not ok |Failed:)|error TS[0-9]+' log.txt | head -80 > first.txt || true
+              if [ -s first.txt ]; then echo "First errors:"; echo; echo '```'; cat first.txt; echo '```'; echo; fi
+              echo "End of the log:"; echo; echo '```'; tail -60 log.txt; echo '```'
             done < failed.txt
+            if [ -n "$PORTED" ]; then echo; echo "### The patch"; echo; echo '```'; echo "$PORTED"; echo '```'; fi
           } > body.md
           head -c 60000 body.md > issue.md
           title="Amer workflow failed"

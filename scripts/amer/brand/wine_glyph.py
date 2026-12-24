@@ -5,8 +5,8 @@
 
 One closed path of exactly 18 edges, because it replaces VODKA's 18-edge "V" in vodka.exe byte for
 byte. An edge is (0, x, y, 0, 0) for a line or (1, control x, control y, x, y) for a curve. The path is
-in launcher/index.html, src/shell.ts and src/pages/settings/graphics-top.ts of every patch, and the
-table in ../overlay_title.py: change them together. The coloured app icon is icon.svg.
+GLASS in ../brand.py, which puts it in the launcher, and the table is in ../overlay_title.py: change them
+together. The coloured app icon is icon.svg.
 """
 import math
 import sys

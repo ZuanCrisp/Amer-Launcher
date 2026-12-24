@@ -3,11 +3,13 @@
 #
 #   port-patch.sh <new-tag> <patches-dir> <work-dir>
 #
-# Exit 0: patches/<new-tag>.patch written (the newest patch applied cleanly,
-#         three-way where needed, and the launcher UI tests pass).
-# Exit 2: the patch does not apply or the tests fail; <work-dir>/report.md says why.
+# Exit 0: patches/<new-tag>.patch written (merge.py found a place for every change of the newest patch,
+#         and the type checker and the launcher UI tests accept the result).
+# Exit 2: it did not, or they do not; <work-dir>/report.md says why.
+# <work-dir>/notes.txt lists the places merge.py had to join two changes, for a look afterwards.
 set -euo pipefail
 
+here="$(cd "$(dirname "$0")" && pwd)"
 new="$1"; patches="$(cd "$2" && pwd)"; work="$3"
 upstream_url="${VODKA_HOST:-https://git.gtahub.st}/${VODKA_REPO:-skuza/vodka}.git"
 [[ "$new" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$ ]] || { echo "bad tag $new" >&2; exit 1; }
@@ -24,10 +26,8 @@ rm -rf "$work"; mkdir -p "$work"
 report="$work/report.md"
 src="$work/upstream"
 git -c advice.detachedHead=false clone -q --depth 1 --branch "$new" "$upstream_url" "$src"
-# The base tag's blobs let git apply fall back to a three-way merge.
+# Its files are the common ground of VODKA's changes and Amer's.
 git -C "$src" fetch -q --depth 1 origin tag "$base"
-git -C "$src" config user.name "Amer auto-update"
-git -C "$src" config user.email "actions@users.noreply.github.com"
 
 fail() {
   { echo "## Automatic port of patches/$base.patch to VODKA $new failed"; echo; cat; } > "$report"
@@ -35,23 +35,22 @@ fail() {
   exit 2
 }
 
-if ! out=$(git -C "$src" apply --3way --index --whitespace=nowarn --exclude=launcher/src-tauri/tauri.conf.json "$patches/$base.patch" 2>&1); then
-  conflicts=$(git -C "$src" diff --name-only --diff-filter=U || true)
-  {
-    echo "The launcher changed in a way the patch cannot follow automatically."
-    echo
-    [ -n "$conflicts" ] && { echo "Files with conflicts:"; echo; printf -- '- `%s`\n' $conflicts; echo; }
-    echo '```'; echo "$out" | tail -40; echo '```'
-  } | fail
+if ! python3 -I "$here/merge.py" "$src" "$base" "$patches/$base.patch" > "$work/notes.txt" 2>&1; then
+  { echo "The launcher changed in a way the patch cannot follow automatically."; echo; echo '```'; head -c 30000 "$work/notes.txt" | sed 's/```/` ` `/g'; echo '```'; } | fail
 fi
+cat "$work/notes.txt"
 
 git -C "$src" diff --cached --binary > "$work/new.patch"
-python3 -I "$(dirname "$0")/brand.py" "$src" >/dev/null
+if ! out=$(python3 -I "$here/brand.py" "$src" 2>&1); then
+  { echo "brand.py does not find what it has to replace:"; echo; echo '```'; echo "$out"; echo '```'; } | fail
+fi
+echo "$out"
 
 # Same checks the release build runs first: catch a clean merge that broke the UI.
-if ! test_out=$(cd "$src/launcher" && pnpm install --frozen-lockfile >/dev/null 2>&1 && pnpm exec tsc --noEmit 2>&1 && node --test tests/*.test.mjs 2>&1); then
-  { echo "The patch applied, but the launcher UI checks failed:"; echo; echo '```'; echo "$test_out" | grep -E '^not ok|error|Error' | head -40; echo '```'; } | fail
+if ! test_out=$(cd "$src/launcher" && pnpm install --frozen-lockfile >/dev/null 2>&1 && pnpm exec tsc --noEmit 2>&1 && bash "$here/test-ui.sh" . 2>&1); then
+  { echo "The patch applied, but the launcher UI checks failed:"; echo; echo '```'; echo "$test_out" | grep -E 'error|Error|^Failed:|^  ' | tail -40; echo '```'; } | fail
 fi
+echo "$test_out" | grep '^::warning::' | tee -a "$work/notes.txt" || true
 
 cp "$work/new.patch" "$patches/$new.patch"
 echo "Wrote patches/$new.patch ($(wc -c < "$patches/$new.patch") bytes)"

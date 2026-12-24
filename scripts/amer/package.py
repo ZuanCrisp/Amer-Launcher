@@ -17,6 +17,7 @@ import re
 import shutil
 import struct
 import sys
+import tempfile
 import zipfile
 from pathlib import Path
 
@@ -158,7 +159,30 @@ def add_trainer(zip_path: Path, dest: Path) -> int:
     return len(names)
 
 
+def add_rpc(zip_path: Path, dest: Path) -> int:
+    """Unpack the official Rich Presence zip byte for byte into dest; returns the file count."""
+    with zipfile.ZipFile(zip_path) as z:
+        names = {n for n in z.namelist() if not n.endswith("/")}
+        # From v1.1.1 the helper is a PyInstaller folder build: its runtime sits in _internal/.
+        internal = {n for n in names if n.startswith("_internal/")}
+        if names - internal != RPC_FILES or any(
+                n.count("/") != 1 or not SAFE_NAME.fullmatch(n.split("/")[1]) for n in internal):
+            sys.exit(f"unexpected Rich Presence release layout: {sorted((names - internal) ^ RPC_FILES)}")
+        for n in sorted(names):
+            out = dest / n
+            out.parent.mkdir(parents=True, exist_ok=True)
+            out.write_bytes(z.read(n))
+    return len(names)
+
+
 def main() -> int:
+    # package.py --check rpc|kerosene|truekeys|vise <zip>: would this add-on release fit? For update-pins.sh.
+    if sys.argv[1:2] == ["--check"]:
+        add = {"rpc": add_rpc, "kerosene": add_trainer, "truekeys": add_truekeys, "vise": add_vise}[sys.argv[2]]
+        with tempfile.TemporaryDirectory() as folder:
+            print(f"{add(Path(sys.argv[3]), Path(folder))} files")
+        return 0
+
     ap = argparse.ArgumentParser()
     ap.add_argument("--stage", type=Path, required=True, help="extracted official vodka-win64.zip")
     ap.add_argument("--launcher", type=Path, required=True)
@@ -184,18 +208,7 @@ def main() -> int:
     shutil.copy2(a.readme, stage / "README.md")
 
     # The Rich Presence release goes in unchanged, byte for byte.
-    rpc = stage / "rpc"
-    with zipfile.ZipFile(a.rpc_zip) as z:
-        names = {n for n in z.namelist() if not n.endswith("/")}
-        # From v1.1.1 the helper is a PyInstaller folder build: its runtime sits in _internal/.
-        internal = {n for n in names if n.startswith("_internal/")}
-        if names - internal != RPC_FILES or any(
-                n.count("/") != 1 or not SAFE_NAME.fullmatch(n.split("/")[1]) for n in internal):
-            sys.exit(f"unexpected Rich Presence release layout: {sorted((names - internal) ^ RPC_FILES)}")
-        for n in sorted(names):
-            dest = rpc / n
-            dest.parent.mkdir(parents=True, exist_ok=True)
-            dest.write_bytes(z.read(n))
+    add_rpc(a.rpc_zip, stage / "rpc")
 
     count = add_trainer(a.kerosene_zip, stage / TRAINER_DIR)
     print(f"Kerosene trainer: {count} files under {TRAINER_DIR}/")

@@ -7,7 +7,9 @@
 # Needs: gh (GH_TOKEN), curl, jq, unzip, sha256sum. Run it from the repository root.
 # A pin changes only when the new release has the files the launcher needs and, where the project
 # publishes hashes, matches them. Otherwise the old version stays and the reason is printed, so a
-# problem with one add-on never stops a build. Changes are listed in $PINS_REPORT when set.
+# problem with one add-on never stops a build. To stay on a version by hand, for example because the newest
+# one has a bug, add "hold": true to its pin.json; take it out again to follow the newest.
+# Changes are listed in $PINS_REPORT when set.
 set -eu
 tmp="${RUNNER_TEMP:-$(mktemp -d)}"
 
@@ -15,6 +17,8 @@ keep() { echo "$1: $2; keeping $pinned"; [ -z "${PINS_REPORT:-}" ] || echo "| $1
 same() { echo "$1: $pinned is the newest"; [ -z "${PINS_REPORT:-}" ] || echo "| $1 | $pinned | newest |" >> "$PINS_REPORT"; exit 0; }
 get() { curl -fsSL --retry 3 -o "$2" "https://github.com/$repo/releases/download/$latest/$1"; }
 hash() { sha256sum "$1" | cut -d' ' -f1; }
+# fits <name> <zip>: whether package.py takes it. "why" says why not.
+fits() { why=$(python3 -I "$(dirname "$0")/package.py" --check "$1" "$2" 2>&1 >/dev/null | tail -1 | cut -c1-200) && [ -z "$why" ]; }
 has() { unzip -Z1 "$1" | grep -x "$2" > /dev/null; }
 # save <name> <pin.json> <jq arguments...>
 save() {
@@ -25,7 +29,10 @@ save() {
   [ -z "${PINS_CHANGED:-}" ] || echo "$name $latest" >> "$PINS_CHANGED"
 }
 # read_pin <pin.json>: sets repo and pinned
-read_pin() { repo=$(jq -r .repo "$1"); pinned=$(jq -r .version "$1"); }
+read_pin() {
+  repo=$(jq -r .repo "$1"); pinned=$(jq -r .version "$1")
+  [ "$(jq -r .hold "$1")" != true ] || keep "$repo" "\"hold\" is set in $1"
+}
 
 rpc() { # GTA VI Discord Rich Presence (michaelpopi1), Windows zip and Linux tar
   read_pin rpc/pin.json
@@ -36,6 +43,7 @@ rpc() { # GTA VI Discord Rich Presence (michaelpopi1), Windows zip and Linux tar
   # The launcher starts gta6_rpc.exe, and the updater of every installed Amer accepts only it and _internal/.
   # v1.2.0 ships its own Python (python/, gta6_rpc.py) instead.
   has "$tmp/rpc.zip" "gta6_rpc.exe" || keep "Rich Presence" "$latest has no gta6_rpc.exe, which the launcher starts"
+  fits rpc "$tmp/rpc.zip" || keep "Rich Presence" "$latest: $why"
   save "Rich Presence" rpc/pin.json --arg v "$latest" --arg w "$(hash "$tmp/rpc.zip")" --arg l "$(hash "$tmp/rpc.tar")" \
     '.version=$v | .windows.sha256=$w | .linux.sha256=$l'
 }
@@ -57,6 +65,7 @@ kerosene() { # Kerosene trainer (ACDevkit). It tags its releases as alphas: newe
   for need in bin/xinput1_4.dll mods/ViceHook.dll mods/Kerosene.asi licenses/Kerosene-LICENSE.txt; do
     has "$tmp/k.zip" "$need" || keep Kerosene "$latest has no $need"
   done
+  fits kerosene "$tmp/k.zip" || keep Kerosene "$latest: $why"
   save Kerosene trainer/pin.json --arg v "$latest" --arg a "$zip" --arg s "$sums" --arg h "$sha" \
     '.version=$v | .asset=$a | .sums=$s | .sha256=$h'
 }
@@ -73,6 +82,7 @@ truekeys() { # TrueKeys (FiveNine). It lists every file's SHA-256 in its release
   for need in truekeys.exe truekeys.dll LICENSE.txt THIRD-PARTY.txt; do
     has "$tmp/tk.zip" "[^/]*/$need" || keep TrueKeys "$latest has no $need"
   done
+  fits truekeys "$tmp/tk.zip" || keep TrueKeys "$latest: $why"
   save TrueKeys truekeys/pin.json --arg v "$latest" --arg a "$zip" --arg h "$sha" '.version=$v | .asset=$a | .sha256=$h'
 }
 
@@ -86,6 +96,7 @@ vise() { # VISE runner bundle (letilav0), shipped under trainer/vise/
   for need in Install-VISE.cmd xinput1_4.dll vise_core.dll vise-bundle.json SHA256SUMS.txt; do
     has "$tmp/vise.zip" "[^/]*/$need" || keep VISE "$latest has no $need"
   done
+  fits vise "$tmp/vise.zip" || keep VISE "$latest: $why"
   save VISE vise/pin.json --arg v "$latest" --arg a "$zip" --arg h "$(hash "$tmp/vise.zip")" '.version=$v | .asset=$a | .sha256=$h'
 }
 

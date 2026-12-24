@@ -34,13 +34,15 @@ asked. The maintainer reads Indonesian.
 
 | Path | What |
 | --- | --- |
-| `patches/<tag>.patch` | **Amer's launcher changes, one patch per VODKA release. This is what builds use.** |
+| `patches/<tag>.patch` | **What Amer adds to the launcher, one patch per VODKA release. This is what builds use.** |
+| `scripts/amer/brand.py`, `locales.json` | **Amer's names, links, logo, colours and texts, put in by rule after the patch** |
 | `launcher/`, `crates/`, `apps/`, ... | VODKA v0.7.7's source from the first days of this repository. **Not used by builds; editing it changes nothing.** |
 | `rpc/ trainer/ truekeys/ vise/ vi-emotes/` | the pinned add-ons: Rich Presence, Kerosene, TrueKeys, VISE, VI Emotes |
 | `scripts/amer/dev.sh` | open, port, test and save a patch |
 | `scripts/amer/update-pins.sh` | moves the add-ons to their newest release |
-| `scripts/amer/port-patch.sh` | the automatic port in the workflow |
-| `scripts/amer/prepare.py`, `brand.py`, `overlay_title.py`, `package.py`, `package_linux.py`, `amer-setup.nsi` | the build, in that order |
+| `scripts/amer/port-patch.sh`, `merge.py` | the automatic port in the workflow; `merge.py` joins changes git gives up on |
+| `scripts/amer/test-ui.sh` | the launcher's UI tests, VODKA's and Amer's |
+| `scripts/amer/prepare.py`, `overlay_title.py`, `package.py`, `package_linux.py`, `amer-setup.nsi` | the build, in that order |
 | `scripts/amer/notes.py`, `upstream_notes.py` | release text: VODKA's own, with the title saying Amer |
 | `scripts/amer/verify-release.sh` | checks a published release from the outside |
 | `scripts/amer/brand/` | sources of the icon and the one-colour logo |
@@ -65,9 +67,25 @@ only when the maintainer asks. Launchers offer a
 rebuilt release of the version they have, by the build number in `Amer.exe` (`AMER_BUILD`) and in the release notes
 (`<!-- amer-build: N -->`), so do not rebuild for nothing.
 
+### How the port stays automatic
+
+VODKA releases often, and each release changes many launcher files. Amer follows by itself as long as it stays out of
+the way, so keep these when you change the launcher:
+
+- **The patch only adds.** Amer's code is in its own files: `src-tauri/src/amer/`, `src-tauri/src/updater/amer.rs`,
+  `src/clean-install.ts`, `src/amer.css`, `tests/amer.test.mjs`. VODKA's files get a line that calls it.
+- Add that line at the start of a list, struct or function, never at the end: the end is where VODKA adds its own.
+- Do not delete or reword VODKA's lines. Hide with CSS, shadow a name (see `install_and_restart` in `updater.rs`), or
+  add a rule to `brand.py`, which finds things by name and not by the lines around them.
+- `brand.py` stops the build only where Update, a link or the logo would be wrong. For the rest it warns and VODKA's
+  text or colour stays. Look at the warnings in the run's log after a port.
+- `brand.py` also runs on the older patches, so running it twice must change nothing.
+- The run's summary lists the places where `merge.py` joined two changes ("merged word by word", "both added here").
+  Read them once in the new patch: the tests can miss a wrong order.
+
 ### Port to a new VODKA release by hand
 
-For the issue "Auto update needs help: VODKA <tag>": the launcher changed where the patch does.
+For the issue "Auto update needs help: VODKA <tag>": VODKA and Amer changed the same words. The issue shows them.
 
 ```bash
 bash scripts/amer/dev.sh port <tag> /tmp/new     # fix the <<<<<<< conflicts it lists, in /tmp/new
@@ -87,41 +105,41 @@ The issue "Amer workflow failed" has the failing step and the end of its log.
 | --- | --- |
 | VODKA source and official package, add-ons | A download or hash. Run it again; if it stays, compare the pin with the add-on's release. |
 | `overlay_title.py` in that step | VODKA's overlay code moved. Compare `crates/larp-overlay/src/widgets.rs` (`GLYPH`) and `perf/draw.rs` with the last working tag, then disassemble. |
-| Test and build the launcher UI | A new VODKA test or text that the patch does not know. `dev.sh open` or `port`, fix, `save`. |
+| Test the launcher UI | A new VODKA test or text that the patch does not know. `dev.sh open` or `port`, fix, `save`. A test that only misses VODKA's name is a warning, not a failure (`test-ui.sh`). |
 | Build "Amer.exe" | Rust compile error, or Windows-only code. Linux cannot compile that part, so read the log carefully. |
-| Package amer-win64.zip | A new file in VODKA's or an add-on's package that is not on the allowed list. |
-| Try VISE's installer | VISE changed its installer options. See `launcher/src-tauri/src/emotes.rs` in the patch. |
+| Package amer-win64.zip | A new file in VODKA's package that is not on the allowed list. An add-on's new release is checked before its pin moves, so it keeps its old version instead. |
+| Try VISE's installer | A new VISE does not install the way the launcher runs it. To release now: put the last good `version`, `asset` and `sha256` (from the file's history) back in `vise/pin.json`, with `"hold": true`. VISE changed its installer options. See `launcher/src-tauri/src/amer/emotes.rs` in the patch. |
 
 Releases that are already published are not touched by a failed run. Publishing waits until every build of the run is
 green. The next run tries again by itself, and the issue closes when a run succeeds.
 
 ### Change the launcher
 
-Make the change for the newest release first, then for every release the workflow builds (stable ones from v0.8.0):
+Make the change for the newest release. Later ones take it over by themselves; a release that is out is never replaced.
+Patches up to v0.9.1 are in the older form, with names, colours and texts in them.
 
 ```bash
 bash scripts/amer/dev.sh open <tag> /tmp/<tag>   # edit /tmp/<tag>/launcher
-bash scripts/amer/dev.sh test /tmp/<tag>
+bash scripts/amer/dev.sh test /tmp/<tag>       # builds and tests a branded copy, /tmp/<tag>-branded
 bash scripts/amer/dev.sh save <tag> /tmp/<tag>
 ```
 
-- UI text goes through `t()` / `tx()`, with the English text as key, and into all 13 files in `src/locales/`. A test
-  checks that. `rebrand()` in `src/i18n.ts` turns VODKA into Amer in translated text; text built by hand must use `BRAND`.
+- UI text goes through `t()` / `tx()`, with the English text as key, and into `scripts/amer/locales.json` with its
+  14 languages. `brand.py` adds it to VODKA's files; a language that is missing there shows English. `rebrand()` in `src/i18n.ts` turns VODKA into Amer in translated text; text built by hand must use `BRAND`.
 - **"VODKA core" stays VODKA** in every language: it is `vodka.exe`. So does the version under the F10 menu.
-- `tauri.conf.json` is never in a patch: `brand.py` changes it at build time.
-- New files in a release must also be allowed in the updater (`allowed_release_entry` in `src-tauri/src/updater.rs`), or
+- `tauri.conf.json` and `src/locales/` are never in a patch: `brand.py` changes them at build time.
+- New files in a release must also be allowed in the updater (`addon_entry` in `src-tauri/src/updater/amer.rs`), or
   Update refuses the package.
 
 ### Change the look
 
-- Default theme (black and maroon, preset id `ember`): `src/palette.ts`, `src/theme.css`, `public/boot-splash.css`,
-  `src/pages/benchmark/report.ts`, `src-tauri/src/window_state.rs` (title bar) and `AMER_THEME` in
-  `src-tauri/src/process/environment.rs`, which sends the colours to F9 and F10. All must agree.
-- Icon: `scripts/amer/brand/icon.svg`, then `make-icons.cjs`. One-colour logo: `wine_glyph.py`, which says where it is used.
+- Default theme (black and maroon, preset id `ember`): `THEME` in `brand.py`, which sets it in all of the launcher, and
+  `EMBER` in the patch's `src-tauri/src/amer/mod.rs`, which sends it to F9 and F10. `brand.py` checks that they agree.
+- Icon: `scripts/amer/brand/icon.svg`, then `make-icons.cjs`. One-colour logo: `wine_glyph.py`, then `GLASS` in `brand.py` and `overlay_title.py`.
 
 ## Known facts that look like bugs
 
-- Rust tests on Linux: `profiles::` has 2 failures on v0.8.x and 1 on v0.9.0 and v0.9.1. VODKA's own source has the same ones.
+- Rust tests on Linux: `profiles::` has 2 failures on v0.8.x and 1 from v0.9.0 on. VODKA's own source has the same ones.
 - The folder `data\arak-bali\` and `mods\Kerosene\arak-bali-installed.json` keep the old name on purpose. They record
   which add-ons are installed; renaming them orphans those installs.
 - `Amer.exe` has CompanyName "skuza": Tauri takes it from the identifier. The maintainer chose to leave it.
@@ -132,8 +150,8 @@ bash scripts/amer/dev.sh save <tag> /tmp/<tag>
 - `Amer.exe` is not signed, so SmartScreen says "Unknown publisher".
 - The F9 overlay cannot show watts or temperatures: it would need new code in `vodka.exe` (rule 1).
 - VODKA moved from GitHub to git.gtahub.st (Forgejo) in December 2026; `VODKA_HOST` and `VODKA_REPO` in the workflow say
-  where. Never send a GitHub token there. Amer's own updater still asks only `ZuanCrisp/Amer-Launcher` on GitHub: leave
-  out VODKA's `Source::Vodka` and CDN code when porting `updater.rs` and `updater/history.rs`.
+  where. Never send a GitHub token there. Amer's own updater (`updater/amer.rs`) asks only
+  `ZuanCrisp/Amer-Launcher` on GitHub. VODKA's own one stays in the source, unused.
 - Rich Presence stays at v1.1.1: v1.2.0 has no `gta6_rpc.exe`, and installed launchers would drop its new files on Update.
 - TrueKeys and VI Emotes support one build of the game each. With another build they refuse and the game starts anyway.
 - Save import needs `<any folder>\7952987A\saves\...`.

@@ -49,6 +49,9 @@ function fakeBackend(boot) {
         case 'current_saves': return { dataDir: '', path: '', slots: 3, newest: 1798009140, label: 'Example save' }
         case 'list_save_backups': return []
         case 'list_mods': return { folders: [{ path: boot.platform.runtimeDir + '\\mods', exists: true, default: true, fromEnv: false }], mods: [], noMods: false, warnings: [], vise: null }
+        case 'list_mod_profiles': return { active: 'Default', saved: [], pending: false }
+        case 'game_displays': return { displays: [], width: 1920, height: 1080 }
+        case 'playtime_seconds': return 45296
         case 'load_settings': return {}
         case 'runtime_status': return { packages: [], auto: null, scanned: true }
         case 'load_bindings': return { source: { path: '', digest: null }, bindings: null, error: null }
@@ -89,8 +92,9 @@ function fakeBackend(boot) {
     for (const text of await page.evaluate(() => {
       const found = []
       const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT)
-      while (walk.nextNode()) found.push(walk.currentNode.textContent.trim())
-      for (const e of document.querySelectorAll('[title],[aria-label]')) found.push(e.title, e.getAttribute('aria-label') || '')
+      const visible = e => e?.checkVisibility()
+      while (walk.nextNode()) if (visible(walk.currentNode.parentElement)) found.push(walk.currentNode.textContent.trim())
+      for (const e of document.querySelectorAll('[title],[aria-label]')) if (visible(e)) found.push(e.title, e.getAttribute('aria-label') || '')
       return found.filter(t => /vodka|\barak\b/i.test(t))
     })) if (!seen.has(text)) { seen.add(text); console.log(`${name}: ${text.slice(0, 160)}`) }
   }
