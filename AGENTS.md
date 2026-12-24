@@ -20,14 +20,14 @@ The game runs exactly as with VODKA. Amer rebuilds only the **launcher** and add
    (`%APPDATA%\app.skuza.vodka`: settings, shader cache, saves). Changing it makes players lose their saves.
 3. **Add-ons are official and unmodified**, pinned by version and SHA-256 in `*/pin.json`, and off by default.
    VI Emotes contains other people's music and animations: ship only its pin, never its files.
-4. **One workflow**, `.github/workflows/amer.yml`, started by hand. Add no schedule and no second workflow.
+4. **One workflow**, `.github/workflows/Amer-Vodka.yml`, started by hand. Add no schedule and no second workflow.
 5. **Do not rename the repository or the release files.** Installed launchers look for `ZuanCrisp/Amer-Launcher`,
    `amer-win64.zip` and `SHA256SUMS.txt`; anything else breaks their Update button.
 6. Be kind to VODKA in public text: credit skuza, keep the support links in the README, never list what was removed.
 7. Show a mockup before changing how the launcher looks (`scripts/amer/mockup/shots.cjs`). Say plainly what was not
    tested: nothing here can run the game.
 
-Commits: author `ZuanCrisp <165035502+ZuanCrisp@users.noreply.github.com>`, straight to `main`, no pull request unless
+Commits: author `ZuanCrisp <165035502+ZuanCrisp@users.noreply.github.com>`, straight to `vodka` (called `main` until 2026-12-24), no pull request unless
 asked. The maintainer reads Indonesian.
 
 ## Where things are

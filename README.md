@@ -79,7 +79,7 @@ Requirements and game setup are the same as VODKA: see [README-VODKA.md](README-
 
 ## Building releases
 
-Everything runs in one workflow, **Amer** (`.github/workflows/amer.yml`), started by hand: Actions → Amer → Run
+Everything runs in one workflow, **Amer** (`.github/workflows/Amer-Vodka.yml`), started by hand: Actions → Amer → Run
 workflow. Leave both fields as they are to bring everything up to date. A run with nothing new builds nothing.
 
 - It follows VODKA: every stable release from v0.8.0 on, plus VODKA's newest pre-release while it is ahead of the

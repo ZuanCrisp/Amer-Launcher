@@ -11,7 +11,7 @@
 # result in <dir>-branded, a copy that "test" makes and brands. Edit only <dir>.
 #
 # Needs: git, node 22, pnpm 10, and Rust for the Rust tests (Linux: the Tauri packages listed in
-# .github/workflows/amer.yml, job "linux").
+# .github/workflows/Amer-Vodka.yml, job "linux").
 set -euo pipefail
 root="$(cd "$(dirname "$0")/../.." && pwd)"
 url="${VODKA_HOST:-https://git.gtahub.st}/${VODKA_REPO:-skuza/vodka}.git"

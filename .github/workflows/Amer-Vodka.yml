@@ -6,7 +6,7 @@ name: Amer
 # 1. plan     Which VODKA releases (git.gtahub.st/skuza/vodka) to build: every stable one from v0.8.0 on, and the newest
 #             pre-release while it is ahead of the newest stable one. Add-ons move to their newest official release
 #             (scripts/amer/update-pins.sh). A new VODKA release gets the newest patches/<tag>.patch ported to it
-#             (scripts/amer/port-patch.sh: merge + UI tests). Both are committed to main.
+#             (scripts/amer/port-patch.sh: merge + UI tests). Both are committed to the branch it runs on.
 #             Only what is not published yet is built. A published release is never replaced, unless "rebuild" is
 #             ticked together with its tag.
 # 2. windows  Amer-Setup.exe and amer-win64.zip. vodka.exe and shader-replace are VODKA's official files; in
@@ -62,7 +62,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: main
+          ref: ${{ github.ref_name }}
 
       - uses: actions/setup-node@v4
         with:
@@ -479,7 +479,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: main
+          ref: ${{ github.ref_name }}
 
       - name: Links, solved issues
         run: |
