@@ -28,7 +28,7 @@ def main() -> int:
     # VODKA's own server, not GitHub: never send a GitHub token there.
     headers = {"Accept": "application/json", "User-Agent": "amer-ci"}
     host = os.environ.get("VODKA_HOST") or "https://git.gtahub.st"
-    repo = os.environ.get("VODKA_REPO") or "skuza/vodka"
+    repo = os.environ.get("VODKA_REPO") or "github/git.vodka.build--skuza--vodka"
     url = f"{host}/api/v1/repos/{repo}/releases/tags/{a.tag}"
     try:
         with urllib.request.urlopen(urllib.request.Request(url, headers=headers), timeout=60) as resp:

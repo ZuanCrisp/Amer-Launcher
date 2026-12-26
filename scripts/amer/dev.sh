@@ -14,7 +14,7 @@
 # .github/workflows/Amer-Vodka.yml, job "linux").
 set -euo pipefail
 root="$(cd "$(dirname "$0")/../.." && pwd)"
-url="${VODKA_HOST:-https://git.gtahub.st}/${VODKA_REPO:-skuza/vodka}.git"
+url="${VODKA_HOST:-https://git.gtahub.st}/${VODKA_REPO:-github/git.vodka.build--skuza--vodka}.git"
 conf="launcher/src-tauri/tauri.conf.json" # brand.py's, never part of a patch
 
 usage() { sed -n '2,15p' "$0" | sed 's/^# \{0,1\}//'; exit 1; }

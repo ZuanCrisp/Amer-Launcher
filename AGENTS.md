@@ -137,8 +137,20 @@ bash scripts/amer/dev.sh save <tag> /tmp/<tag>
   `EMBER` in the patch's `src-tauri/src/amer/mod.rs`, which sends it to F9 and F10. `brand.py` checks that they agree.
 - Icon: `scripts/amer/brand/icon.svg`, then `make-icons.cjs`. One-colour logo: `wine_glyph.py`, then `GLASS` in `brand.py` and `overlay_title.py`.
 
+### The add-on switches
+
+- Off stops an add-on, it does not delete it. **VI Emotes**: `park()` in `amer/emotes.rs` renames the three files that start VISE to
+  `*.amer-off` and leaves everything else, so its 594 MB package is downloaded once. Missing VISE files bring VISE's installer back.
+  Only **Clean install** deletes (`emotes::uninstall`).
+- **Kerosene** and **TrueKeys** are in our package: off takes their loader out (TrueKeys must give the game its own DLL back) and keeps the settings.
+- **Rich Presence** and TrueKeys' editor are programs: `amer/services.rs` ends what runs from their folder as soon as the switch is saved.
+- Files change at Play, never while the game runs. Lines of `note()` that start with "VI Emotes" also show in the launcher (`src/amer-notes.ts`).
+
 ## Known facts that look like bugs
 
+- `skuza/vodka` was gone on 2026-12-25. Builds use a copy on the same server (`VODKA_REPO` in the workflow and the scripts' defaults);
+  `ORIGINAL` in `prepare.py` refuses a v0.9.2 that is not skuza's.
+- "Latest" on GitHub is Amer LARP. Launchers up to the first v0.9.2 build then say "Expected a stable release"; **Pre-releases** ticked still finds ours.
 - Rust tests on Linux: `profiles::` has 2 failures on v0.8.x and 1 from v0.9.0 on. VODKA's own source has the same ones.
 - The folder `data\arak-bali\` and `mods\Kerosene\arak-bali-installed.json` keep the old name on purpose. They record
   which add-ons are installed; renaming them orphans those installs.

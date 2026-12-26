@@ -37,7 +37,15 @@ import zipfile
 from pathlib import Path
 
 # The workflow sets both; the defaults are for running this by hand.
-UPSTREAM = f"{os.environ.get('VODKA_HOST') or 'https://git.gtahub.st'}/{os.environ.get('VODKA_REPO') or 'skuza/vodka'}"
+UPSTREAM = f"{os.environ.get('VODKA_HOST') or 'https://git.gtahub.st'}/{os.environ.get('VODKA_REPO') or 'github/git.vodka.build--skuza--vodka'}"
+# skuza's own v0.9.2, noted while skuza/vodka was up: its commit and packages. A copy that differs is refused.
+ORIGINAL = {
+    "v0.9.2": {
+        "commit": "330ec3044bb28214297d22537148ecd81efd78fd",
+        "windows": "8661734d7297ecf32f295c882f81f193d0ed5b208aa2a840608133d46a92fb3c",
+        "linux": "5b596f2f89f71d0484621c9241eb1c0679089f4ed9fe825c3e7cc9c7d041fe1f",
+    },
+}
 OFFICIAL = {"windows": "vodka-win64.zip", "linux": "vodka-linux-x86_64.tar.gz"}
 
 
@@ -118,6 +126,9 @@ def main() -> int:
     run("git", "apply", "--whitespace=nowarn", "--exclude=launcher/src-tauri/tauri.conf.json", str(patch), cwd=upstream)
     run(sys.executable, "-I", str(repo / "scripts" / "amer" / "brand.py"), str(upstream))
     commit = run("git", "rev-parse", "HEAD", cwd=upstream)
+    original = ORIGINAL.get(a.tag, {})
+    if original.get("commit", commit) != commit:
+        sys.exit(f"{UPSTREAM} has another {a.tag} than skuza's: {commit}")
 
     # 2. Official VODKA package.
     pkg = download(f"{base}/{name}", dl / name)
@@ -125,6 +136,8 @@ def main() -> int:
     want = next((l.split()[0] for l in sums.splitlines() if l.strip().endswith(name)), None)
     if not want or want.lower() != sha256(pkg):
         sys.exit(f"{name} SHA-256 does not match the official SHA256SUMS.txt")
+    if original.get(a.kind, want.lower()) != want.lower():
+        sys.exit(f"{UPSTREAM} has another {name} for {a.tag} than skuza's")
     if a.kind == "windows":
         with zipfile.ZipFile(pkg) as z:
             z.extractall(work / "stage")

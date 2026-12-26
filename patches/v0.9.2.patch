@@ -2403,7 +2403,7 @@ cKk>{0*yWGN<_yXfGZA2P=8{1P(c$6$0Kk>ivH$=8
 
 diff --git a/launcher/src-tauri/src/amer/clean.rs b/launcher/src-tauri/src/amer/clean.rs
 new file mode 100644
-index 0000000..d1e8951
+index 0000000..7e3f098
 --- /dev/null
 +++ b/launcher/src-tauri/src/amer/clean.rs
 @@ -0,0 +1,477 @@
@@ -2560,7 +2560,7 @@ index 0000000..d1e8951
 +    let paths = &places.config.paths;
 +    let before = mod_sizes(places);
 +    let mut notes = Vec::new();
-+    super::emotes::apply(false, false, places.root, &paths.data_dir, |line| notes.push(line));
++    super::emotes::uninstall(places.root, &paths.data_dir, |line| notes.push(line));
 +    super::kerosene::apply(false, places.root, |line| notes.push(line));
 +    super::truekeys::apply(false, &paths.game_dir, &paths.data_dir, &paths.bindings, |line| notes.push(line));
 +    outcome.freed += before.saturating_sub(mod_sizes(places));
@@ -2886,10 +2886,10 @@ index 0000000..d1e8951
 +}
 diff --git a/launcher/src-tauri/src/amer/discord_rpc.rs b/launcher/src-tauri/src/amer/discord_rpc.rs
 new file mode 100644
-index 0000000..28c1829
+index 0000000..24b8c38
 --- /dev/null
 +++ b/launcher/src-tauri/src/amer/discord_rpc.rs
-@@ -0,0 +1,110 @@
+@@ -0,0 +1,112 @@
 +//! Amer Launcher: optional GTA VI Discord Rich Presence.
 +//!
 +//! `rpc/` beside the launcher holds the official, unmodified release of
@@ -2921,6 +2921,7 @@ index 0000000..28c1829
 +            // Already gone (closed by hand, or exited) is fine.
 +            let _ = child.kill();
 +            let _ = child.wait();
++            super::services::stop(HELPER_DIR); // and what it started
 +        }
 +    }
 +}
@@ -2945,6 +2946,7 @@ index 0000000..28c1829
 +        ));
 +        return Session(None);
 +    }
++    super::services::stop(HELPER_DIR); // one left from a launcher that was closed during the game
 +    Session(spawn(exe, dir, note))
 +}
 +
@@ -3002,10 +3004,10 @@ index 0000000..28c1829
 +}
 diff --git a/launcher/src-tauri/src/amer/emotes.rs b/launcher/src-tauri/src/amer/emotes.rs
 new file mode 100644
-index 0000000..4137243
+index 0000000..28013b3
 --- /dev/null
 +++ b/launcher/src-tauri/src/amer/emotes.rs
-@@ -0,0 +1,479 @@
+@@ -0,0 +1,712 @@
 +//! Amer Launcher: optional VI Emotes (emote wheel), on VISE.
 +//!
 +//! VI Emotes (skicarver522/VI-Emotes, MIT code) needs VISE (letilav0/VISE,
@@ -3018,10 +3020,13 @@ index 0000000..4137243
 +//! Amer's release: the first time the player plays with **VI Emotes** on,
 +//! the launcher downloads the release pinned in `trainer/vi-emotes/pin.json`
 +//! from VI Emotes' own GitHub release, checks its SHA-256 and unpacks it beside
-+//! vodka.exe, the way its README describes. Turning it off removes the files it
-+//! unpacked (unless the player changed them) and runs VISE's uninstaller.
-+//! `arak-bali/vi-emotes.json` in the data folder records what was installed.
-+//! Every outcome goes to the launcher log; nothing blocks play.
++//! vodka.exe, the way its README describes.
++//!
++//! The switch only starts and stops them. Off gives the three files that start VISE
++//! another name ([`park`]), so nothing of it loads, and leaves the rest in place; on
++//! gives the names back. So the package is downloaded once. Only **Clean install**
++//! deletes ([`uninstall`]). `arak-bali/vi-emotes.json` in the data folder records what
++//! was installed. Every outcome goes to the launcher log; nothing blocks play.
 +
 +use std::collections::BTreeMap;
 +use std::fs;
@@ -3044,6 +3049,26 @@ index 0000000..4137243
 +const STATE: &str = "vi-emotes.json";
 +/// Player settings VI Emotes reads at every emote: never overwritten once there.
 +const KEEP: [&str; 1] = ["plugins/vi-emotes-pose.ini"];
++/// What starts VISE, the one vodka.exe loads first. Nothing in `plugins/` or `scripts/` runs without them.
++/// The core goes last: it shows whether the others still have to go ([`vise_present`]).
++const STARTERS: [&str; 3] = ["xinput1_4.dll", "ViceHook.dll", "vise_core.dll"];
++/// Their ending while VI Emotes is off. Not `.off`: that is the player's own choice in **Mods**.
++const PARKED: &str = ".amer-off";
++/// What VISE needs for VI Emotes. One missing (deleted by hand) and its installer runs again.
++const NEEDED: [&str; 7] = [
++    "xinput1_4.dll",
++    "vise_core.dll",
++    "ViceHook.dll",
++    "plugins/vise-luau.asi",
++    "plugins/vise-menu.asi",
++    "scripts/lib/menu_bridge.luau",
++    "profiles/1.0.2.1.json",
++];
++/// Kerosene as VISE's installer places it, and where VISE keeps a plugin that is off.
++const KEROSENE: &str = "plugins/Kerosene.asi";
++const KEROSENE_OFF: &str = "plugins/.disabled/Kerosene.asi";
++/// What VISE's installer records beside vodka.exe.
++const VISE_RECORD: &str = ".vise-install-manifest.json";
 +
 +#[derive(Debug, Deserialize)]
 +struct Pin {
@@ -3107,65 +3132,194 @@ index 0000000..4137243
 +    root.join("vise_core.dll").is_file()
 +}
 +
-+/// Installs (`enabled`) or removes VISE and VI Emotes beside vodka.exe (`root`)
-+/// for this play session. `kerosene`: the Kerosene trainer toggle, which then
-+/// runs through VISE.
++fn named(root: &Path, rel: &str, end: &str) -> PathBuf {
++    root.join(format!("{rel}{end}"))
++}
++
++/// Whether a file is there, also where the player turned it off in **Mods**.
++fn there(root: &Path, rel: &str) -> bool {
++    let (dir, name) = rel.rsplit_once('/').unwrap_or(("", rel));
++    ["", ".off", ".disabled"].iter().any(|end| named(root, rel, end).is_file())
++        || root.join(dir).join(".disabled").join(name).is_file()
++}
++
++/// Whether the VISE in `root` came from this launcher, for when its record is gone:
++/// VISE's installer writes down the folder it ran from.
++fn installed_by_amer(root: &Path) -> bool {
++    let Ok(text) = fs::read_to_string(root.join(VISE_RECORD)) else { return false };
++    serde_json::from_str::<serde_json::Value>(text.trim_start_matches('\u{feff}'))
++        .is_ok_and(|record| Some(record["bundle_name"].as_str().unwrap_or_default()) == VISE_DIR.rsplit('/').next())
++}
++
++/// Stops VISE from loading. Returns how many files got another name.
++fn park(root: &Path) -> Result<usize> {
++    if !vise_present(root) {
++        return Ok(0); // off already: the names can be the Kerosene trainer's now
++    }
++    let mut parked = 0;
++    for rel in STARTERS {
++        let (on, off) = (root.join(rel), named(root, rel, PARKED));
++        if on.is_file() {
++            fs::rename(&on, &off).with_context(|| format!("Turning off {} (is the game still running?)", on.display()))?;
++            parked += 1;
++        }
++    }
++    Ok(parked)
++}
++
++/// Undoes [`park`]. A file that took the name since then stays, and the answer is `false`: VISE's installer sorts that out.
++fn unpark(root: &Path) -> Result<bool> {
++    let mut all = true;
++    for rel in STARTERS {
++        let (on, off) = (root.join(rel), named(root, rel, PARKED));
++        if !off.is_file() {
++            continue;
++        }
++        if on.exists() {
++            fs::remove_file(&off).with_context(|| format!("Removing {}", off.display()))?;
++            all = false;
++        } else {
++            fs::rename(&off, &on).with_context(|| format!("Turning on {}", on.display()))?;
++        }
++    }
++    Ok(all)
++}
++
++/// Turns the Kerosene that runs through VISE on or off.
++fn switch_kerosene(root: &Path, on: bool) -> Result<()> {
++    let (active, off) = (root.join(KEROSENE), root.join(KEROSENE_OFF));
++    let (from, to) = if on { (off, active) } else { (active, off) };
++    if from.is_file() {
++        if let Some(dir) = to.parent() {
++            fs::create_dir_all(dir)?;
++        }
++        fs::rename(&from, &to).with_context(|| format!("Moving {}", from.display()))?;
++    }
++    Ok(())
++}
++
++/// Starts (`enabled`) or stops VISE and VI Emotes beside vodka.exe (`root`) for this
++/// play session, and installs them the first time. `kerosene`: the Kerosene trainer
++/// toggle, which then runs through VISE.
 +pub(crate) fn apply(enabled: bool, kerosene: bool, root: &Path, data_dir: &Path, mut note: impl FnMut(String)) {
++    let result = if enabled {
++        turn_on(kerosene, root, data_dir, &mut note)
++    } else {
++        turn_off(root, data_dir, &mut note)
++    };
++    if let Err(error) = result {
++        note(format!("VI Emotes: {error:#}. {}", if enabled { FAILED } else { "It may still load." }));
++    }
++}
++
++/// How a line ends that says VI Emotes could not be started.
++pub(crate) const FAILED: &str = "Playing without it.";
++
++fn turn_off(root: &Path, data_dir: &Path, note: &mut impl FnMut(String)) -> Result<()> {
++    let state = read_state(&data_dir.join(STATE_DIR));
++    let ours = state.is_some() || installed_by_amer(root);
++    let mut parked = 0;
++    for dir in state.iter().map(|s| s.root.as_path()).filter(|dir| *dir != root).chain(ours.then_some(root)) {
++        parked += park(dir)?;
++    }
++    if parked > 0 {
++        note("VI Emotes is off: VISE and VI Emotes do not start. Their files stay, so turning it on again downloads nothing.".to_owned());
++    } else if vise_present(root) && !ours {
++        note("VI Emotes is off. The VISE beside vodka.exe is not from Amer, so it stays on.".to_owned());
++    }
++    Ok(())
++}
++
++fn turn_on(kerosene: bool, root: &Path, data_dir: &Path, note: &mut impl FnMut(String)) -> Result<()> {
++    anyhow::ensure!(cfg!(windows), "VI Emotes is only bundled for Windows");
++    let dir = state_dir(data_dir)?;
++    let mut state = match read_state(&dir) {
++        Some(s) if s.root == root => s,
++        Some(old) => move_here(old, root, &dir, note)?,
++        None => State::default(),
++    };
++    let own = unpark(root)?;
++    switch_kerosene(root, true)?;
++    // Kerosene stays installed once it was, and is only switched.
++    let with_kerosene = kerosene || state.vise_menu == "kerosene";
++    let menu = if with_kerosene { "kerosene" } else { "vise" };
++    // A newer Amer brings a newer VISE or Kerosene: VISE's installer upgrades in place, and repairs.
++    let build = vise_build(&launcher_dir()?, with_kerosene)?;
++    let whole = own && NEEDED.iter().chain(with_kerosene.then_some(&KEROSENE)).all(|rel| there(root, rel));
++    if state.vise_menu != menu || state.vise_build != build || !whole {
++        note("VI Emotes: installing VISE, which it runs on.".to_owned());
++        vise_installer(&["/install", &format!("--menu={menu}")], root, note)?;
++        state.root = root.to_owned();
++        state.vise_menu = menu.to_owned();
++        state.vise_build = build;
++        write_state(&dir, Some(&state))?;
++    }
++    if !kerosene {
++        switch_kerosene(root, false)?;
++    }
++    let pin = read_pin()?;
++    let complete = state.version == pin.version && state.files.keys().all(|rel| root.join(rel).is_file());
++    if !complete {
++        let zip = download(&pin, &dir, note)?;
++        note(format!("VI Emotes {}: unpacking.", pin.version));
++        let unpacked = unpack(&zip, root, &state.files);
++        let _ = fs::remove_file(&zip);
++        state.files = unpacked?;
++        state.version = pin.version.clone();
++        write_state(&dir, Some(&state))?;
++        note(format!("VI Emotes {}: {} files in place.", pin.version, state.files.len()));
++    }
++    note(format!(
++        "VI Emotes is on: hold B (or D-pad left + R3) in the game for the emote wheel. Settings: Insert → Extensions & Custom Menus → VI Emotes.{}",
++        if kerosene { " Kerosene runs through VISE (F4)." } else { "" }
++    ));
++    Ok(())
++}
++
++/// The player uses another folder now: VI Emotes' files come along, so they are not downloaded again.
++fn move_here(old: State, root: &Path, dir: &Path, note: &mut impl FnMut(String)) -> Result<State> {
++    let mut state = State { root: root.to_owned(), version: old.version.clone(), files: old.files.clone(), ..State::default() };
++    for (rel, sha) in &old.files {
++        let (from, to) = (old.root.join(rel), root.join(rel));
++        if to.is_file() || !matches!(file_sha256(&from), Ok(Some(now)) if &now == sha) {
++            continue;
++        }
++        if let Some(parent) = to.parent() {
++            fs::create_dir_all(parent).with_context(|| format!("Creating {}", parent.display()))?;
++        }
++        fs::copy(&from, &to).with_context(|| format!("Copying {}", from.display()))?;
++    }
++    if !state.files.keys().all(|rel| root.join(rel).is_file()) {
++        state.version.clear();
++    }
++    remove(old, dir, note)?;
++    write_state(dir, Some(&state))?;
++    Ok(state)
++}
++
++/// Deletes VISE and VI Emotes, for **Clean install**.
++pub(crate) fn uninstall(root: &Path, data_dir: &Path, mut note: impl FnMut(String)) {
 +    let result = (|| -> Result<()> {
 +        let dir = state_dir(data_dir)?;
-+        let state = read_state(&dir);
-+        if !enabled {
-+            if let Some(state) = state {
-+                remove(state, &dir, &mut note)?;
++        match read_state(&dir) {
++            Some(state) => remove(state, &dir, &mut note),
++            None if installed_by_amer(root) => {
++                remove(State { root: root.to_owned(), ..State::default() }, &dir, &mut note)
 +            }
-+            return Ok(());
++            None => Ok(()),
 +        }
-+        anyhow::ensure!(cfg!(windows), "VI Emotes is only bundled for Windows");
-+        let menu = if kerosene { "kerosene" } else { "vise" };
-+        let mut state = match state {
-+            Some(s) if s.root == root => s,
-+            Some(old) => {
-+                remove(old, &dir, &mut note)?;
-+                State::default()
-+            }
-+            None => State::default(),
-+        };
-+        // A newer Amer brings a newer VISE or Kerosene: VISE's installer upgrades in place.
-+        let build = vise_build(&launcher_dir()?, kerosene)?;
-+        if state.vise_menu != menu || state.vise_build != build || !vise_present(root) {
-+            if vise_present(root) && !state.vise_menu.is_empty() && state.vise_menu != menu {
-+                vise_installer(&["/uninstall"], root, &mut note)?;
-+            }
-+            vise_installer(&["/install", &format!("--menu={menu}")], root, &mut note)?;
-+            state.root = root.to_owned();
-+            state.vise_menu = menu.to_owned();
-+            state.vise_build = build;
-+            write_state(&dir, Some(&state))?;
-+        }
-+        let pin = read_pin()?;
-+        let complete = state.version == pin.version && state.files.keys().all(|rel| root.join(rel).is_file());
-+        if !complete {
-+            let zip = download(&pin, &dir, &mut note)?;
-+            let unpacked = unpack(&zip, root, &state.files);
-+            let _ = fs::remove_file(&zip);
-+            state.files = unpacked?;
-+            state.version = pin.version.clone();
-+            write_state(&dir, Some(&state))?;
-+            note(format!("VI Emotes {}: {} files in place.", pin.version, state.files.len()));
-+        }
-+        note(format!(
-+            "VI Emotes is on: hold B (or D-pad left + R3) in the game for the emote wheel. Settings: Insert → Extensions & Custom Menus → VI Emotes.{}",
-+            if kerosene { " Kerosene runs through VISE (F4)." } else { "" }
-+        ));
-+        Ok(())
 +    })();
 +    if let Err(error) = result {
-+        note(format!("VI Emotes: {error:#}. Playing without it."));
++        note(format!("VI Emotes: {error:#}."));
 +    }
 +}
 +
 +fn remove(state: State, dir: &Path, note: &mut impl FnMut(String)) -> Result<()> {
 +    let root = &state.root;
++    if root.is_dir() {
++        unpark(root)?;
++        switch_kerosene(root, true)?;
++    }
 +    let mut kept = 0;
 +    let mut parents = std::collections::BTreeSet::new();
 +    for (rel, sha) in &state.files {
@@ -3194,7 +3348,7 @@ index 0000000..4137243
 +    }
 +    write_state(dir, None)?;
 +    note(format!(
-+        "VI Emotes is off: its files and VISE are removed{}.",
++        "VI Emotes: its files and VISE are removed{}.",
 +        if kept > 0 { format!(" ({kept} file(s) you changed were kept)") } else { String::new() }
 +    ));
 +    Ok(())
@@ -3243,7 +3397,9 @@ index 0000000..4137243
 +        bundle.display()
 +    );
 +    let mut command = std::process::Command::new("cmd.exe");
-+    command.arg("/d").arg("/c").arg(&script).arg(args[0]).arg(root).args(&args[1..]).current_dir(&bundle);
++    command.current_dir(&bundle);
++    #[cfg(not(windows))]
++    let _ = root; // only Windows runs it
 +    let kerosene = launcher_dir()?.join(VISE_KEROSENE);
 +    if kerosene.is_file() {
 +        // The installer's own setting for a local Kerosene archive; it only reads it with a Kerosene menu.
@@ -3252,6 +3408,15 @@ index 0000000..4137243
 +    #[cfg(windows)]
 +    {
 +        use std::os::windows::process::CommandExt;
++        // With /s, cmd takes the outer quotes off and leaves the rest, so folders with spaces work.
++        let mut line = std::ffi::OsString::from("\"");
++        for part in [script.as_os_str(), args[0].as_ref(), root.as_os_str()].into_iter().chain(args[1..].iter().map(|a| a.as_ref())) {
++            line.push("\"");
++            line.push(part);
++            line.push("\" ");
++        }
++        line.push("\"");
++        command.args(["/d", "/s", "/c"]).raw_arg(line);
 +        command.creation_flags(0x0800_0000); // CREATE_NO_WINDOW
 +    }
 +    let output = command.output().context("Starting VISE's installer")?;
@@ -3336,8 +3501,8 @@ index 0000000..4137243
 +        hasher.update(&buf[..n]);
 +        done += n as u64;
 +        anyhow::ensure!(done <= pin.size, "the download is larger than the pinned release");
-+        if done * 10 / pin.size.max(1) > shown {
-+            shown = done * 10 / pin.size.max(1);
++        if done * 20 / pin.size.max(1) > shown {
++            shown = done * 20 / pin.size.max(1);
 +            note(format!("VI Emotes: {} of {} MB", done / 1_000_000, pin.size / 1_000_000));
 +        }
 +    }
@@ -3416,6 +3581,76 @@ index 0000000..4137243
 +#[cfg(test)]
 +mod tests {
 +    use super::*;
++
++    fn put(root: &Path, files: &[&str]) {
++        for rel in files {
++            let path = root.join(rel);
++            fs::create_dir_all(path.parent().unwrap()).unwrap();
++            fs::write(path, format!("vise {rel}")).unwrap();
++        }
++    }
++
++    fn record(data: &Path, root: &Path) {
++        let state = State { root: root.to_owned(), vise_menu: "vise".into(), ..State::default() };
++        write_state(&data.join(STATE_DIR), Some(&state)).unwrap();
++    }
++
++    #[test]
++    fn off_only_stops_vise_and_on_brings_it_back() {
++        let dir = tempfile::tempdir().unwrap();
++        let (root, data) = (dir.path().join("Amer"), dir.path().join("data"));
++        put(&root, &NEEDED);
++        put(&root, &["plugins/vi-emotes-pose.asi", "scripts/vi_emotes.luau", KEROSENE]);
++        record(&data, &root);
++        let mut notes = Vec::new();
++        apply(false, false, &root, &data, |line| notes.push(line));
++        assert!(notes[0].contains("downloads nothing"), "{notes:?}");
++        assert!(STARTERS.iter().all(|rel| !root.join(rel).exists() && named(&root, rel, PARKED).is_file()));
++        assert!(root.join("plugins/vi-emotes-pose.asi").is_file() && root.join("scripts/vi_emotes.luau").is_file());
++        // The Kerosene trainer puts its own loader there. Another Play with VI Emotes off leaves it alone.
++        fs::write(root.join("xinput1_4.dll"), "kerosene").unwrap();
++        apply(false, false, &root, &data, |line| panic!("{line}"));
++        assert_eq!(fs::read(root.join("xinput1_4.dll")).unwrap(), b"kerosene");
++        fs::remove_file(root.join("xinput1_4.dll")).unwrap();
++        assert!(unpark(&root).unwrap());
++        assert!(NEEDED.iter().all(|rel| fs::read_to_string(root.join(rel)).unwrap() == format!("vise {rel}")));
++        // A loader that stayed: VISE's installer has to run.
++        park(&root).unwrap();
++        fs::write(root.join("xinput1_4.dll"), "other").unwrap();
++        assert!(!unpark(&root).unwrap());
++        assert!(!named(&root, "xinput1_4.dll", PARKED).exists());
++        switch_kerosene(&root, false).unwrap();
++        assert!(!root.join(KEROSENE).exists() && there(&root, KEROSENE));
++        switch_kerosene(&root, true).unwrap();
++        assert!(root.join(KEROSENE).is_file());
++    }
++
++    #[test]
++    fn off_also_stops_a_vise_whose_record_is_gone_but_not_the_players_own() {
++        let dir = tempfile::tempdir().unwrap();
++        let (root, data) = (dir.path().join("Amer"), dir.path().join("data"));
++        put(&root, &NEEDED);
++        fs::write(root.join(VISE_RECORD), r#"{"bundle_name": "VISE-Runner-Bundle-1.0.0-windows-x64"}"#).unwrap();
++        let mut notes = Vec::new();
++        apply(false, false, &root, &data, |line| notes.push(line));
++        assert!(vise_present(&root) && notes[0].contains("not from Amer"), "{notes:?}");
++        fs::write(root.join(VISE_RECORD), "\u{feff}{\"bundle_name\": \"vise\"}").unwrap();
++        apply(false, false, &root, &data, |_| ());
++        assert!(!vise_present(&root));
++    }
++
++    #[test]
++    fn another_folder_takes_the_files_along() {
++        let dir = tempfile::tempdir().unwrap();
++        let (old, root, data) = (dir.path().join("old"), dir.path().join("new"), dir.path().join("data"));
++        put(&old, &["scripts/vi_emotes.luau"]);
++        let sha = file_sha256(&old.join("scripts/vi_emotes.luau")).unwrap().unwrap();
++        let mut state = State { root: old.clone(), version: "v1".into(), ..State::default() };
++        state.files.insert("scripts/vi_emotes.luau".into(), sha);
++        let moved = move_here(state, &root, &data, &mut |_| ()).unwrap();
++        assert_eq!((moved.version.as_str(), moved.root.as_path()), ("v1", root.as_path()));
++        assert!(root.join("scripts/vi_emotes.luau").is_file() && !old.join("scripts/vi_emotes.luau").exists());
++    }
 +
 +    #[test]
 +    fn only_plain_relative_names_are_safe() {
@@ -3897,10 +4132,10 @@ index 0000000..9c758ff
 +}
 diff --git a/launcher/src-tauri/src/amer/mod.rs b/launcher/src-tauri/src/amer/mod.rs
 new file mode 100644
-index 0000000..60f69fe
+index 0000000..58030b8
 --- /dev/null
 +++ b/launcher/src-tauri/src/amer/mod.rs
-@@ -0,0 +1,81 @@
+@@ -0,0 +1,97 @@
 +//! What Amer adds to VODKA's launcher. It lives here so that VODKA's own files only need a line that
 +//! calls it: the fewer lines the patch touches, the more VODKA releases it ports to by itself.
 +
@@ -3912,6 +4147,7 @@ index 0000000..60f69fe
 +mod discord_rpc;
 +mod emotes;
 +mod kerosene;
++mod services;
 +mod truekeys;
 +
 +/// Amer's launch options, which belong to this PC and never to a profile.
@@ -3930,7 +4166,22 @@ index 0000000..60f69fe
 +    }
 +}
 +
-+/// Installs or removes the other add-ons and starts Discord Rich Presence, right before the game starts.
++/// Called when the settings are saved: an add-on that was turned off stops at once, also during a game.
++/// Its files change with the next Play. Beside the caller, which must not wait for it.
++pub(crate) fn saved(config: &Config) {
++    let launch = config.launch.clone();
++    std::thread::spawn(move || services::stop_unused(&launch));
++}
++
++/// Shows the add-on lines the player waits for, or should know about, in the launcher. All of them are in the log.
++pub(crate) fn tell(app: &tauri::AppHandle, line: &str) {
++    use tauri::Emitter;
++    if line.starts_with("VI Emotes") {
++        let _ = app.emit("amer-note", (line, line.ends_with(emotes::FAILED)));
++    }
++}
++
++/// Starts or stops the other add-ons and starts Discord Rich Presence, right before the game starts.
 +/// Rich Presence stops when the returned session is dropped.
 +pub(crate) fn start(kind: Kind, config: &Config, root: &Path, mut note: impl FnMut(String)) -> Option<discord_rpc::Session> {
 +    if kind != Kind::Play {
@@ -3981,6 +4232,104 @@ index 0000000..60f69fe
 +#[tauri::command]
 +pub(crate) fn open_truekeys_editor(enabled: bool, game_dir: PathBuf, data_dir: PathBuf) -> Reply<()> {
 +    reply(truekeys::open_editor(enabled, &game_dir, &data_dir))
++}
+diff --git a/launcher/src-tauri/src/amer/services.rs b/launcher/src-tauri/src/amer/services.rs
+new file mode 100644
+index 0000000..8938d3a
+--- /dev/null
++++ b/launcher/src-tauri/src/amer/services.rs
+@@ -0,0 +1,92 @@
++//! Stops add-on programs that run beside the game. Only programs started from the add-on's own folder in
++//! Amer are ended, so another copy of the same program is left alone.
++
++use std::path::Path;
++
++use crate::config::LaunchOptions;
++
++/// Ends the programs of every add-on that is off, as soon as the player turns it off.
++pub(crate) fn stop_unused(launch: &LaunchOptions) {
++    let off = [(launch.discord_rpc, super::discord_rpc::HELPER_DIR), (launch.true_keys, super::truekeys::BUNDLE_DIR)];
++    for (_, dir) in off.into_iter().filter(|(on, _)| !on) {
++        stop(dir);
++    }
++}
++
++/// Ends every program running from `dir`, a folder beside the launcher.
++pub(crate) fn stop(dir: &str) -> usize {
++    let Some(dir) = std::env::current_exe().ok().and_then(|exe| Some(exe.parent()?.join(dir))) else { return 0 };
++    end(&dir)
++}
++
++#[cfg(not(windows))]
++fn end(_: &Path) -> usize {
++    0 // The helper is a script there: its session ends it.
++}
++
++/// Whether `program` is in `dir`, the way Windows compares names.
++#[cfg_attr(not(windows), allow(dead_code))]
++fn inside(program: &str, dir: &str) -> bool {
++    let plain = |path: &str| path.trim_start_matches(r"\\?\").replace('/', "\\").to_lowercase();
++    plain(program).starts_with(&(plain(dir).trim_end_matches('\\').to_owned() + "\\"))
++}
++
++#[cfg(windows)]
++fn end(dir: &Path) -> usize {
++    use windows::Win32::Foundation::{CloseHandle, HANDLE};
++    use windows::Win32::System::Diagnostics::ToolHelp::{
++        CreateToolhelp32Snapshot, PROCESSENTRY32W, Process32FirstW, Process32NextW, TH32CS_SNAPPROCESS,
++    };
++    use windows::Win32::System::Threading::{
++        OpenProcess, PROCESS_NAME_WIN32, PROCESS_QUERY_LIMITED_INFORMATION, PROCESS_TERMINATE, QueryFullProcessImageNameW,
++        TerminateProcess,
++    };
++    use windows::core::PWSTR;
++
++    struct Owned(HANDLE);
++    impl Drop for Owned {
++        fn drop(&mut self) {
++            // SAFETY: the handle is ours and is closed once.
++            let _ = unsafe { CloseHandle(self.0) };
++        }
++    }
++    let dir = dir.to_string_lossy();
++    let mut ended = 0;
++    // SAFETY: plain Win32 calls on handles and buffers that live through them; `dwSize` is set as asked.
++    unsafe {
++        let Ok(list) = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0).map(Owned) else { return 0 };
++        let mut entry = PROCESSENTRY32W { dwSize: size_of::<PROCESSENTRY32W>() as u32, ..Default::default() };
++        let mut more = Process32FirstW(list.0, &mut entry).is_ok();
++        while more {
++            let rights = PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_TERMINATE;
++            if entry.th32ProcessID != std::process::id()
++                && let Ok(process) = OpenProcess(rights, false, entry.th32ProcessID).map(Owned)
++            {
++                let mut name = [0u16; 1024];
++                let mut len = name.len() as u32;
++                if QueryFullProcessImageNameW(process.0, PROCESS_NAME_WIN32, PWSTR(name.as_mut_ptr()), &mut len).is_ok()
++                    && inside(&String::from_utf16_lossy(&name[..len as usize]), &dir)
++                    && TerminateProcess(process.0, 0).is_ok()
++                {
++                    ended += 1;
++                }
++            }
++            more = Process32NextW(list.0, &mut entry).is_ok();
++        }
++    }
++    ended
++}
++
++#[cfg(test)]
++mod tests {
++    use super::inside;
++
++    #[test]
++    fn only_programs_in_the_folder_count() {
++        let dir = r"C:\My Games\Amer\rpc";
++        assert!(inside(r"c:\my games\amer\RPC\gta6_rpc.exe", dir));
++        assert!(inside(r"C:\My Games\Amer\rpc\_internal\x.exe", r"\\?\C:\My Games\Amer\rpc\"));
++        assert!(!inside(r"C:\My Games\Amer\rpc-mine\gta6_rpc.exe", dir));
++        assert!(!inside(r"C:\Other\rpc\gta6_rpc.exe", dir));
++    }
 +}
 diff --git a/launcher/src-tauri/src/amer/truekeys.rs b/launcher/src-tauri/src/amer/truekeys.rs
 new file mode 100644
@@ -4334,7 +4683,7 @@ index dfa59b5..0d93206 100644
      }
  
 diff --git a/launcher/src-tauri/src/main.rs b/launcher/src-tauri/src/main.rs
-index 67d8e3a..2fb0a01 100644
+index 67d8e3a..d2f3db7 100644
 --- a/launcher/src-tauri/src/main.rs
 +++ b/launcher/src-tauri/src/main.rs
 @@ -1,5 +1,6 @@
@@ -4352,7 +4701,15 @@ index 67d8e3a..2fb0a01 100644
  mod updater;
  mod window_state;
  
-@@ -725,9 +727,10 @@ async fn import_runtime(
+@@ -380,6 +382,7 @@ fn save_config(
+ ) -> Reply<()> {
+     let _lock = settings_write(&state.settings_io)?;
+     reply(platform::ready(&state.base).and_then(|_| config.save(&state.base)))?;
++    amer::saved(&config);
+     memory.set_enabled(config.remember_window_state);
+     window_state::sync_windows_chrome(&app, &config.theme);
+     Ok(())
+@@ -725,9 +728,10 @@ async fn import_runtime(
  }
  
  #[tauri::command]
@@ -4365,7 +4722,7 @@ index 67d8e3a..2fb0a01 100644
          .await
          .map_err(|error| error.to_string())?
  }
-@@ -1067,6 +1070,12 @@ fn main() {
+@@ -1067,6 +1071,12 @@ fn main() {
              window_state::event(window, event);
          })
          .invoke_handler(tauri::generate_handler![
@@ -4391,7 +4748,7 @@ index a8701a3..19821f3 100644
          parts.push(format!("{key}={value}"));
      }
 diff --git a/launcher/src-tauri/src/process/runner.rs b/launcher/src-tauri/src/process/runner.rs
-index 592573f..18dc258 100644
+index 592573f..5ae4316 100644
 --- a/launcher/src-tauri/src/process/runner.rs
 +++ b/launcher/src-tauri/src/process/runner.rs
 @@ -420,6 +420,7 @@ impl Runner {
@@ -4402,11 +4759,14 @@ index 592573f..18dc258 100644
          if apply_truekeys_compat(
              &mut first,
              kind,
-@@ -452,6 +453,7 @@ impl Runner {
+@@ -452,6 +453,10 @@ impl Runner {
                  ensure_nvprofile(&config.paths.larp_exe, root, output);
              }
          }
-+        let _addons = crate::amer::start(kind, config, root, |line| output.note(line));
++        let _addons = crate::amer::start(kind, config, root, |line| {
++            crate::amer::tell(&output.app, &line);
++            output.note(line)
++        });
          let report = self.execute(
              first,
              output,
@@ -4624,10 +4984,10 @@ index 301afd0..3706cf6 100644
          None => check()?,
 diff --git a/launcher/src-tauri/src/updater/amer.rs b/launcher/src-tauri/src/updater/amer.rs
 new file mode 100644
-index 0000000..2c096c4
+index 0000000..3016810
 --- /dev/null
 +++ b/launcher/src-tauri/src/updater/amer.rs
-@@ -0,0 +1,545 @@
+@@ -0,0 +1,551 @@
 +//! Amer's releases: ZuanCrisp/Amer-Launcher on GitHub, and no other host.
 +//!
 +//! VODKA's updater asks VODKA's own server. That part of it changes often, so this file has a complete
@@ -4851,7 +5211,13 @@ index 0000000..2c096c4
 +    if offers_prereleases(base) {
 +        highest(fetch("?per_page=30")?)
 +    } else {
-+        update(fetch("/latest")?, None)
++        let latest: Release = fetch("/latest")?;
++        if latest.version().is_some() {
++            return update(latest, None);
++        }
++        // GitHub's "Latest" can be Amer LARP, another launcher in the same repository.
++        let releases: Vec<Release> = fetch("?per_page=100")?;
++        highest(releases.into_iter().filter(|r| !r.prerelease).collect())
 +    }
 +}
 +
@@ -5173,6 +5539,32 @@ index 0000000..2c096c4
 +        assert_eq!((first.asset_url, first.asset_size), (exact.asset_url, exact.asset_size));
 +    }
 +}
+diff --git a/launcher/src/amer-notes.ts b/launcher/src/amer-notes.ts
+new file mode 100644
+index 0000000..701a1d9
+--- /dev/null
++++ b/launcher/src/amer-notes.ts
+@@ -0,0 +1,20 @@
++// Amer Launcher: shows what the add-ons do before the game starts, such as VI Emotes' first download, and
++// why one could not start (src-tauri/src/amer/mod.rs, tell). The launcher log has the same lines.
++import { listen } from '@tauri-apps/api/event'
++import { setNotice } from './feedback'
++
++let failed = ''
++
++if ('__TAURI_INTERNALS__' in globalThis) {
++  void listen<[string, boolean]>('amer-note', ({ payload: [text, error] }) => {
++    failed = error ? text : ''
++    setNotice(text, error)
++  })
++  // The launcher is minimized while the game runs, and then shows how the game ended: say it after that.
++  void listen<{ active: boolean }>('process-status', ({ payload }) => {
++    if (payload.active || !failed) return
++    const text = failed
++    failed = ''
++    window.setTimeout(() => setNotice(text, true), 500)
++  })
++}
 diff --git a/launcher/src/amer.css b/launcher/src/amer.css
 new file mode 100644
 index 0000000..8b9f627
@@ -5259,10 +5651,10 @@ index 8fec644..64886e5 100644
  }
 diff --git a/launcher/src/clean-install.ts b/launcher/src/clean-install.ts
 new file mode 100644
-index 0000000..f2924e5
+index 0000000..5bf6ce2
 --- /dev/null
 +++ b/launcher/src/clean-install.ts
-@@ -0,0 +1,185 @@
+@@ -0,0 +1,186 @@
 +// Amer Launcher: System → Clean install. The backend backs up and verifies
 +// saves before the first deletion (src-tauri/src/amer/clean.rs).
 +import { currentSaves, type CurrentSaves } from './api/saves'
@@ -5277,6 +5669,7 @@ index 0000000..f2924e5
 +import { esc } from './ui'
 +import { invoke } from '@tauri-apps/api/core'
 +import './amer.css'
++import './amer-notes'
 +
 +type CleanItem = 'cache' | 'settings' | 'mods' | 'logs' | 'saves'
 +type CleanSizes = Record<CleanItem, number> & { backupDir: string }
@@ -5449,7 +5842,7 @@ index 0000000..f2924e5
 +
 +export { clearShaderCache, renderCleanDialog, renderCleanDone, renderCleanInstall, startCleanInstall }
 diff --git a/launcher/src/controls.ts b/launcher/src/controls.ts
-index 41685ab..9ab7ed2 100644
+index 41685ab..0b8d75a 100644
 --- a/launcher/src/controls.ts
 +++ b/launcher/src/controls.ts
 @@ -81,6 +81,31 @@ export interface LaunchFieldMeta {
@@ -5472,7 +5865,7 @@ index 41685ab..9ab7ed2 100644
 +  {
 +    key: 'viEmotes',
 +    label: 'VI Emotes (emote wheel)',
-+    description: 'Adds VI Emotes: 157 dances and emotes with music on an emote wheel (hold B, or D-pad left + R3), group emotes and a conga line, on the VISE script extender. The first Play downloads its package (about 600 MB) from its own GitHub release; later Plays start right away. Kerosene then runs through VISE. Removed when you turn this off.',
++    description: 'Adds VI Emotes: 157 dances and emotes with music on an emote wheel (hold B, or D-pad left + R3), group emotes and a conga line, on the VISE script extender. The first Play downloads its package (about 600 MB) from its own GitHub release; later Plays start right away. Kerosene then runs through VISE. Turning this off only stops it: the files stay, so nothing is downloaded again.',
 +    control: 'toggle',
 +  },
 +  {

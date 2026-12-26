@@ -33,9 +33,10 @@ on:
 
 # Where VODKA lives (a Forgejo server). The scripts in scripts/amer read these two, too.
 # If VODKA moves again, this is the only place in the workflow to change.
+# skuza/vodka was gone on 2026-12-25. This is a copy on the same server; prepare.py checks v0.9.2 against the original.
 env:
   VODKA_HOST: https://git.gtahub.st
-  VODKA_REPO: skuza/vodka
+  VODKA_REPO: github/git.vodka.build--skuza--vodka
 
 permissions:
   actions: read # "report" reads the failed job's log
@@ -449,7 +450,7 @@ jobs:
       - name: Publish release
         working-directory: art
         run: |
-          latest=${{ matrix.latest && 'true' || 'false' }}
+          latest=false # "Latest" is Amer LARP's, the maintainer's choice. The launcher finds this release without it.
           case "$TAG" in *-*) pre=true ;; *) pre=false ;; esac
           assets="$ASSETS"
           # The notes change after the files are uploaded, so the launcher never offers a half-published build.
