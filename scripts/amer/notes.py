@@ -17,12 +17,12 @@ def main() -> int:
     version = a.tag.lstrip("v")
     text = a.changelog.read_text(encoding="utf-8")
     m = re.search(rf"^## {re.escape(version)}\b.*?(?=^## |\Z)", text, re.S | re.M)
-    upstream = m.group(0).strip() if m else f"See the upstream {a.tag} release."
+    upstream = m.group(0).strip() if m else f"See the release of Vodka Continued {version}."
     notes = f"""# Amer {a.tag}
 
-Based on the official VODKA {a.tag} release by skuza ([skuza/vodka](https://git.gtahub.st/skuza/vodka/releases/tag/{a.tag})).
-`vodka.exe` and `shader-replace` are the official files; the only change in `vodka.exe` is the F9 overlay's title and logo (VODKA → AMER, V → the Amer wine glass; data only, no code). The launcher is rebuilt.
-Maintained by [ZuanCrisp](https://github.com/ZuanCrisp). Not made or supported by skuza; please support VODKA: [Ko-fi](https://ko-fi.com/skuza) · [Fluxer](https://fluxer.gg/KWtkSeP9).
+Based on the official release of [Vodka Continued](https://git.gtahub.st/ClemEsBot1/vodka-continued/releases/tag/vodka-continued-{version}) by ClemEsBot1, which goes on from VODKA by skuza.
+`vodka.exe` (their `vodka-continued.exe`) and `shader-replace` are the official files; the only change in it is the name and logo on the F9 and F10 panels (data only, no code). The launcher is rebuilt and sends no crash reports.
+Maintained by [ZuanCrisp](https://github.com/ZuanCrisp). Not made or supported by either of them.
 
 **Amer changes**
 - Launcher renamed to **Amer** (`Amer.exe`, Linux: `amer-launcher`), new icon.
@@ -43,7 +43,7 @@ Maintained by [ZuanCrisp](https://github.com/ZuanCrisp). Not made or supported b
 
 ---
 
-<details><summary>Upstream VODKA changelog</summary>
+<details><summary>Changelog of Vodka Continued</summary>
 
 {upstream}
 

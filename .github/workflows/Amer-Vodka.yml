@@ -3,14 +3,17 @@ name: Amer
 # The only workflow. It runs by hand only: Actions -> Amer -> Run workflow.
 # Leave both fields as they are and it brings everything up to date; when nothing is new it builds nothing.
 #
-# 1. plan     Which VODKA releases (git.gtahub.st/skuza/vodka) to build: every stable one from v0.8.0 on, and the newest
+# Amer is built on Vodka Continued (git.gtahub.st/ClemEsBot1/vodka-continued), which goes on from VODKA 0.9.2. Its release
+# vodka-continued-1.1.2 is Amer v1.1.2. "VODKA" below means that project.
+#
+# 1. plan     Which VODKA releases to build: every stable one from v1.1.2 on, and the newest
 #             pre-release while it is ahead of the newest stable one. Add-ons move to their newest official release
 #             (scripts/amer/update-pins.sh). A new VODKA release gets the newest patches/<tag>.patch ported to it
 #             (scripts/amer/port-patch.sh: merge + UI tests). Both are committed to the branch it runs on.
 #             Only what is not published yet is built. A published release is never replaced, unless "rebuild" is
 #             ticked together with its tag.
 # 2. windows  Amer-Setup.exe and amer-win64.zip. vodka.exe and shader-replace are VODKA's official files; in
-#    linux    vodka.exe only the F9 overlay's title and logo data change. The launcher is rebuilt from source.
+#    linux    vodka.exe only the title and logo data of F9 and F10 change. The launcher is rebuilt from source.
 #             amer-linux-x86_64.tar.gz, when VODKA has a Linux package for that release.
 # 3. publish  The release, with VODKA's own description. The newest stable one is Latest. Nothing is deleted.
 # 4. finish   Closes solved issues; red when a VODKA release could not be ported.
@@ -23,7 +26,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: "Satu versi VODKA saja, contoh v0.9.0 (kosongkan = semua yang baru)"
+        description: "Satu versi VODKA saja, contoh v1.1.2 (kosongkan = semua yang baru)"
         required: false
         default: ""
       rebuild:
@@ -33,10 +36,10 @@ on:
 
 # Where VODKA lives (a Forgejo server). The scripts in scripts/amer read these two, too.
 # If VODKA moves again, this is the only place in the workflow to change.
-# skuza/vodka was gone on 2026-12-25. This is a copy on the same server; prepare.py checks v0.9.2 against the original.
+# (Until v0.9.2 it was skuza/vodka, which is gone.)
 env:
   VODKA_HOST: https://git.gtahub.st
-  VODKA_REPO: github/git.vodka.build--skuza--vodka
+  VODKA_REPO: ClemEsBot1/vodka-continued
 
 permissions:
   actions: read # "report" reads the failed job's log
@@ -75,11 +78,13 @@ jobs:
 
       - name: Newest VODKA releases
         id: vodka
+        env:
+          ASKED: ${{ inputs.tag }}
         run: |
           # Amer follows VODKA: every stable release from $FROM on, and VODKA's newest pre-release
           # while it is ahead of the newest stable one. Nothing is deleted.
           # Only a release that is missing here is built. "rebuild" replaces one, and only the one named in "tag".
-          FROM=v0.8.0
+          FROM=v1.1.2
           # Plain curl, without a token: this is not GitHub. Forgejo gives at most 50 releases a page.
           : > releases.txt
           for page in $(seq 1 20); do
@@ -87,9 +92,10 @@ jobs:
               "$VODKA_HOST/api/v1/repos/$VODKA_REPO/releases?limit=50&page=$page" \
               || { echo "::error::$VODKA_HOST/$VODKA_REPO could not be read"; exit 1; }
             [ "$(jq length page.json)" -gt 0 ] || break
-            jq -r '.[] | select(.draft | not) | "\(.tag_name) \(.prerelease) \([.assets[].name] | join(","))"' page.json >> releases.txt
+            # Its tag vodka-continued-1.1.2 is v1.1.2 here. The page has experiments under other names, too.
+            jq -r '.[] | select((.draft | not) and (.tag_name | startswith("vodka-continued-"))) | "v\(.tag_name | ltrimstr("vodka-continued-")) \(.prerelease) \([.assets[].name] | join(","))"' page.json >> releases.txt
           done
-          awk '$3 ~ /(^|,)vodka-win64\.zip(,|$)/ && $3 ~ /(^|,)SHA256SUMS\.txt(,|$)/ { print $1, $2 }' releases.txt > upstream.txt
+          awk '$3 ~ /(^|,)vodka-continued-win64\.zip(,|$)/ && $3 ~ /(^|,)SHA256SUMS\.txt(,|$)/ { print $1, $2 }' releases.txt > upstream.txt
           # "~" sorts before the end of a tag: v0.9.0-rc.4 < v0.9.0.
           order() { tr -- '-' '~' | sort -uV | tr '~' '-'; }
           stable=$(awk '$2 == "false" && $1 ~ /^v[0-9]+\.[0-9]+\.[0-9]+$/ { print $1 }' upstream.txt | order)
@@ -102,7 +108,9 @@ jobs:
             echo "::error::'rebuild' replaces a published release, so name that one release in 'tag'."; exit 1
           fi
           if [ -n "${{ inputs.tag }}" ]; then
-            targets="${{ inputs.tag }}"
+            # However it is typed: v1.1.2, 1.1.2, vodka-continued-1.1.2 or "Vodka Continued 1.1.2".
+            targets=$(printf '%s' "$ASKED" | grep -oE '[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?' | head -1 | sed 's/^/v/' || true)
+            [ -n "$targets" ] || targets="?"
           else
             targets=$({ echo "$stable"; echo "$FROM"; } | order | sed -n "/^$FROM\$/,\$p" | grep -x -F "$stable" | tr '\n' ' ')$pre
           fi
@@ -110,7 +118,7 @@ jobs:
           for t in $targets; do
             if ! awk '{ print $1 }' upstream.txt | grep -x -F -- "$t" > /dev/null; then
               echo "unknown_tag=true" >> "$GITHUB_OUTPUT"
-              echo "::error::VODKA has no finished release called '$t'. Tags look like v0.9.0: $VODKA_HOST/$VODKA_REPO/releases"; exit 1
+              echo "::error::VODKA has no finished release called '$t'. Versions look like v1.1.2: $VODKA_HOST/$VODKA_REPO/releases"; exit 1
             fi
           done
           # A failed read stops the run here: it must never look like "nothing is published".
@@ -404,7 +412,7 @@ jobs:
         if: env.SKIP != '1'
         run: |
           python -I amer/scripts/amer/package_linux.py \
-            --upstream dl/vodka-linux-x86_64.tar.gz \
+            --upstream dl/vodka-continued-linux-x86_64.tar.gz \
             --launcher upstream/launcher/src-tauri/target/release/larp-launcher \
             --rpc-tar dl/gta6-discord-rpc-linux.tar.gz \
             --kerosene-zip dl/kerosene-larp.zip \

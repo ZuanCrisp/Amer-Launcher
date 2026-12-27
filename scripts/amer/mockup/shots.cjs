@@ -98,6 +98,8 @@ function fakeBackend(boot) {
       return found.filter(t => /vodka|\barak\b/i.test(t))
     })) if (!seen.has(text)) { seen.add(text); console.log(`${name}: ${text.slice(0, 160)}`) }
   }
+  await shot('play')
+  await page.locator('#tab-Settings').click()
   await shot('settings-graphics')
   for (const tab of ['Display', 'Controls', 'Game', 'Launcher', 'Advanced']) {
     await page.getByText(tab, { exact: true }).first().click()

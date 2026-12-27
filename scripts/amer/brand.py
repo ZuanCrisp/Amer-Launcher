@@ -1,4 +1,4 @@
-"""Give a patched VODKA checkout Amer's names, links and texts: python brand.py <checkout>
+"""Give a patched Vodka Continued checkout Amer's names, links and texts: python brand.py <checkout>
 
 Everything here is a plain replacement, done by rule at build time instead of by patches/*.patch, because
 VODKA keeps changing the lines around it: a rule still fits where a patch no longer applies.
@@ -21,23 +21,40 @@ from pathlib import Path
 RUST = "src-tauri/src"
 
 # File names, in every source file. The launcher itself and its updater depend on them.
-# config.rs is left out: it refuses VODKA's launcher as a core by that name.
-NAMES = [  # also as written inside a regular expression: vodka-win64\.zip
-    (r"(?<![\w-])vodka-launcher(?=\\?\.exe)", "Amer"),
-    (r"(?<![\w-])vodka-win64(?=\\?\.zip)", "amer-win64"),
-    (r"(?<![\w-])vodka-linux-x86_64(?=\\?\.tar)", "amer-linux-x86_64"),
+# config.rs keeps the launchers' names: it refuses them as a core.
+NAMES = [  # also as written inside a regular expression: vodka-continued-win64\.zip
+    (r"(?<![\w-])vodka-continued-launcher(?=\\?\.exe)", "Amer"),
+    (r"(?<![\w-])vodka-continued-win64(?=\\?\.zip)", "amer-win64"),
+    (r"(?<![\w-])vodka-continued-linux-x86_64(?=\\?\.tar)", "amer-linux-x86_64"),
+    # Their game program goes into the package under VODKA's name (prepare.py): launchers of Amer v0.9.2 take
+    # no other one from an update, and a player's driver settings and firewall rules are for that name.
+    (r"(?<![\w-])vodka-continued(?=\\?\.exe)", "vodka"),
+    (r"(?<![\w-])vodka-continued(?=\+)", "vodka"),  # in a report: vodka+10cee5b
+    # One product word in keys, translations and messages. src/i18n.ts shows it as Amer.
+    (r"(?<![A-Za-z])Vodka Continued(?![A-Za-z])", "VODKA"),  # no \b: letters of other scripts can follow
+    # The project's page, and where a report goes: Amer's are on GitHub.
+    (r"(?<![A-Za-z])GTA Hub(?![A-Za-z])", "GitHub"),
 ]
+CORE = NAMES[3:6]
 
 # (file, pattern, replacement, needed). A needed one that fits nowhere stops the build: without it Update
 # would break, or a player's bug report would go to VODKA. The others are only words: they give a warning.
 RULES = [
-    ("src-tauri/tauri.conf.json", r'"productName":\s*"VODKA"', '"productName": "Amer Launcher"', True),
-    ("src-tauri/tauri.conf.json", r'"title":\s*"VODKA"', '"title": "Amer Launcher"', True),
+    ("src-tauri/tauri.conf.json", r'"productName":\s*"Vodka Continued"', '"productName": "Amer Launcher"', True),
+    ("src-tauri/tauri.conf.json", r'"title":\s*"Vodka Continued"', '"title": "Amer Launcher"', True),
     (f"{RUST}/main.rs", r'\("releases", "https://[^"]+"\)', '("releases", "https://github.com/ZuanCrisp/Amer-Launcher/releases")', True),
+    (f"{RUST}/main.rs", r'\("project", "https://[^"]+"\)', '("project", "https://github.com/ZuanCrisp/Amer-Launcher")', False),
+    # vodka.exe is the program's present name here, not an earlier one to move away from.
+    (f"{RUST}/config.rs", r'\["larp\.exe", "vodka\.exe"(?:, "VODKA\.EXE")?\]', '["larp.exe"]', True),
+    (f"{RUST}/config.rs", r'\["missing\.exe", "larp\.exe", "vodka\.exe"\]', '["missing.exe", "larp.exe"]', False),
+    ("src/pages/benchmark.ts", r"· VODKA \$\{esc\(run", "· Amer ${esc(run", False),
+    ("src/pages/benchmark/report.ts", r"text\('VODKA'", "text('Amer'", False),
+    ("src/pages/benchmark/report.ts", r"`VODKA \$\{run", "`Amer ${run", False),
     (f"{RUST}/diagnostics.rs", r'"https://[^"?]+/issues/new\?', '"https://github.com/ZuanCrisp/Amer-Launcher/issues/new?', True),
-    (f"{RUST}/diagnostics/tests.rs", r'"/[\w-]+/vodka/issues/new"', '"/ZuanCrisp/Amer-Launcher/issues/new"', False),
+    (f"{RUST}/diagnostics/tests.rs", r'"/[\w-]+/vodka-continued/issues/new"', '"/ZuanCrisp/Amer-Launcher/issues/new"', False),
+    (f"{RUST}/diagnostics/tests.rs", r'(?<=Some\()"git\.gtahub\.st"', '"github.com"', False),
     (f"{RUST}/instance/startup.rs", r"\bVODKA\b", "Amer", False),
-    (f"{RUST}/platform/linux/desktop.rs", r"Open vodka-launcher from", "Open amer-launcher from", False),
+    (f"{RUST}/platform/linux/desktop.rs", r"Open vodka-continued-launcher from", "Open amer-launcher from", False),
     (f"{RUST}/platform/windows/desktop.rs", r'"VODKA could not open', '"Amer Launcher could not open', False),
     (f"{RUST}/platform/windows/desktop.rs", r'"VODKA Launcher"', '"Amer Launcher"', False),
     (f"{RUST}/platform/windows/shortcut.rs", r'"VODKA\.lnk"', '"Amer.lnk"', False),
@@ -65,15 +82,29 @@ THEME = {
     "danger": "#ff8a5c",
 }
 TAGLINE = "Black & deep maroon"
+# The evening sky behind the header and on Play, in the same colours.
+SKY = {
+    "glow": "#d4284f",
+    "sky-top": "#14070a",
+    "sky-mid": "#4d0f20",
+    "sky-low": "#a31c3b",
+    "sky-end": "#e0563f",
+    "sun": "#ff9a78",
+    "cloud": "#7d1a33",
+    "town": "#2b0c15",
+    "lit": "#ffb38a",
+    "sea": "#3f0d1b",
+    "night": "#0b0708",
+    "nearer": "#160a0e",
+    "day": "#fff4f2",
+}
 
-# The logo, in VODKA's own logo box: a tile in the accent colour with the wine glass (brand/wine_glyph.py) on it.
-TILE = "M588 630Q588 545 673 545H863Q948 545 948 630V823Q948 908 863 908H673Q588 908 588 823Z"
+# The wine glass (brand/wine_glyph.py), in VODKA's own logo box, for the preview on the Graphics page.
 GLASS = (
     "M636 634Q649 799 758 804L764 844Q760 854 714 877L861 856Q811 847 804 838L798 798Q902 764 869 601"
     "L849 603L855 659Q816 683 787 630L768 558Q815 604 780 613Q744 614 768 558L787 630Q772 699 729 695"
     "Q688 693 668 716L655 631Z"
 )
-LOGO = f'<path class="dawn-sky" d="{TILE}"/><path class="dawn-gate" fill="var(--accent-fg, {THEME["accent-fg"]})" d="{GLASS}"/>'
 HEX = "#[0-9a-fA-F]{6}"
 
 
@@ -85,10 +116,10 @@ def names(launcher: Path) -> None:
     seen = ""
     for folder, kinds in ((RUST, {".rs"}), ("src", {".ts"}), ("tests", {".mjs"})):
         for path in sorted((launcher / folder).rglob("*")):
-            if path.suffix not in kinds or path == launcher / RUST / "config.rs":
+            if path.suffix not in kinds:
                 continue
             text = new = path.read_bytes().decode("utf-8")
-            for pattern, name in NAMES:
+            for pattern, name in CORE if path == launcher / RUST / "config.rs" else NAMES:
                 new = re.sub(pattern, name, new)
             if new != text:
                 path.write_bytes(new.encode("utf-8"))
@@ -97,6 +128,17 @@ def names(launcher: Path) -> None:
     for name in ("Amer.exe", "amer-win64.zip"):
         if name not in seen:
             sys.exit(f"the updater does not know {name}: did VODKA rename its own file?")
+
+
+    # The launcher's tests compare its texts with the runner's own descriptions.
+    described = launcher.parent / "crates/larp-game/src/settings.rs"
+    text = described.read_bytes().decode("utf-8")
+    for pattern, name in CORE:
+        text = re.sub(pattern, name, text)
+    described.write_bytes(text.encode("utf-8"))
+    # The scripts that start the game on Linux, as package_linux.py packs them. The launcher's tests run them.
+    for path in (launcher.parent / "linux").glob("*.sh"):
+        path.write_bytes(path.read_bytes().replace(b"vodka-continued.exe", b"vodka.exe"))
 
 
 def rules(launcher: Path) -> None:
@@ -126,11 +168,14 @@ def swap(path: Path, pattern: str, new, needed: bool = False) -> None:
 
 
 def logo(launcher: Path) -> None:
-    mark = r'(<g class="mark"[^>]*>)(?:(?!</g>)[\s\S])*(</g>)'
-    for file in ("index.html", "src/shell.ts"):
-        swap(launcher / file, mark, lambda m: m[1] + LOGO + m[2], needed=True)
-    swap(launcher / "index.html", r'(class="boot-splash-word"[^>]*>)(?:VODKA|AMER)<', r"\1AMER<", needed=True)
-    swap(launcher / "src/shell.ts", r"(\$\{brandMark\}<b[^>]*>)(?:VODKA|AMER)<", r"\1AMER<", needed=True)
+    # The header, the start screen and the window all show this one file.
+    icon = launcher / "public/brand/icon.svg"
+    if not icon.is_file():
+        sys.exit(f"{icon} is gone: where is the logo now?")
+    icon.write_bytes((Path(__file__).parent / "brand/icon.svg").read_bytes())
+    swap(launcher / "index.html", r"(<title>)(?:Vodka Continued|Amer Launcher)<", r"\1Amer Launcher<")
+    swap(launcher / "index.html", r'(class="boot-splash-word"[^>]*>)(?:Vodka Continued|AMER)<', r"\1AMER<", needed=True)
+    swap(launcher / "src/shell.ts", r'(class="brand-mark"[^>]*><b[^>]*>)(?:VODKA|AMER)<', r"\1AMER<", needed=True)
     swap(launcher / "src/pages/settings/graphics-top.ts", r"(const letter = ')[^']*'", rf"\1{GLASS}'")
 
 
@@ -143,13 +188,17 @@ def theme(launcher: Path) -> None:
         find, new = inner
         return pattern, lambda m: find.sub(new, m[0])
 
+    THEME.update(SKY)
     swap(launcher / "src/theme.css", *block(r':root\[data-theme="ember"\] \{[^}]*\}', colours(rf"(--([\w-]+):\s*)({HEX})(;)")), needed=True)
+    # The start screen names its colours itself, for the moment before the theme is there.
+    swap(launcher / "public/boot-splash.css", *colours(rf"(var\(--([\w-]+), )({HEX})(\))"))
+    for name in SKY:
+        del THEME[name]
     ember = r"id: 'ember',(?:(?!\bid: ')[\s\S])*?tokens: \{[^}]*\}"
     swap(launcher / "src/palette.ts", *block(ember, colours(rf"('?([\w-]+)'?:\s*')({HEX})(')")), needed=True)
     swap(launcher / "src/palette.ts", r"(id: 'ember',(?:(?!\bid: ')[\s\S])*?tagline: ')[^']*'", rf"\1{TAGLINE}'")
     # What shows while the theme is still loading, and in an exported report.
     fallback = colours(rf"(var\(--([\w-]+), )({HEX})(\))")
-    swap(launcher / "index.html", *fallback)
     swap(launcher / "public/boot-splash.css", *fallback)
     swap(launcher / "public/boot-splash.css", rf"(html, body \{{[^}}]*background: ){HEX}", rf"\g<1>{THEME['bg']}")
     swap(launcher / "src/pages/benchmark/report.ts", *colours(rf"(token\('--([\w-]+)', ')({HEX})(')"))

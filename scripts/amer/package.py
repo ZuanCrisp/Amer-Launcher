@@ -1,8 +1,8 @@
-"""Repackage an official VODKA release folder as amer-win64.zip.
+"""Repackage an official Vodka Continued release folder as amer-win64.zip.
 
 The official shader-replace and support files stay byte-for-byte as published,
-and vodka.exe too except the F9 overlay's title and logo data (VODKA -> AMER, V -> wine glass,
-done by prepare.py with overlay_title.py). Only the launcher is swapped for "Amer.exe" and the
+and the game program too, except its name (vodka.exe) and the F9 and F10 panels' title and logo data
+(both by prepare.py, the latter with overlay_title.py). Only the launcher is swapped for "Amer.exe" and the
 official GTA VI Discord Rich Presence release is added, unchanged, under rpc/,
 and the official Kerosene trainer release (larp/Vodka zip), unchanged, under trainer/kerosene/,
 and the official TrueKeys Windows release, unchanged, under trainer/truekeys/.
@@ -184,7 +184,7 @@ def main() -> int:
         return 0
 
     ap = argparse.ArgumentParser()
-    ap.add_argument("--stage", type=Path, required=True, help="extracted official vodka-win64.zip")
+    ap.add_argument("--stage", type=Path, required=True, help="extracted official vodka-continued-win64.zip, after prepare.py")
     ap.add_argument("--launcher", type=Path, required=True)
     ap.add_argument("--rpc-zip", type=Path, required=True, help="official gta6-discord-rpc-windows-x64.zip")
     ap.add_argument("--kerosene-zip", type=Path, required=True, help="official Kerosene-<version>-larp.zip")
@@ -198,9 +198,12 @@ def main() -> int:
     stage = a.stage
     if not (stage / "vodka.exe").is_file():
         sys.exit("stage has no vodka.exe")
-    old = stage / "vodka-launcher.exe"
+    old = stage / "vodka-continued-launcher.exe"
     if old.exists():
         old.unlink()
+    # Vodka Continued's own builds can send crash reports to its developers. Amer's must not know the address.
+    if b"workers.dev" in a.launcher.read_bytes():
+        sys.exit("this launcher can send crash reports: build it without VODKA_REPORT_URL")
     shutil.copy2(a.launcher, stage / LAUNCHER)
 
     if (stage / "README.md").exists():
@@ -241,7 +244,7 @@ def main() -> int:
                      *(f"{VISE_DIR}/{n}" for n in sorted(VISE_REQUIRED)), EMOTES_PIN]:
         if required not in names:
             sys.exit(f"zip is missing {required}")
-    if "vodka-launcher.exe" in names or any("\\" in n for n in names):
+    if any(n.startswith("vodka-continued") for n in names) or any("\\" in n for n in names):
         sys.exit("zip layout is wrong")
 
     # The installer's uninstaller removes exactly the files this package installs.
@@ -252,6 +255,8 @@ def main() -> int:
         lines.append('Delete "$INSTDIR\\' + n.replace("/", "\\") + '"')
     if "shader-replace/nvidia-od" in {n.rsplit("/", 1)[0] for n in names}:
         lines.append('RMDir "$INSTDIR\\shader-replace\\nvidia-od"')
+    if any(n.startswith("native/") for n in names):
+        lines.append('RMDir "$INSTDIR\\native"')
     if any(n.startswith("rpc/_internal/") for n in names):
         lines.append('RMDir "$INSTDIR\\rpc\\_internal"')
     # The trainer's folders, deepest first, then trainer\ itself (only when empty).

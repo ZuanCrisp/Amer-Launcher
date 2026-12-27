@@ -6,15 +6,18 @@ do not apply here.
 
 ## What this is
 
-Amer is [ZuanCrisp](https://github.com/ZuanCrisp)'s rebrand of [VODKA](https://git.gtahub.st/skuza/vodka) by skuza
-(GPL-3.0: a Windows D3D12 compatibility layer plus a Tauri launcher). It was called Arak Bali until 2026-12-22.
+Amer is [ZuanCrisp](https://github.com/ZuanCrisp)'s rebrand of VODKA by skuza (GPL-3.0: a Windows D3D12 compatibility layer
+plus a Tauri launcher). skuza stopped at v0.9.2. From v1.1.2 on Amer follows
+[Vodka Continued](https://git.gtahub.st/ClemEsBot1/vodka-continued) by ClemEsBot1, which goes on from that commit: its release
+`vodka-continued-1.1.2` is Amer `v1.1.2`. "VODKA" below means that project, unless a version before 1 is named. It was called Arak Bali until 2026-12-22.
 The game runs exactly as with VODKA. Amer rebuilds only the **launcher** and adds optional, official add-ons.
 
 ## Rules
 
 1. **Never change what VODKA's runtime does.** `vodka.exe` and `shader-replace` are the official files. The only
-   change allowed in `vodka.exe` is data: the F9 title (`VODKA` → `AMER `, five bytes) and the 18-edge logo table,
-   by `scripts/amer/overlay_title.py`. If its checks stop, find out why. Never loosen them to get a build through.
+   change allowed in `vodka.exe` is data: the name on F9 and F10 and the 18-edge logo table, by `scripts/amer/overlay_title.py`.
+   Its own name there is `vodka-continued.exe`: `prepare.py` calls it `vodka.exe`, because Amer v0.9.2 takes no other
+   game program from an update, and players' driver settings and firewall rules are for that name. If its checks stop, find out why. Never loosen them to get a build through.
    Never rename `vodka.exe`.
 2. **Paths and identifiers stay VODKA's.** The Tauri identifier `app.skuza.vodka` names the data folder
    (`%APPDATA%\app.skuza.vodka`: settings, shader cache, saves). Changing it makes players lose their saves.
@@ -23,7 +26,10 @@ The game runs exactly as with VODKA. Amer rebuilds only the **launcher** and add
 4. **One workflow**, `.github/workflows/Amer-Vodka.yml`, started by hand. Add no schedule and no second workflow.
 5. **Do not rename the repository or the release files.** Installed launchers look for `ZuanCrisp/Amer-Launcher`,
    `amer-win64.zip` and `SHA256SUMS.txt`; anything else breaks their Update button.
-6. Be kind to VODKA in public text: credit skuza, keep the support links in the README, never list what was removed.
+6. Be kind to VODKA in public text: credit skuza and ClemEsBot1, never list what was removed.
+   **Amer sends nothing about the player.** Vodka Continued's own builds can send crash reports, through an address that only
+   `VODKA_REPORT_URL` puts in at build time. Never set it; `package.py` refuses a launcher that has it. The game itself
+   reaches only this PC (`crates/larp-hle/src/modules/net.rs`): look at that file's changes in each new release.
 7. Show a mockup before changing how the launcher looks (`scripts/amer/mockup/shots.cjs`). Say plainly what was not
    tested: nothing here can run the game.
 
@@ -53,13 +59,13 @@ asked. The maintainer reads Indonesian.
 
 ### VODKA or an add-on has an update
 
-Actions → **Amer** → Run workflow, fields left alone. It finds new VODKA releases (every stable one from v0.8.0, plus
+Actions → **Amer** → Run workflow, fields left alone. It finds new VODKA releases (every stable one from v1.1.2, plus
 the newest pre-release while it is ahead of the newest stable) and new add-on releases, commits patches and pins, and
 builds the releases that are not published yet. **A published release is never replaced**: newer add-ons, patches and
 packaging go into the next VODKA release. About 15 to 20 minutes. With nothing new it builds nothing. The run's summary lists what it found. Then:
 
 ```bash
-bash scripts/amer/verify-release.sh v0.9.0
+bash scripts/amer/verify-release.sh v1.1.2
 ```
 
 `tag` builds one release only (also an older pre-release). `rebuild` with `tag` replaces that published release; use it
@@ -79,7 +85,7 @@ the way, so keep these when you change the launcher:
   add a rule to `brand.py`, which finds things by name and not by the lines around them.
 - `brand.py` stops the build only where Update, a link or the logo would be wrong. For the rest it warns and VODKA's
   text or colour stays. Look at the warnings in the run's log after a port.
-- `brand.py` also runs on the older patches, so running it twice must change nothing.
+- Running `brand.py` twice must change nothing. It knows Vodka Continued only: v0.9.2 and older are not built any more.
 - The run's summary lists the places where `merge.py` joined two changes ("merged word by word", "both added here").
   Read them once in the new patch: the tests can miss a wrong order.
 
@@ -104,7 +110,7 @@ The issue "Amer workflow failed" has the failing step and the end of its log.
 | Step | Usually |
 | --- | --- |
 | VODKA source and official package, add-ons | A download or hash. Run it again; if it stays, compare the pin with the add-on's release. |
-| `overlay_title.py` in that step | VODKA's overlay code moved. Compare `crates/larp-overlay/src/widgets.rs` (`GLYPH`) and `perf/draw.rs` with the last working tag, then disassemble. |
+| `overlay_title.py` in that step | VODKA's overlay code moved. Compare `crates/larp-overlay/src/widgets.rs` (`LETTER`), `perf/draw.rs` and `settings/draw.rs` (`footer`) with the last working tag, then disassemble. |
 | Test the launcher UI | A new VODKA test or text that the patch does not know. `dev.sh open` or `port`, fix, `save`. A test that only misses VODKA's name is a warning, not a failure (`test-ui.sh`). |
 | Build "Amer.exe" | Rust compile error, or Windows-only code. Linux cannot compile that part, so read the log carefully. |
 | Package amer-win64.zip | A new file in VODKA's package that is not on the allowed list. An add-on's new release is checked before its pin moves, so it keeps its old version instead. |

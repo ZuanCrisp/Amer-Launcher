@@ -11,7 +11,8 @@ set -euo pipefail
 
 here="$(cd "$(dirname "$0")" && pwd)"
 new="$1"; patches="$(cd "$2" && pwd)"; work="$3"
-upstream_url="${VODKA_HOST:-https://git.gtahub.st}/${VODKA_REPO:-github/git.vodka.build--skuza--vodka}.git"
+upstream_url="${VODKA_HOST:-https://git.gtahub.st}/${VODKA_REPO:-ClemEsBot1/vodka-continued}.git"
+up() { case "$1" in v0.*) echo "$1" ;; *) echo "vodka-continued-${1#v}" ;; esac; } # as in dev.sh
 [[ "$new" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$ ]] || { echo "bad tag $new" >&2; exit 1; }
 
 # Newest existing patch older than the new tag.
@@ -25,9 +26,9 @@ echo "Porting patches/$base.patch to $new"
 rm -rf "$work"; mkdir -p "$work"
 report="$work/report.md"
 src="$work/upstream"
-git -c advice.detachedHead=false clone -q --depth 1 --branch "$new" "$upstream_url" "$src"
+git -c advice.detachedHead=false clone -q --depth 1 --branch "$(up "$new")" "$upstream_url" "$src"
 # Its files are the common ground of VODKA's changes and Amer's.
-git -C "$src" fetch -q --depth 1 origin tag "$base"
+git -C "$src" fetch -q --depth 1 origin tag "$(up "$base")"
 
 fail() {
   { echo "## Automatic port of patches/$base.patch to VODKA $new failed"; echo; cat; } > "$report"
@@ -35,7 +36,7 @@ fail() {
   exit 2
 }
 
-if ! python3 -I "$here/merge.py" "$src" "$base" "$patches/$base.patch" > "$work/notes.txt" 2>&1; then
+if ! python3 -I "$here/merge.py" "$src" "$(up "$base")" "$patches/$base.patch" > "$work/notes.txt" 2>&1; then
   { echo "The launcher changed in a way the patch cannot follow automatically."; echo; echo '```'; head -c 30000 "$work/notes.txt" | sed 's/```/` ` `/g'; echo '```'; } | fail
 fi
 cat "$work/notes.txt"

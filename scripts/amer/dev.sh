@@ -14,14 +14,16 @@
 # .github/workflows/Amer-Vodka.yml, job "linux").
 set -euo pipefail
 root="$(cd "$(dirname "$0")/../.." && pwd)"
-url="${VODKA_HOST:-https://git.gtahub.st}/${VODKA_REPO:-github/git.vodka.build--skuza--vodka}.git"
+url="${VODKA_HOST:-https://git.gtahub.st}/${VODKA_REPO:-ClemEsBot1/vodka-continued}.git"
 conf="launcher/src-tauri/tauri.conf.json" # brand.py's, never part of a patch
 
 usage() { sed -n '2,15p' "$0" | sed 's/^# \{0,1\}//'; exit 1; }
+# Vodka Continued 1.1.2 has the tag vodka-continued-1.1.2 and is Amer v1.1.2. Its repository has VODKA's own tags too.
+up() { case "$1" in v0.*) echo "$1" ;; *) echo "vodka-continued-${1#v}" ;; esac; }
 order() { tr -- '-' '~' | sort -uV | tr '~' '-'; } # v0.9.0-rc.4 before v0.9.0
 clone() {
   [ ! -e "$2" ] || { echo "$2 already exists" >&2; exit 1; }
-  git -c advice.detachedHead=false clone -q --depth 1 --branch "$1" "$url" "$2"
+  git -c advice.detachedHead=false clone -q --depth 1 --branch "$(up "$1")" "$url" "$2"
 }
 
 case "${1:-}" in
@@ -36,9 +38,9 @@ case "${1:-}" in
     base=$({ ls "$root/patches" | sed -n 's/\.patch$//p'; echo "$2"; } | order | grep -B1 -x -F -- "$2" | head -1)
     [ "$base" != "$2" ] || { echo "no older patch to start from" >&2; exit 1; }
     clone "$2" "$3"
-    git -C "$3" fetch -q --depth 1 origin tag "$base" # its files, for the three-way merge
+    git -C "$3" fetch -q --depth 1 origin tag "$(up "$base")" # its files, for the three-way merge
     echo "Starting from patches/$base.patch."
-    python3 -I "$root/scripts/amer/merge.py" "$3" "$base" "$root/patches/$base.patch" ||
+    python3 -I "$root/scripts/amer/merge.py" "$3" "$(up "$base")" "$root/patches/$base.patch" ||
       { [ $? -eq 2 ] || exit 1; echo "Fix what is between <<<<<<< and >>>>>>>, then dev.sh test $3"; } ;;
   test)
     [ $# -eq 2 ] || usage
@@ -59,11 +61,11 @@ case "${1:-}" in
   save)
     [ $# -eq 3 ] || usage
     git -C "$3" add -A launcher
-    git -C "$3" diff --cached --binary "$2" -- launcher ":!$conf" > "$root/patches/$2.patch"
+    git -C "$3" diff --cached --binary "$(up "$2")" -- launcher ":!$conf" > "$root/patches/$2.patch"
     index="$(mktemp -u)"
-    GIT_INDEX_FILE="$index" git -C "$3" read-tree "$2"
+    GIT_INDEX_FILE="$index" git -C "$3" read-tree "$(up "$2")"
     GIT_INDEX_FILE="$index" git -C "$3" apply --cached --check "$root/patches/$2.patch"
     rm -f "$index"
-    echo "patches/$2.patch: $(git -C "$3" diff --cached --shortstat "$2" -- launcher ":!$conf")" ;;
+    echo "patches/$2.patch: $(git -C "$3" diff --cached --shortstat "$(up "$2")" -- launcher ":!$conf")" ;;
   *) usage ;;
 esac

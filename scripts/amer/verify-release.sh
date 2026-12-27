@@ -4,7 +4,7 @@
 #   verify-release.sh <tag>...
 #
 # Downloads each Windows ZIP (and Setup, Linux tar), checks SHA256SUMS.txt, and builds the expected vodka.exe
-# from VODKA's own release plus overlay_title.py: the packaged one must be identical byte for byte.
+# from Vodka Continued's own release plus overlay_title.py: the packaged one must be identical byte for byte.
 set -euo pipefail
 repo="${AMER_REPO:-ZuanCrisp/Amer-Launcher}"
 here="$(cd "$(dirname "$0")" && pwd)"
@@ -27,11 +27,12 @@ for tag in "$@"; do
     check "has $f" test -e "w/$f"
   done
   check "Amer.exe updates from $repo" count -ge "$repo" w/Amer.exe
-  check "vodka.exe says AMER in F9" count -eq "AMER " w/vodka.exe
-  curl -fsSL --retry 3 -o official/v.zip "${VODKA_HOST:-https://git.gtahub.st}/${VODKA_REPO:-github/git.vodka.build--skuza--vodka}/releases/download/$tag/vodka-win64.zip"
-  unzip -q -j official/v.zip '*vodka.exe' -d official
+  check "vodka.exe says AMER in F9 and F10" count -eq "AMER   " w/vodka.exe
+  check "Amer.exe cannot send crash reports" test "$(grep -aoF workers.dev w/Amer.exe | wc -l)" = 0
+  curl -fsSL --retry 3 -o official/v.zip "${VODKA_HOST:-https://git.gtahub.st}/${VODKA_REPO:-ClemEsBot1/vodka-continued}/releases/download/vodka-continued-${tag#v}/vodka-continued-win64.zip"
+  unzip -q -j official/v.zip vodka-continued.exe -d official; mv official/vodka-continued.exe official/vodka.exe
   python3 -I "$here/overlay_title.py" official/vodka.exe > /dev/null
-  check "vodka.exe is VODKA's own, except the F9 name and logo" same official/vodka.exe w/vodka.exe
+  check "vodka.exe is Vodka Continued's own, except the F9 and F10 name and logo" same official/vodka.exe w/vodka.exe
   cd "$work"; rm -rf "$d"
 done
 [ $bad = 0 ] && echo "All good." || { echo "Something is wrong."; exit 1; }

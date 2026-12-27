@@ -1,21 +1,19 @@
-"""Rebrand the F9 performance overlay in the official vodka.exe: title VODKA -> AMER, V logo -> Amer wine glass.
+"""Put Amer's name and wine glass on the panels of the official game program: F9, and the foot of F10.
 
   python overlay_title.py <vodka.exe>          (rewrites the file in place)
 
-The overlay draws its title from a five-byte string literal ("VODKA") that one
-instruction loads. Only those five bytes change, to "AMER " (the trailing space
-does not show). No instruction, length or other string changes, so the game
-runs the same code as the official release. The literal is found by the code
-that draws it: a call that passes the length 5 and the 15 px italic black face
-(15.0f = 0x41700000), then loads the literal into r9 with a RIP-relative lea.
-Anything other than exactly one such site, with no other reference to the
-literal, stops the build instead of guessing.
+Only data changes, byte for byte in place: no instruction, length or other string, so the game runs the same
+code as the official release.
 
-The logo beside the title is drawn from a constant table of 18 path edges
-(each 10 bytes: a u16 kind, 0 = line, 1 = quadratic curve, then four i16
-coordinates in the logo's 360 x 363 box). That table is replaced, edge for
-edge and byte for byte, with the wine glass of the launcher's
-header mark. Again only data changes; the table must be found exactly once.
+- F9 draws its title from a 15-byte string literal ("Vodka Continued") that one instruction loads. It becomes
+  "AMER" and spaces, which do not show. The literal is found by the code that draws it: a call that passes the
+  length 15 and the 14.5 px heading face (14.5f = 0x41680000), then loads the literal into r9 with a RIP-relative
+  lea. Anything other than exactly one such site, with no other reference to the literal, stops the build.
+- F10 ends with the text "Vodka Continued {version}", kept as a format template: its length (16), the words and the
+  mark of the argument. Words of the same length take their place.
+- The logo beside the title is drawn from a constant table of 18 path edges (each 10 bytes: a u16 kind, 0 = line,
+  1 = quadratic curve, then four i16 coordinates in the logo's 360 x 363 box). It is replaced, edge for edge, with
+  the wine glass. Its evening-sky tile and the small plus are drawn by code, so they stay.
 """
 
 from __future__ import annotations
@@ -26,19 +24,22 @@ import struct
 import sys
 from pathlib import Path
 
-OLD = b"VODKA"
-NEW = b"AMER "
-# movl $0x41700000,0x28(%rsp) ... movq $5,0x20(%rsp) ... lea disp32(%rip),%r9
+OLD = b"Vodka Continued"
+NEW = b"AMER".ljust(len(OLD))
+FOOT_OLD = b"\x10Vodka Continued \xc0\x00"
+FOOT_NEW = b"\x10" + "AMER · version ".encode("utf-8") + b"\xc0\x00"
+# movl $0x41680000,0x28(%rsp) ... movq $15,0x20(%rsp) ... lea disp32(%rip),%r9
 SITE = re.compile(
-    rb"\xc7\x44\x24\x28\x00\x00\x70\x41"
-    rb"\x48\xc7\x44\x24\x20\x05\x00\x00\x00"
+    rb"\xc7\x44\x24\x28\x00\x00\x68\x41"
+    rb".{0,16}?"
+    rb"\x48\xc7\x44\x24\x20\x0f\x00\x00\x00"
     rb".{0,16}?"
     rb"\x4c\x8d\x0d(.{4})",
     re.S,
 )
 
 
-# The V, as VODKA's crates/larp-overlay/src/widgets.rs has it (GLYPH).
+# The V, as crates/larp-overlay/src/widgets.rs has it (LETTER).
 V_GLYPH = [
     (0, 622, 644, 0, 0), (1, 615, 621, 636, 621), (0, 690, 621, 0, 0), (1, 708, 621, 715, 640),
     (0, 766, 780, 0, 0), (0, 825, 655, 0, 0), (1, 852, 585, 916, 612), (1, 929, 619, 922, 632),
@@ -68,6 +69,19 @@ def relogo(d: bytes) -> bytes:
     if found != 1:
         sys.exit(f"expected one overlay V logo table in vodka.exe, found {found}")
     return d.replace(old, new)
+
+
+def refoot(d: bytes) -> bytes:
+    assert len(FOOT_OLD) == len(FOOT_NEW)
+    found = d.count(FOOT_OLD)
+    if found != 1:
+        sys.exit(f"expected one F10 name in vodka.exe, found {found}")
+    return d.replace(FOOT_OLD, FOOT_NEW)
+
+
+def rename(d: bytes) -> bytes:
+    """All of it, for prepare.py, package_linux.py and verify-release.sh."""
+    return refoot(relogo(retitle(d)))
 
 
 def sections(d: bytes) -> tuple[int, list[tuple[str, int, int, int, int]]]:
@@ -132,12 +146,12 @@ def main() -> None:
         sys.exit(__doc__)
     path = Path(sys.argv[1])
     before = path.read_bytes()
-    after = relogo(retitle(before))
+    after = rename(before)
     changed = sum(a != b for a, b in zip(before, after))
-    if len(after) != len(before) or changed > len(OLD) + 180:
+    if len(after) != len(before) or changed > len(OLD) + len(FOOT_OLD) + 180:
         sys.exit("unexpected change size")
     path.write_bytes(after)
-    print(f"overlay title VODKA -> AMER and V logo -> Amer wine glass: {changed} bytes changed; "
+    print(f"F9 and F10 say AMER, V logo -> Amer wine glass: {changed} bytes changed; "
           f"official {hashlib.sha256(before).hexdigest()} -> {hashlib.sha256(after).hexdigest()}")
 
 

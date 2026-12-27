@@ -1,7 +1,7 @@
-"""Repackage the official vodka-linux-x86_64.tar.gz as amer-linux-x86_64.tar.gz.
+"""Repackage the official vodka-continued-linux-x86_64.tar.gz as amer-linux-x86_64.tar.gz.
 
-shader-replace and the Linux scripts stay byte-for-byte as published; vodka.exe too,
-except the F9 overlay's title and logo data (VODKA -> AMER, V -> wine glass; overlay_title.py).
+shader-replace stays byte-for-byte as published; the game program too, except its name (vodka.exe, also in
+the Linux scripts that start it) and the F9 and F10 panels' title and logo data (overlay_title.py).
 The native launcher is swapped for amer-launcher and the official Linux
 release of GTA VI Rich Presence is added, unchanged, under rpc/, and the official
 Kerosene trainer release (larp/Vodka zip, the same files Kerosene ships for Wine and
@@ -39,7 +39,7 @@ def add(out: tarfile.TarFile, name: str, data: bytes, mode: int, mtime: int) -> 
 
 def main() -> int:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--upstream", type=Path, required=True, help="official vodka-linux-x86_64.tar.gz")
+    ap.add_argument("--upstream", type=Path, required=True, help="official vodka-continued-linux-x86_64.tar.gz")
     ap.add_argument("--launcher", type=Path, required=True, help="native Amer launcher")
     ap.add_argument("--rpc-tar", type=Path, required=True, help="official gta6-discord-rpc-linux.tar.gz")
     ap.add_argument("--kerosene-zip", type=Path, required=True, help="official Kerosene-<version>-larp.zip")
@@ -57,16 +57,20 @@ def main() -> int:
                 sys.exit(f"unexpected upstream entry {m.name}")
             data = src.extractfile(m).read()
             files[rel] = (data, m.mode, m.mtime)
-    if "vodka.exe" not in files or "vodka-launcher" not in files:
-        sys.exit("upstream archive is missing vodka.exe or vodka-launcher")
+    if "vodka-continued.exe" not in files or "vodka-continued-launcher" not in files:
+        sys.exit("upstream archive is missing vodka-continued.exe or vodka-continued-launcher")
+    files["vodka.exe"] = files.pop("vodka-continued.exe")
+    for name in [n for n in files if n.startswith("linux/") and n.endswith(".sh")]:
+        data, mode, mtime = files[name]
+        files[name] = (data.replace(b"vodka-continued.exe", b"vodka.exe"), mode, mtime)
     spec = importlib.util.spec_from_file_location("overlay_title", Path(__file__).with_name("overlay_title.py"))
     overlay_title = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(overlay_title)
     exe, mode, mtime = files["vodka.exe"]
-    files["vodka.exe"] = (overlay_title.relogo(overlay_title.retitle(exe)), mode, mtime)
-    print("overlay title VODKA -> AMER and V logo -> Amer wine glass in vodka.exe")
-    old_mtime = files["vodka-launcher"][2]
-    del files["vodka-launcher"]
+    files["vodka.exe"] = (overlay_title.rename(exe), mode, mtime)
+    print("F9 and F10 say AMER in vodka.exe")
+    old_mtime = files["vodka-continued-launcher"][2]
+    del files["vodka-continued-launcher"]
     if "README.md" in files:
         files["README-VODKA.md"] = files.pop("README.md")
     files["README.md"] = (a.readme.read_bytes(), 0o644, old_mtime)
