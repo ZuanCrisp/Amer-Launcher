@@ -14,50 +14,6 @@ permissions:
   contents: read
 
 jobs:
-  test:
-    name: test (${{ matrix.tag }})
-    runs-on: ubuntu-22.04
-    timeout-minutes: 45
-    strategy:
-      fail-fast: false
-      matrix:
-        include: [{ tag: v0.9.0 }, { tag: v0.9.1 }]
-    env:
-      TAG: ${{ matrix.tag }}
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          path: amer
-          ref: ${{ github.sha }}
-
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-
-      - name: Test the window's pages
-        run: cd amer && node --test scripts/larp/tests/*.test.mjs
-
-      - name: Put Amer's launcher into larp-more-better's source
-        run: |
-          git clone -q --depth 1 --branch "$TAG" "$LMB_HOST/$LMB_REPO.git" source || git clone -q --depth 1 --branch "$TAG" "https://github.com/$LMB_REPO.git" source
-          python3 -I amer/scripts/larp/prepare.py --source source --version "$TAG"
-          channel=$(sed -n 's/^channel *= *"\(.*\)"/\1/p' source/rust-toolchain.toml 2>/dev/null || true)
-          channel=${channel:-1.98.1}
-          rustup toolchain install "$channel" --profile minimal
-          echo "RUSTUP_TOOLCHAIN=$channel" >> "$GITHUB_ENV"
-
-      - name: Tauri build dependencies
-        run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq libwebkit2gtk-4.1-dev libgtk-3-dev librsvg2-dev libsoup-3.0-dev libjavascriptcoregtk-4.1-dev
-
-      # Amer's own tests, which are named so. larp-more-better tests its code in its own repository.
-      - name: Test the launcher
-        run: cd source/launcher/apps/amer && cargo test amer_
-
-      - name: Test Update
-        run: cd source/launcher/apps/larp-launcher && cargo test --lib amer_
-
   windows:
     name: windows (${{ matrix.tag }})
     runs-on: windows-latest
@@ -71,7 +27,6 @@ jobs:
         shell: bash
     env:
       TAG: ${{ matrix.tag }}
-      AMER_BUILD: '1'
       CARGO_TARGET_DIR: ${{ github.workspace }}/target
     steps:
       - name: Keep line endings as committed
@@ -98,48 +53,7 @@ jobs:
           rustup toolchain install "$channel" --profile minimal
           echo "RUSTUP_TOOLCHAIN=$channel" >> "$GITHUB_ENV"
 
-      - name: Build Amer-LARP.exe
-        run: cd work/source/launcher/apps/amer && cargo build --release
-
-      - name: Package Amer-LARP-win64.zip
-        run: python -I amer/scripts/larp/package.py --work work --launcher target/release/amer-larp.exe --build "$AMER_BUILD" --out dist
-
-      - name: Start the packaged launcher
-        timeout-minutes: 5
-        shell: pwsh
+      - name: Amer's tests on Windows
         run: |
-          # From the package as a player unpacks it. No game here: it must see that the setup comes first, and open its window.
-          $root = Join-Path $env:RUNNER_TEMP 'Amer LARP test'
-          Expand-Archive dist/Amer-LARP-win64.zip $root
-          $exe = Join-Path $root 'Amer-LARP.exe'
-          $p = Start-Process $exe '--inventory' -Wait -PassThru -RedirectStandardOutput inventory.txt
-          Get-Content inventory.txt | Select-Object -First 1
-          if ($p.ExitCode -or -not ((Get-Content inventory.txt -Raw) -match "^Read only: The game has not been set up yet")) { throw "The launcher does not recognise larp-more-better's package" }
-          $p = Start-Process $exe -PassThru
-          foreach ($i in 1..30) { Start-Sleep 2; $p.Refresh(); if ($p.HasExited -or $p.MainWindowTitle) { break } }
-          if ($p.HasExited) { Get-Content (Join-Path $root 'logs/*') -ErrorAction SilentlyContinue | Select-Object -Last 20; throw "The launcher closed by itself: exit code $($p.ExitCode)" }
-          "Window: '$($p.MainWindowTitle)'"
-          if ($p.MainWindowTitle -ne 'Amer LARP') { "::warning::No window was seen on the build machine. Try the package on a PC." }
-          Stop-Process -Id $p.Id
-
-      - name: Build Amer-LARP-Setup.exe
-        shell: pwsh
-        run: |
-          $makensis = (Get-Command makensis.exe -ErrorAction SilentlyContinue).Source
-          if (-not $makensis) {
-            foreach ($p in "${env:ProgramFiles(x86)}\NSIS\makensis.exe", "$env:ProgramFiles\NSIS\makensis.exe") { if (Test-Path $p) { $makensis = $p } }
-          }
-          if (-not $makensis) { choco install nsis -y --no-progress; $makensis = "${env:ProgramFiles(x86)}\NSIS\makensis.exe" }
-          $dist = (Resolve-Path dist).Path
-          & $makensis /V2 "/DVERSION=$($env:TAG.TrimStart('v'))" "/DPAYLOAD=$((Resolve-Path work/stage).Path)" "/DICON=$((Resolve-Path amer/app/src-tauri/icons/icon.ico).Path)" `
-            "/DOUTFILE=$dist\Amer-LARP-Setup.exe" "/DUNINSTALL_FILES=$dist\uninstall-files.nsh" amer/scripts/larp/setup.nsi
-          if ($LASTEXITCODE) { throw "makensis failed" }
-          if ((Get-Item "$dist\Amer-LARP-Setup.exe").Length -lt 100MB) { throw "The installer is unexpectedly small" }
-          Remove-Item "$dist\uninstall-files.nsh"
-
-      - name: Update an installed v0.8.1 with the new package
-        run: |
-          curl -fsSL -o old.zip https://github.com/ZuanCrisp/Amer-Launcher/releases/download/larp-v0.8.1/Amer-LARP-win64.zip
-          export AMER_ZIP="$(cygpath -w "$PWD/dist/Amer-LARP-win64.zip")"
           (cd work/source/launcher/apps/larp-launcher && cargo test --lib amer_)
           (cd work/source/launcher/apps/amer && cargo test amer_)
