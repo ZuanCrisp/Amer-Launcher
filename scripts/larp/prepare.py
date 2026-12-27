@@ -55,12 +55,12 @@ def names(launcher):
     # Every .exe beside the launcher that is not larp's own is taken for the game: not Amer's, not its uninstaller's.
     rule(src / "discover.rs", "the list of programs that are not the game",
          r'(fn is_runtime_exe\(name: &str\) -> bool \{\s*let lower = name\.to_ascii_lowercase\(\);\s*)lower\.starts_with\("larp"\)',
-         lambda m: f'{m[1]}["larp", "amer", "uninstall", ".lmb-"].iter().any(|own| lower.starts_with(own))')
+         lambda m: f'{m[1]}["larp", "amer", "uninstall", ".lmb-", "gta6_rpc", "truekeys"].iter().any(|own| lower.starts_with(own))')
 
     updater = src / "updater.rs"
     rule(updater, "the release address", r'(pub const DEFAULT_RELEASE_API: &str =\s*)"[^"]*"', lambda m: f'{m[1]}"{API}"')
-    rule(updater, "the second release address", r'(pub const DEFAULT_FALLBACK_RELEASE_API: &str =\s*)"[^"]*"',
-         lambda m: f'{m[1]}""')
+    rule(updater, "the second release address", r'(pub const DEFAULT_FALLBACK_RELEASE_API: Option<&str> =\s*)option_env!\([^)]*\)',
+         lambda m: f'{m[1]}None')
     rule(updater, "the releases page", r'(pub const DEFAULT_RELEASES_PAGE: &str =\s*)"[^"]*"',
          lambda m: f'{m[1]}"{RELEASES}"')
     text = updater.read_text(encoding="utf-8")
@@ -116,7 +116,7 @@ mod amer_tests {
     }
 
     fn check(installed: &str) -> UpdateStatus {
-        check_for_updates(installed, DEFAULT_RELEASE_API, Some(DEFAULT_FALLBACK_RELEASE_API), &Fixed).unwrap()
+        check_for_updates(installed, DEFAULT_RELEASE_API, DEFAULT_FALLBACK_RELEASE_API, &Fixed).unwrap()
     }
 
     #[test]
@@ -184,8 +184,8 @@ def window(launcher, app):
     rule(main, "the window's start",
          r"#\[cfg\(windows\)\]\s*\{\s*window::run\(root\)\s*\}\s*#\[cfg\(not\(windows\)\)\]\s*\{\s*self_test\(\)\s*\}",
          lit("window::run(root)"))
-    rule(main, "the start of the game", r"(?s)std::process::exit\(launch::play_with_options\((.*?)\)\?\)",
-         lambda m: f"std::process::exit(amer::addons::play(root, || launch::play_with_options({m[1]}))?)")
+    rule(main, "the start of the game", r"(?s)(?<!\|\| )launch::play_with_options\((root,[^()]*(?:\([^()]*\)[^()]*)*)\)",
+         lambda m: f"amer::addons::play(root, || launch::play_with_options({m[1]}))")
 
 
 def main():

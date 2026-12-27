@@ -31,15 +31,15 @@ function health({ checking, issues, checks }) {
 
 export function home(state) {
   const { home: h, mods, writable } = state, own = h.presets.filter(p => !p.builtIn)
-  const ready = !state.live ? 'Larp files not found' : state.gameRunning ? 'Game running' : state.game ? 'Ready to play' : 'Choose your game'
+  const setup = !!state.native?.needed
+  const ready = setup ? 'Finish the setup to play' : !state.live ? 'Larp files not found' : state.gameRunning ? 'Game running' : state.game ? 'Ready to play' : 'Choose your game'
   const chip = (label, attrs, on) => `<button type="button" class="btn${on ? ' on' : ''}" ${attrs}${on === undefined ? '' : ` aria-pressed="${on}"`}>${label}</button>`
   const modText = mods.clean ? 'Clean Session: mods off' : mods.anyActive ? `Mods: ${mods.vise.state === 'active' ? 'VISE + ' : ''}${mods.active} active` : 'Mods'
   const card = p => `<button type="button" class="lm-preset" role="radio" aria-checked="${p.selected}" data-act="${p.id}" data-key="${p.id}"${writable ? '' : ' disabled'}><em>${p.recommended ? 'RECOMMENDED' : ''}</em><b>${esc(p.name)}</b><span>${esc(p.about)}</span></button>`
   return page('', `${banners(state)}<div class="lm-hero"><div><h1>${ready}</h1><p class="sub">${esc(summary(state))}</p><p class="path">${esc(state.game ?? 'No game folder yet')}</p>
     ${trophies(state.achievements)}
-    <div class="lm-chips">${chip(state.game ? 'Change game' : 'Choose game', 'data-do="browse"')}${chip(h.inSteam ? 'In Steam' : 'Add to Steam', 'data-page="tools"')}${chip('Saves', 'data-page="saves"')}${chip(esc(modText), 'data-page="mods"')}
-    ${chip('DLC: Ultimate', 'data-do="dlcUltimate"', h.dlc[0])}${chip('DLC: Vice City', 'data-do="dlcViceCity"', h.dlc[1])}</div></div>${health(state.health)}</div>
-    <div class="lm-label">Quality preset ${button(esc(h.beer.label), `data-do="beer" aria-pressed="${h.beer.on}" title="${h.beer.offered ? '' : esc(h.beer.needs)}"`, h.beer.on ? 'primary' : '', !h.beer.offered || !writable)}</div>
+    <div class="lm-chips">${state.native ? chip('Native Setup', 'data-page="native"', !state.native.ready || undefined) : ''}${setup ? '' : chip(state.game ? 'Change game' : 'Choose game', 'data-do="browse"')}${chip(h.inSteam ? 'In Steam' : 'Add to Steam', 'data-page="tools"')}${chip('Saves', 'data-page="saves"')}${chip(esc(modText), 'data-page="mods"')}</div></div>${health(state.health)}</div>
+    <div class="lm-label">Quality preset</div>
     <div class="lm-presets" role="radiogroup" aria-label="Quality preset">${h.presets.filter(p => p.builtIn).map(card).join('')}</div>
     ${own.length ? `<div class="lm-label">Your presets</div><div class="lm-presets">${own.map(card).join('')}</div>` : ''}${h.presetNotice ? `<p class="lm-hint">${esc(h.presetNotice)}</p>` : ''}`)
 }
@@ -75,7 +75,7 @@ function vise({ vise: v }) {
 export function mods(state, view) {
   const { mods: m, writable } = state, items = m.items.filter(i => view.filter === 'All' || i.filter === view.filter)
   const item = i => `<div class="lm-mod${i.enabled ? '' : ' off'}" data-key="${esc(i.folder + i.name)}"><div><b>${esc(i.name)}</b><small>${esc([i.kind, i.folder, bytes(i.size), i.shadowed ? 'another copy is used' : ''].filter(Boolean).join(' · '))}</small><small>${esc(i.about)}</small></div>
-    ${button('Show', `data-act="${i.id + 2}"`, 'ghost')}${button(i.armed ? 'Sure?' : 'Delete', `data-act="${i.id + 3}"`, i.armed ? 'danger' : 'ghost', !writable || i.protected)}${toggle(i.enabled, `data-act="${i.id + 1}"`, i.name, !writable || i.protected)}</div>`
+    ${button('Show', `data-act="${i.id + 2}"`, 'ghost')}${button('Delete', `data-act="${i.id + 3}"`, 'ghost', !writable || i.protected)}${toggle(i.enabled, `data-act="${i.id + 1}"`, i.name, !writable || i.protected)}</div>`
   const conflicts = m.conflicts.map(c => `<div class="lm-guard ${esc(c.severity)}"><div><b>${esc(c.title)}</b><span>${esc(c.detail)}</span></div><div class="lm-row">${sent(c.buttons)}</div></div>`).join('')
   return page(`<div class="lm-head"><h1>Mods</h1><div class="grow"></div>${button('Add mod…', 'data-do="modAdd"', 'primary', !writable)}</div>`, `${addons(state)}
     <div class="lm-cols"><div><div class="lm-label">Your own mods <div class="segmented" role="radiogroup" aria-label="Kind of mod">${m.filters.map(f => `<button type="button" class="seg-btn" role="radio" aria-checked="${f === view.filter}" data-filter="${f}">${f}</button>`).join('')}</div></div>
@@ -91,7 +91,7 @@ export function tools(state) {
     ${tile('Shader cache', `${shader.size} in ${shader.portable ? 'the launcher folder' : shader.custom ? 'your folder' : 'the default folder'}`, 'data-page="shader"')}${tile('Saves', 'Import, back up and restore', 'data-page="saves"')}${tile('Snapshots', 'Earlier settings', 'data-page="snapshots"')}
     ${tile('Achievements', `${a.unlocked} of ${a.total}, ${a.score} G`, 'data-page="achievements"')}${tile('Add to Steam', t.steam, 'data-do="steam"')}${tile('Desktop shortcut', 'Start the launcher from your desktop', 'data-do="desktop"')}
     ${tile('NVIDIA shader heap', t.heap, 'data-do="heap"')}${tile('Bug report', t.includeSave ? 'ZIP of logs with your newest save' : 'ZIP of logs, kept on your PC', 'data-do="report"')}${tile('Logs', 'Launcher and game logs', 'data-do="logs"')}
-    ${tile('Settings file', 'lmb.toml, all settings in one file', 'data-do="lmbFile"')}${tile('Developer overrides', t.overrides ? `${t.overrides} set in lmb.toml` : 'None set', 'data-do="overrides"')}${tile('Overlay & HUD', 'F9 and F10 settings', 'data-page="overlay"')}</div>
+    ${tile('Settings file', 'lmb.toml, all settings in one file', 'data-do="lmbFile"')}${state.native ? tile('Native Setup', state.native.packsText, 'data-page="native"') : tile('Bug reports', 'The folder with your reports', 'data-do="bugReports"')}${tile('Overlay & HUD', 'F9 and F10 settings', 'data-page="overlay"')}</div>
     ${t.lastReport ? `<div class="lm-line"><span>Last report: ${esc(t.lastReport)}</span>${button('Show file', 'data-do="reportReveal"')}</div>` : ''}
     <section class="lm-sec"><h2 class="lm-label">Options</h2>
       <div class="lm-line"><span><b>Newest save in bug reports</b></span>${toggle(t.includeSave, 'data-do="includeSave"', 'Newest save in bug reports')}</div>
@@ -128,7 +128,26 @@ export function achievementsPage(state, view) {
     <div class="lm-cols"><div class="lm-trophies">${items.map((i, n) => `<div class="lm-award ${esc(i.tier.toLowerCase())}${i.unlocked ? ' won' : ''}" data-key="a${n}"><span class="lm-trophy-icon">${icons.trophy}</span><div><b>${esc(i.title)}</b><small>${esc(i.about)}</small></div><div><b>${i.score} G</b><small>${esc(i.status)}</small></div></div>`).join('') || '<p class="lm-empty">Nothing here yet.</p>'}</div>
     <div class="lm-side"><div class="lm-card"><h2>In the game</h2><div class="lm-line"><span>Achievements</span>${toggle(a.enabled, 'data-do="achEnabled"', 'Achievements')}</div>${o ? `${pick('Messages', o.toasts, 'achToasts')}${pick('Position', o.position, 'achPosition')}
       <div class="lm-line"><span>Sound</span>${toggle(o.sound, 'data-do="achSound"', 'Sound')}</div>${pick('Volume', o.volume + '%', 'achVolume')}<div class="lm-line"><span>Hide secrets</span>${toggle(o.secrets, 'data-do="achSecrets"', 'Hide secrets')}</div><div class="lm-line"><span>Progress messages</span>${toggle(o.progress, 'data-do="achProgress"', 'Progress messages')}</div>` : ''}</div>
-      <div class="lm-card"><h2>Progress</h2><p>Bring progress over from other launchers on this PC.</p><div class="lm-stack">${button('Import progress', 'data-do="achImport"', '', !state.writable)}${button(a.armed ? 'Reset now? A backup is kept' : 'Reset progress', 'data-do="achReset"', a.armed ? 'danger' : 'ghost', !state.writable)}</div></div></div></div>`)
+      <div class="lm-card"><h2>Progress</h2><p>Bring progress over from other launchers on this PC.</p><div class="lm-stack">${button('Import progress', 'data-do="achImport"', '', !state.writable)}${button('Reset progress', 'data-do="achReset"', 'ghost', !state.writable)}</div></div></div></div>`)
+}
+
+/** Native Setup: larp-more-better 0.9 makes the game's files on this PC, from the title files the player owns. */
+export function nativePage({ native: n }) {
+  if (!n) return page(back('Native Setup', 'home'), '<p class="lm-empty">This installation does not need it.</p>')
+  const heads = { checking: 'Checking your PC…', ready: 'Ready to play', running: n.canceling ? 'Stopping…' : 'Working', blocked: 'Something needs your attention', failed: 'Setup stopped', resumable: 'Continue where you left off', fresh: 'Ready to start' }
+  const folder = (title, path, text, name, label, bad, off = n.running) => `<div class="lm-line lm-folder${bad ? ' bad' : ''}"><span><b>${title}</b><small class="path">${esc(path ?? 'Not chosen yet')}</small><small>${esc(text)}</small></span>${button(label, `data-do="${name}"`, path ? '' : 'primary', off)}</div>`
+  const stage = (s, i) => `<li class="lm-stage ${s.state}" data-key="s${i}"><i aria-hidden="true">${s.state === 'done' ? icons.check : s.state === 'failed' ? icons.close : i + 1}</i><div><b>${esc(s.title)}</b><small>${esc(s.text)}</small>
+    ${s.state === 'running' || s.state === 'paused' ? `<div class="lm-progress${s.fraction === null ? ' moving' : ''}" role="progressbar" aria-label="${esc(s.title)}"${s.fraction === null ? '' : ` aria-valuenow="${Math.round(s.fraction * 100)}"`}><span style="width:${s.fraction === null ? 25 : s.fraction * 100}%"></span></div>` : ''}</div><em>${esc(s.badge)}</em></li>`
+  const go = n.action ? button(esc(n.action.label), `data-do="${n.action.do}"`, n.action.do === 'nativeCancel' ? '' : 'primary lm-go') : ''
+  return page(back('Native Setup', 'home', `<span class="lm-pill ${n.phase === 'ready' ? 'good' : ''}">${heads[n.phase] ?? ''}</span>`), `
+    <p class="lm-hint">This version makes the game's own files on your PC, from the title files you own. You do it once: the texture packs need about 65 GB and take a while, and you can pause at any time.</p>
+    ${n.error ? `<div class="lm-guard critical" role="alert"><div><b>Setup stopped</b><span>${esc(n.error)}</span></div><div class="lm-row">${button('Copy', 'data-do="nativeCopyError"', 'ghost')}${button('Logs', 'data-do="logs"', 'ghost')}</div></div>` : n.blocked ? `<div class="lm-guard warning" role="status"><div><b>Before you can start</b><span>${esc(n.blocked)}</span></div></div>` : ''}
+    <div class="lm-cols"><div><div class="lm-card">${folder('Your title files', n.source, n.sourceText, 'nativeSource', n.source ? 'Change…' : 'Choose folder…', n.source && !n.sourceReady && n.phase !== 'checking')}
+      ${folder('Install folder', n.install, `${n.space} · ${n.disk}`, 'nativeInstall', 'Change…', n.insideSource || !n.spaceOk)}</div>
+      <ol class="lm-stages">${n.stages.map(stage).join('')}</ol></div>
+    <div class="lm-side"><div class="lm-card"><h2>${heads[n.phase] ?? ''}</h2><p aria-live="polite">${esc(n.running || n.phase === 'checking' ? n.now : n.packsText)}</p>${n.running ? `<p>${esc(n.elapsed)}</p>` : ''}<div class="lm-stack">${go}</div>
+        <div class="lm-line"><span><b>Pre-bake shaders</b><small>${esc(n.shaders.about)}</small></span>${toggle(n.shaders.baked, 'data-do="nativeShaders"', 'Pre-bake shaders', !n.shaders.can)}</div></div>
+      <div class="lm-card"><h2>Your PC</h2><div class="lm-checks">${n.checks.map(c => `<div class="lm-check ${{ ready: '', checking: 'tip', advisory: 'warning', required: 'critical' }[c.level] ?? ''}" data-key="${esc(c.title)}"><i></i><div title="${esc(c.text)}"><b>${esc(c.title)}</b><small>${esc(c.text)}</small></div></div>`).join('')}</div></div></div></div>`)
 }
 
 export function launchingPage({ launch }) {

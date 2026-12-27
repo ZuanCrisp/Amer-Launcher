@@ -43,7 +43,7 @@ ShowUnInstDetails show
 !define MUI_ICON "${ICON}"
 !define MUI_UNICON "${ICON}"
 !define MUI_WELCOMEPAGE_TITLE "Install ${APP_NAME} ${VERSION}"
-!define MUI_WELCOMEPAGE_TEXT "This wizard installs ${APP_NAME} and its launcher into your user folder (no administrator rights needed).$\r$\n$\r$\nAfter installation, launch ${APP_NAME} from your Desktop or Start Menu shortcut to set up your files and start playing."
+!define MUI_WELCOMEPAGE_TEXT "This wizard installs ${APP_NAME} and its launcher for your Windows user (no administrator rights needed).$\r$\n$\r$\nChoose a folder on a drive with about 65 GB free: on the first start the launcher makes the game's files there, from the title files you own.$\r$\n$\r$\nAfter installation, launch ${APP_NAME} from your Desktop or Start Menu shortcut to set up your files and start playing."
 !define MUI_FINISHPAGE_RUN "$INSTDIR\${LAUNCHER}"
 !define MUI_FINISHPAGE_RUN_TEXT "Launch ${APP_NAME}"
 !define MUI_FINISHPAGE_NOAUTOCLOSE

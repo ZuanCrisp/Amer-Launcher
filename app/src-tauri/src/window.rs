@@ -110,6 +110,10 @@ impl Desk {
         match action {
             Action::None => {}
             Action::Pick => self.pick(Picked::Game, "Select the game folder", &[]),
+            Action::PickNativeSource => self.pick(Picked::NativeSource, "Select the folder with your title files", &[]),
+            Action::PickNativeInstall => self.pick(Picked::NativeInstall, "Select the install folder", &[]),
+            Action::PickSm86Fg => self.pick(Picked::Sm86, "Select the SM86 frame generation package", &["zip"]),
+            Action::Copy(text) => self.handle.emit("copy", text)?,
             Action::PickCache => self.pick(Picked::Cache, "Select a shader cache folder", &[]),
             Action::PickSave => self.app.amer_page("saves")?,
             Action::PickModFiles => self.pick(Picked::Mods, "Select mod files or ZIP archives", &["*"]),
@@ -159,7 +163,7 @@ impl Desk {
         let done = move |paths: Vec<PathBuf>| {
             if !paths.is_empty() {
                 let _ = send.send(Box::new(move |desk| {
-                    let result = desk.app.amer_picked(what, paths).map(|()| Action::None);
+                    let result = desk.app.amer_picked(what, paths);
                     desk.finish(result);
                 }));
             }
@@ -250,7 +254,7 @@ pub fn run(root: &Path) -> Result<()> {
         .plugin(tauri_plugin_dialog::init())
         .manage(managed)
         .invoke_handler(tauri::generate_handler![
-            boot, page, act, set, reset, find_settings, bind, keys_preset, window_action, amer_look, addon,
+            boot, page, act, dismiss, set, reset, find_settings, bind, keys_preset, window_action, amer_look, addon,
             truekeys_keys, saves_now, saves_find, saves_pick, saves_preview, saves_import, saves_backup,
             saves_restore, saves_open, clean_sizes, clean_run, open_backup, open_link, window_zoom
         ])
@@ -268,7 +272,7 @@ pub fn run(root: &Path) -> Result<()> {
                     let paths = paths.clone();
                     let _ = link.send.send(Box::new(move |desk| {
                         let result = desk.app.amer_page("mods").and_then(|()| desk.app.amer_picked(Picked::Mods, paths));
-                        desk.finish(result.map(|()| Action::None));
+                        desk.finish(result);
                     }));
                 }
                 _ => {}
@@ -349,10 +353,19 @@ async fn page(link: State<'_, Link>, name: String) -> Reply<Value> {
 }
 
 #[tauri::command]
-async fn act(link: State<'_, Link>, id: u32, dir: Option<i32>) -> Reply<Value> {
+async fn act(link: State<'_, Link>, id: u32, dir: Option<i32>, sure: Option<bool>) -> Reply<Value> {
     change(link, move |desk| {
-        let effect = desk.app.amer_activate(id, dir.unwrap_or(1).signum());
+        let effect = desk.app.amer_activate(id, dir.unwrap_or(1).signum(), sure == Some(true));
         desk.finish(effect);
+        Ok(())
+    })
+    .await
+}
+
+#[tauri::command]
+async fn dismiss(link: State<'_, Link>) -> Reply<Value> {
+    change(link, |desk| {
+        desk.app.amer_dismiss();
         Ok(())
     })
     .await
@@ -433,6 +446,31 @@ async fn addon(link: State<'_, Link>, name: String, on: bool) -> Reply<Value> {
     .await
 }
 
+/// Collects a download and tells how far it is.
+struct Download<'a> {
+    max: usize,
+    out: Vec<u8>,
+    total: u64,
+    tell: &'a mut dyn FnMut(u64, u64),
+}
+
+impl updater::ResponseSink for Download<'_> {
+    fn head(&mut self, head: &updater::ResponseHead) -> Result<()> {
+        ensure!(head.status == 200, "The download answered HTTP {}", head.status);
+        self.total = head.content_length.unwrap_or(self.max as u64).max(1);
+        ensure!(self.total <= self.max as u64, "The download is larger than expected");
+        self.out.clear();
+        Ok(())
+    }
+
+    fn chunk(&mut self, bytes: &[u8]) -> Result<()> {
+        ensure!(self.out.len() + bytes.len() <= self.max, "The download is larger than expected");
+        self.out.extend_from_slice(bytes);
+        (self.tell)(self.out.len() as u64, self.total);
+        Ok(())
+    }
+}
+
 /// VI Emotes is large, so it is fetched when it is turned on, with its progress in the window.
 fn vi_emotes(desk: &mut Desk, on: bool) -> Result<()> {
     let link = desk.link.clone();
@@ -465,11 +503,12 @@ fn vi_emotes(desk: &mut Desk, on: bool) -> Result<()> {
             }
             if !addons::emotes_ready(&link.root) {
                 addons::emotes_install(&link.root, |url, max| {
-                    http.get_bytes_with_progress(url, max, &[], &mut |done, total| {
-                        let total = total.unwrap_or(max as u64).max(1);
+                    let mut into = Download { max, out: Vec::new(), total: max as u64, tell: &mut |done, total| {
                         let step = format!("Downloading VI Emotes: {} of {} MB", done / 1_000_000, total / 1_000_000);
                         tell(Some(step), Some(done as f32 / total as f32), None);
-                    })
+                    } };
+                    http.stream(url, max, &[], &mut into, &updater::CancelToken::default())?;
+                    Ok(into.out)
                 })?;
             }
             Ok(())

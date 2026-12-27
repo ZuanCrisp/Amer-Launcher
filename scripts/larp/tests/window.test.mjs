@@ -16,7 +16,7 @@ const { trophies, summary } = await import(new URL('pages.js', ui))
 
 test('every button that the pages name exists in the launcher', () => {
   const bridge = readFileSync(new URL('../src-tauri/src/gui/amer.rs', ui), 'utf8')
-  const known = new Set([...bridge.matchAll(/^ {4}\("(\w+)", [A-Z_]+\),$/gm)].map(m => m[1]))
+  const known = new Set([...bridge.matchAll(/^ {4}\("(\w+)", [A-Z0-9_]+\),$/gm)].map(m => m[1]))
   assert.ok(known.size > 50)
   for (const file of readdirSync(ui).filter(f => f.endsWith('.js'))) {
     for (const [, name] of text(file).matchAll(/data-do="(\w+)"/g)) assert.ok(known.has(name), `${file}: ${name}`)

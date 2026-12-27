@@ -1,7 +1,7 @@
 // Amer LARP's window. The launcher (larp-more-better's code, in Rust) holds the state and sends it whole after
 // every change; this draws it. A click sends the number or name of its button back.
 import { $, $$, button, confirm, draw, esc, icons, invoke, listen, note } from './lib.js'
-import { achievementsPage, banners, crashPage, home, launchingPage, mods, setupPage, shaderPage, snapshotsPage, summary, tools } from './pages.js'
+import { achievementsPage, banners, crashPage, home, launchingPage, mods, nativePage, setupPage, shaderPage, snapshotsPage, summary, tools } from './pages.js'
 import { aboutRow, isChanged, settingsPage, shown, sliderText } from './settings.js'
 import { cleanInstall, clearCache, openSaves, savesPage } from './saves.js'
 import { applyLook, applySize, openPalette } from './look.js'
@@ -10,7 +10,7 @@ import { followPads, layoutPage } from './keys.js'
 let state, catalogue
 const view = { query: '', matches: [], raw: false, focus: '', layout: false, filter: 'All', unlocked: 'All' }
 const SETTINGS = ['graphics', 'display', 'controls', 'overlay', 'experimental', 'prelaunch']
-const PARENT = { shader: 'tools', saves: 'tools', snapshots: 'tools', achievements: 'home' }
+const PARENT = { shader: 'tools', saves: 'tools', snapshots: 'tools', achievements: 'home', native: 'home' }
 
 function content() {
   const page = state.page
@@ -19,7 +19,7 @@ function content() {
     const made = settingsPage(page, catalogue.pages.find(p => p.name === page).title, catalogue, state, view)
     return page === 'controls' && view.layout && !view.query ? { head: made.head, body: layoutPage(state, catalogue) } : made
   }
-  return { home, tools, shader: shaderPage, saves: savesPage, snapshots: snapshotsPage, launching: launchingPage, crash: crashPage,
+  return { home, tools, native: nativePage, shader: shaderPage, saves: savesPage, snapshots: snapshotsPage, launching: launchingPage, crash: crashPage,
     mods: s => mods(s, view), achievements: s => achievementsPage(s, view) }[page]?.(state) ?? home(state)
 }
 
@@ -38,31 +38,30 @@ function placeSlab() {
 }
 
 function drawBar() {
-  const { updates, busy, launch } = state, blocked = !!busy || !!launch || state.gameRunning
+  const { updates, busy, launch } = state, setup = !!state.native?.needed, blocked = !!busy || !!launch || state.gameRunning
   $('#version-number').textContent = state.version
   $('#version-label').textContent = updates.update ? 'Update available' : updates.checking ? 'Checking…' : 'Check for updates'
   $('#version').classList.toggle('has-update', !!updates.update)
   draw($('#update-menu'), `<p>${esc(updates.status)}</p>${updates.update ? `<button type="button" data-do="updateApply">${icons.download}Update to ${esc(updates.update.tag.replace(/^larp-/, ''))}</button><button type="button" data-do="updateOpen">Release notes</button>` : ''}
     <button type="button" data-do="updateCheck" aria-disabled="${updates.checking}">${icons.refresh}${updates.checking ? 'Checking…' : 'Check for updates'}</button>${updates.rollback ? `<button type="button" data-do="updateRollback">${icons.revert}${esc(updates.rollback)}</button>` : ''}`)
-  $('#status-text').textContent = state.gameRunning ? 'Game running' : !state.live ? 'Larp files not found' : state.game ? 'Ready to play' : 'Choose your game'
-  $('#status-detail').textContent = summary(state)
+  $('#status-text').textContent = state.gameRunning ? 'Game running' : setup ? 'Finish the setup to play' : !state.live ? 'Larp files not found' : state.game ? 'Ready to play' : 'Choose your game'
+  $('#status-detail').textContent = setup ? state.native.packsText : summary(state)
   const task = $('#task')
   task.hidden = !busy
-  if (busy) draw(task, `<span>${esc(busy.label)}</span><div class="lm-progress${busy.fraction == null ? ' moving' : ''}"><span style="width:${(busy.fraction ?? 0.25) * 100}%"></span></div>`)
+  if (busy) draw(task, `<span>${esc(busy.label)}</span><div class="lm-progress${busy.fraction == null ? ' moving' : ''}"><span style="width:${(busy.fraction ?? 0.25) * 100}%"></span></div>${busy.cancel ? button('Cancel', 'data-do="updateCancel"', 'ghost') : ''}`)
   const play = $('#play')
-  draw(play, launch ? `${icons.stop}<span>Cancel</span>` : `${icons.play}<span>${state.gameRunning ? 'Running' : 'Play'}</span>`)
+  draw(play, launch ? `${icons.stop}<span>Cancel</span>` : `${icons.play}<span>${state.gameRunning ? 'Running' : setup ? 'Set up' : 'Play'}</span>`)
   play.dataset.do = launch ? 'cancel' : 'play'
-  play.disabled = launch ? launch.canceled : blocked || !state.live
+  play.disabled = launch ? launch.canceled : blocked || (!state.live && !setup)
   // Setup has its own way on.
-  play.hidden = state.page.startsWith('setup')
+  play.hidden = state.page.startsWith('setup') || state.page === 'native'
 }
 
 function drawToast() {
-  const box = $('#toast'), text = state.saveError ?? state.toast?.text
+  const box = $('#toast'), text = state.toast?.text
   box.hidden = !text
   if (!text) return
-  box.className = 'toast' + (state.saveError ? ' bad' : '')
-  draw(box, `<span>${esc(text)}</span>${!state.saveError && state.toast.undo ? button('Undo', 'data-do="undo"', 'ghost') : ''}`)
+  draw(box, `<span>${esc(text)}</span>${state.toast.undo ? button('Undo', 'data-do="undo"', 'ghost') : ''}`)
 }
 
 let page = ''
@@ -80,17 +79,33 @@ function render() {
   drawNav()
   const { head, body } = content()
   // Home shows them in its own place.
-  draw($('#notices'), ['home', 'launching', 'crash'].includes(page) ? '' : banners({ banners: state.banners.filter(b => b.alert || state.gameRunning) }))
+  draw($('#notices'), ['home', 'launching', 'crash'].includes(page) ? '' : banners({ banners: state.banners.filter(b => (b.alert || state.gameRunning) && !(page === 'native' && b.text.startsWith('Native Setup'))) }))
   draw($('#head'), head)
   draw($('#body'), body)
   drawBar()
   drawToast()
 }
 
-const apply = next => { state = next; render() }
+let offered = false
+const apply = next => {
+  state = next
+  render()
+  if (state.smartOffer && !offered) smartOffer()
+  offered = state.smartOffer
+}
 const failed = error => note(String(error), true)
 const send = (name, args) => invoke(name, args).then(apply, failed)
-const act = (id, dir = 1) => send('act', { id, dir })
+/** `sure`: the player said yes already. Otherwise the launcher asks before it deletes something, and the answer goes back. */
+async function act(id, dir = 1, sure = false) {
+  await send('act', { id, dir, sure })
+  if (state?.confirm) await confirm('Are you sure?', `<p>This will ${esc(state.confirm)}.</p>`, 'Yes') ? act(id, dir, true) : send('dismiss')
+}
+
+/** Asked once, before the first start with a full shader warm-up. */
+async function smartOffer() {
+  const smart = await confirm('Prepare fewer shaders?', '<p><b>Smart</b> keeps the shaders you use: the start is much faster and the cache smaller. Now and then a rare one is made while you play, with a short hitch.</p><p class="lm-hint">You can change it under Launch, Shader prewarm.</p>', 'Use Smart and play', 'Keep Full and play')
+  smart === null ? send('dismiss') : act(catalogue.ids[smart ? 'useSmart' : 'keepFull'])
+}
 
 // What a button of Amer's own does, by its name.
 const COMMANDS = {
@@ -104,7 +119,7 @@ const COMMANDS = {
   },
   truekeys: () => send('truekeys_keys'),
   clean: () => cleanInstall().catch(failed),
-  'clear-cache': async () => { if (await clearCache().catch(failed)) act(catalogue.ids.cacheClear) },
+  'clear-cache': async () => { if (await clearCache().catch(failed)) act(catalogue.ids.cacheClear, 1, true) },
   'custom-exe': async () => {
     const on = !state.tools.customExe
     if (!on || await confirm('Allow a custom larp.exe?', '<p>The launcher then starts any larp.exe in its bin folder without checking it. Only for a build that you made yourself.</p>', 'Allow')) act(catalogue.ids.customExe)
@@ -118,7 +133,7 @@ async function press(name, target) {
   if (id === undefined) return failed(`Unknown button ${name}`)
   if (name === 'updateApply' && !await confirm(`Update to ${state.updates.update.tag.replace(/^larp-/, '')}?`, '<p>The launcher closes, updates and opens again. Your saves, settings and mods stay.</p>', 'Update')) return
   if (name === 'updateRollback' && !await confirm(`${state.updates.rollback}?`, '<p>The launcher closes and the earlier version comes back, with the settings from then.</p>', 'Roll back')) return
-  act(id + Number(target.dataset.plus ?? 0), Number(target.dataset.dir ?? 1))
+  act(id + Number(target.dataset.plus ?? 0), Number(target.dataset.dir ?? 1), name === 'updateRollback')
 }
 
 document.addEventListener('click', event => {
@@ -247,6 +262,7 @@ try {
   catalogue = await invoke('boot')
   applyLook(catalogue.state.amer.settings.look)
   await listen('state', apply)
+  await listen('copy', text => navigator.clipboard.writeText(text).then(() => note('Copied'), failed))
   apply(catalogue.state)
   followPads()
   followController()

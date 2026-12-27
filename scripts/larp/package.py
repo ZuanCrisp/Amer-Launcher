@@ -3,9 +3,11 @@
 
   package.py --work <folder from releases.py fetch> --launcher <amer-larp.exe> --build N --out <folder>
   package.py --check rpc|kerosene|truekeys <zip>     would this add-on release fit? For update-pins.sh.
+  package.py --compare <official folder> <our folder>     is every official file still the same? For verify-release.sh.
 
 Every official file goes in byte for byte. Left out are larp-launcher.exe and recomplauncher.json, with which another
-program would put larp-more-better's launcher back; bin/SHA256SUMS.txt lists what is really in the package.
+program would put larp-more-better's launcher back. release-manifest.json lists what is really in the package: the
+launcher copies by that list when it moves an installation, and Update compares with it.
 """
 import argparse
 import hashlib
@@ -20,12 +22,15 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 LAUNCHER = "Amer-LARP.exe"
 ZIP = "Amer-LARP-win64.zip"
+MANIFEST = "release-manifest.json"
 SAFE = re.compile(r"[A-Za-z0-9_.() -]+")
 NEEDED = {
     "rpc": {"gta6_rpc.exe", "config.json", "LICENSE"},
     "kerosene": {"mods/Kerosene.asi", "mods/ViceHook.dll", "licenses/Kerosene-LICENSE.txt"},
     "truekeys": {"truekeys.exe", "truekeys.dll", "LICENSE.txt"},
 }
+# Of the official files, what is left out or written anew here.
+OWN = {"larp-launcher.exe", "recomplauncher.json", "README.txt", MANIFEST, "bin/SHA256SUMS.txt"}
 PLACE = {"rpc": "rpc", "kerosene": "addons/kerosene", "truekeys": "addons/truekeys"}
 
 
@@ -52,7 +57,20 @@ def add(name, archive, to):
     return len(files)
 
 
+def starters(official):
+    """Start scripts that name the old launcher, which would find nothing."""
+    return {p.relative_to(official).as_posix() for p in official.rglob("*") if p.suffix.lower() in {".cmd", ".bat", ".ps1"} and "larp-launcher.exe" in p.read_text("utf-8", "replace")}
+
+
+def changed(official, ours):
+    names = {p.relative_to(official).as_posix() for p in official.rglob("*") if p.is_file()} - OWN - starters(official)
+    return sorted(n for n in names if not (ours / n).is_file() or sha(official / n) != sha(ours / n)), len(names)
+
+
 def main():
+    if sys.argv[1:2] == ["--compare"]:
+        bad, count = changed(Path(sys.argv[2]), Path(sys.argv[3]))
+        sys.exit(f"not larp-more-better's own: {bad[:5]}" if bad or not count else None)
     if sys.argv[1:2] == ["--check"]:
         with tempfile.TemporaryDirectory() as folder:
             print(f"{add(sys.argv[2], Path(sys.argv[3]), Path(folder))} files")
@@ -66,21 +84,17 @@ def main():
     official, stage = args.work / "official", args.work / "stage"
     shutil.rmtree(stage, ignore_errors=True)
     shutil.copytree(official, stage)
-    own = {p.relative_to(official).as_posix(): sha(p) for p in official.rglob("*") if p.is_file()}
-    if "larp-launcher.exe" not in own or "bin/larp.exe" not in own:
-        sys.exit("error: the official package has another layout: no larp-launcher.exe or bin/larp.exe")
+    if missing := [n for n in ("larp-launcher.exe", MANIFEST, "tools/larp-convert.exe") if not (official / n).is_file()]:
+        sys.exit(f"error: the official package has another layout: no {', '.join(missing)}")
 
     (stage / "larp-launcher.exe").unlink()
     (stage / "recomplauncher.json").unlink(missing_ok=True)
     shutil.copy2(args.launcher, stage / LAUNCHER)
-    # A start script that names the old launcher would find nothing.
-    named = [n for n in own if n.lower().endswith((".cmd", ".bat", ".ps1")) and "larp-launcher.exe" in (official / n).read_text("utf-8", "replace")]
-    for name in named:
+    for name in starters(official):
         path = stage / name
         path.write_bytes(path.read_bytes().replace(b"larp-launcher.exe", LAUNCHER.encode()))
     (stage / "README.txt").rename(stage / "README-larp-more-better.txt") if (stage / "README.txt").is_file() else None
     shutil.copy2(ROOT / "README.md", stage / "README.md")
-    shutil.copy2(ROOT / "LICENSE", stage / "LICENSE")
     for name, place in PLACE.items():
         print(f"{name}: {add(name, args.work / 'dl' / f'{name}.zip', stage / place)} files in {place}/")
     pin = ROOT / "addons/vi-emotes/pin.json"
@@ -89,19 +103,19 @@ def main():
     (stage / "addons/vi-emotes").mkdir(parents=True)
     shutil.copy2(pin, stage / "addons/vi-emotes/pin.json")
 
-    sums = stage / "bin/SHA256SUMS.txt"
-    files = sorted(p for p in stage.rglob("*") if p.is_file() and p != sums)
-    sums.write_text("".join(f"{sha(p)}  {p.relative_to(stage).as_posix()}\n" for p in files), encoding="utf-8", newline="\n")
+    manifest = stage / MANIFEST
+    files = sorted(p for p in stage.rglob("*") if p.is_file() and p != manifest)
+    data = json.loads(manifest.read_text(encoding="utf-8-sig"))
+    data["files"] = {p.relative_to(stage).as_posix(): {"sha256": sha(p), "size": p.stat().st_size} for p in files}
+    manifest.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8", newline="\n")
     # What was official still is.
-    changed = {*named, "bin/SHA256SUMS.txt", "larp-launcher.exe", "recomplauncher.json", "README.txt"}
-    for name, digest in own.items():
-        if name not in changed and sha(stage / name) != digest:
-            sys.exit(f"error: {name} is not larp-more-better's own file any more")
+    if bad := changed(official, stage)[0]:
+        sys.exit(f"error: not larp-more-better's own files any more: {bad[:5]}")
 
     args.out.mkdir(parents=True, exist_ok=True)
     target, names = args.out / ZIP, []
     with zipfile.ZipFile(target, "w", zipfile.ZIP_DEFLATED, compresslevel=6) as zipped:
-        for path in [*files, sums]:
+        for path in [*files, manifest]:
             name = path.relative_to(stage).as_posix()
             if any(not SAFE.fullmatch(p) for p in name.split("/")):
                 sys.exit(f"error: unexpected package name {name}")
@@ -121,16 +135,18 @@ def main():
 
 def notes(info, build):
     """Amer's few lines, then larp-more-better's own notes as they are, with its download advice left to it."""
-    tag, page = info["tag"], f"https://git.gtahub.st/larp-more-better/larp-more-better/releases/tag/{info['tag']}"
+    tag, page = info["tag"], f"{info['host']}/larp-more-better/larp-more-better/releases/tag/{info['tag']}"
     body = info["notes"].strip()
     if len(body) > 90_000:
         body = body[:90_000].rsplit("\n", 1)[0] + f"\n\n[Read the rest]({page})"
-    return f"""**Amer LARP {tag}**: [larp-more-better {tag}]({page}) with Amer's launcher. The runner, `larp.exe`, is larp-more-better's official file.
+    return f"""**Amer LARP {tag}**: [larp-more-better {tag}]({page}) with Amer's launcher. Everything that makes and runs the game is larp-more-better's official file.
 
 | Download | |
 | --- | --- |
 | **Amer-LARP-Setup.exe** | Installs for your Windows user, no administrator needed |
 | **Amer-LARP-win64.zip** | Unpack anywhere and start `{LAUNCHER}` |
+
+**The first start takes a while.** From v0.9 on, larp-more-better makes the game's files on your PC, from the title files you own. Put Amer LARP on a drive with about 65 GB free, then follow **Native Setup** in the launcher. You can pause it.
 
 Already have Amer LARP? Use **Check for updates** in the launcher. Saves from Amer on VODKA, larp or larp-more-better: open **Saves**; they are found there or with **Pick folder**.
 

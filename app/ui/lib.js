@@ -94,19 +94,19 @@ export const today = () => {
   return [now.getFullYear(), now.getMonth() + 1, now.getDate()].map(n => String(n).padStart(2, '0')).join('-')
 }
 
-/** Asks before something that cannot simply be taken back. */
-export function confirm(heading, body, action) {
+/** Asks before something that cannot simply be taken back. True for `action`, false for the other button, null when it is only closed. */
+export function confirm(heading, body, action, other = 'Cancel') {
   const dialog = document.createElement('dialog')
   dialog.className = 'save-confirm'
   dialog.setAttribute('aria-labelledby', 'confirm-heading')
   dialog.innerHTML = `<h2 id="confirm-heading">${esc(heading)}</h2><div>${body}</div>
     <form method="dialog" class="version-actions">
-      <button class="btn sm" value="cancel" autofocus>Cancel</button>
+      <button class="btn sm" value="cancel" autofocus>${esc(other)}</button>
       <button class="btn sm primary" value="yes">${esc(action)}</button>
     </form>`
   document.body.append(dialog)
   return new Promise(resolve => {
-    dialog.addEventListener('close', () => { dialog.remove(); resolve(dialog.returnValue === 'yes') }, { once: true })
+    dialog.addEventListener('close', () => { dialog.remove(); resolve({ yes: true, cancel: false }[dialog.returnValue] ?? null) }, { once: true })
     dialog.showModal()
   })
 }

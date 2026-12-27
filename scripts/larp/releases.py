@@ -6,7 +6,8 @@
 
 `plan` prints the releases to build as JSON for the workflow. `fetch` puts the source in <folder>/source, the official
 package in <folder>/official and the pinned add-ons in <folder>/dl, each checked against its published SHA-256.
-Nothing here sends a token anywhere: larp-more-better's own server comes first, its GitHub mirror second.
+larp-more-better publishes in two places, its own server and GitHub, and not always at the same time. Both are read, and
+a release counts when it is complete in one of them. Nothing here sends a token anywhere.
 """
 import argparse
 import datetime
@@ -24,7 +25,7 @@ from pathlib import Path
 
 REPO = os.environ.get("LMB_REPO", "larp-more-better/larp-more-better")
 HOSTS = [os.environ.get("LMB_HOST", "https://git.gtahub.st"), "https://github.com"]
-FIRST = "v0.8.1"  # Amer LARP starts here.
+FIRST = "v0.9.0"  # The launcher in app/ needs this version. Amer LARP v0.8.1 stays published as it is.
 ROOT = Path(__file__).resolve().parents[2]
 TAG = re.compile(r"v\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?")
 
@@ -52,6 +53,48 @@ def api(host, path):
     return json.loads(get(f"{base}/{REPO}/{path}"))
 
 
+def without_api(host, tag):
+    """A release as the API gives it, from its own list of files: GitHub turns away the API of busy build machines."""
+    base = f"{host}/{REPO}/releases/download/{tag}"
+    for sums in ("SHA256SUMS.txt", f"LarpMoreBetter-{tag[1:]}.SHA256SUMS.txt"):
+        try:
+            names = [*listed(get(f"{base}/{sums}").decode("utf-8-sig")), sums]
+        except OSError as error:
+            if getattr(error, "code", None) != 404:
+                raise
+            continue
+        notes = next((n for n in names if n.upper().startswith("RELEASE_NOTES")), None)
+        return {"tag_name": tag, "name": tag, "draft": False, "prerelease": "-" in tag, "published_at": "1970-01-01T00:00:00Z",
+                "body": get(f"{base}/{notes}").decode("utf-8-sig") if notes else "",
+                "assets": [{"name": n, "browser_download_url": f"{base}/{n}"} for n in names]}
+    raise ValueError(f"{tag} has no files")
+
+
+def read_release(host, tag):
+    try:
+        return api(host, f"releases/tags/{tag}")
+    except (OSError, ValueError):
+        return without_api(host, tag)
+
+
+def read_releases(host):
+    try:
+        return [r for page in (1, 2) for r in api(host, f"releases?limit=50&per_page=50&page={page}")]
+    except (OSError, ValueError):
+        lines = subprocess.run(["git", "ls-remote", "--tags", "--refs", f"{host}/{REPO}.git"], capture_output=True, text=True, timeout=120)
+        tags = [line.rsplit("/", 1)[-1] for line in lines.stdout.splitlines()]
+        if lines.returncode or not tags:
+            raise
+        found = []
+        for tag in tags:
+            if TAG.fullmatch(tag) and number(tag) >= number(FIRST):
+                try:
+                    found.append(without_api(host, tag))
+                except ValueError:
+                    pass  # tagged, not released yet
+        return found
+
+
 def anywhere(what, read):
     problems = []
     for host in HOSTS:
@@ -62,6 +105,31 @@ def anywhere(what, read):
     sys.exit(f"error: {what} could not be read. " + " | ".join(problems))
 
 
+def everywhere():
+    """The releases of both places, each tag once: from the first place that has its whole package."""
+    found, problems = {}, []
+    for host in HOSTS:
+        try:
+            for release in read_releases(host):
+                have = found.get(release["tag_name"])
+                if have is None or (not package_parts(have)[0] and package_parts(release)[0]):
+                    found[release["tag_name"]] = release
+        except (OSError, ValueError, KeyError) as error:
+            problems.append(f"{host}: {error}")
+    if not found:
+        sys.exit("error: larp-more-better's releases could not be read. " + " | ".join(problems))
+    for problem in problems:
+        print(f"warning: only the other place was read. {problem}", file=sys.stderr)
+    return list(found.values())
+
+
+def typed(tag):
+    """What the maintainer typed: v0.9.0, 0.9.0, larp-v0.9.0 or a whole title such as "Larp More Better v0.9.0 — Moonshot"."""
+    tag = tag.strip()
+    match = re.search(r"(?<![\w.])(?:larp-)?v?(\d+\.\d+\.\d+(?:-[0-9A-Za-z][0-9A-Za-z.-]*)?)(?![\w.])", tag)
+    return f"v{match[1]}" if match else tag
+
+
 def number(tag):
     return tuple(int(n) for n in tag[1:].split("-")[0].split("."))
 
@@ -70,7 +138,8 @@ def package_parts(release):
     """The full package: one ZIP, or its numbered parts in order. Never the "dropin" one, which is an upgrade only."""
     version = re.escape(release["tag_name"][1:])
     names = {a["name"]: a["browser_download_url"] for a in release["assets"]}
-    whole = [n for n in names if re.fullmatch(rf"LarpMoreBetter-v?{version}\.zip", n, re.I)]
+    # The version can be followed by the release's name: LarpMoreBetter-0.9.0-Moonshot.zip.
+    whole = [n for n in names if re.fullmatch(rf"LarpMoreBetter-v?{version}(-[A-Za-z]+)?\.zip", n, re.I) and "dropin" not in n.lower()]
     parts = sorted(n for n in names if re.fullmatch(rf"LarpMoreBetter-v?{version}\.zip\.\d{{3}}", n, re.I))
     if parts != [n for i, n in enumerate(parts, 1) if n.endswith(f".{i:03}")]:
         parts = []
@@ -91,12 +160,15 @@ def choose(releases, tag, rebuild, published):
         sys.exit("error: 'rebuild' replaces a published release, so name that one release in 'tag'")
     if tag:
         if not any(r["tag_name"] == tag for r in done):
-            sys.exit(f"error: larp-more-better has no finished release called '{tag}'. Tags look like v0.8.1")
+            sys.exit(f"error: larp-more-better has no finished release called '{tag}'. Tags look like v0.9.1")
+        if number(tag) < number(FIRST):
+            sys.exit(f"error: {tag} cannot be built any more: the launcher needs larp-more-better {FIRST} or newer")
         targets = [tag]
     else:
         targets = [r["tag_name"] for r in stable if number(r["tag_name"]) >= number(FIRST)]
         # A hotfix or a preview, while it is newer than the newest stable release.
         early = sorted((r for r in done if r not in stable and when(r) > when(newest)), key=when)
+        early = [r for r in early if number(r["tag_name"]) >= number(newest["tag_name"])]
         targets += [r["tag_name"] for r in early[-1:]]
     build = [t for t in targets if rebuild or f"larp-{t}" not in published]
     return build, newest["tag_name"]
@@ -104,8 +176,7 @@ def choose(releases, tag, rebuild, published):
 
 def plan(args):
     published = Path(args.published).read_text().split()
-    _, releases = anywhere("larp-more-better's releases", lambda host: [r for page in (1, 2) for r in api(host, f"releases?limit=50&per_page=50&page={page}")])
-    build, newest = choose(releases, args.tag, args.rebuild, published)
+    build, newest = choose(everywhere(), typed(args.tag), args.rebuild, published)
     out = {"newest": newest, "matrix": [{"tag": t, "pre": "-" in t, "latest": t == newest} for t in build]}
     print(json.dumps(out))
 
@@ -123,7 +194,7 @@ def listed(text):
 
 
 def official(host, tag, work):
-    release = api(host, f"releases/tags/{tag}")
+    release = read_release(host, tag)
     parts, sums_url = package_parts(release)
     if not parts:
         raise ValueError(f"{tag} has no complete package")
@@ -160,6 +231,16 @@ def unpack(archive, to):
                 shutil.copyfileobj(source, file, 1 << 20)
 
 
+def contents(package):
+    """What a package says it holds: {file: SHA-256} and its version."""
+    manifest = package / "release-manifest.json"
+    if manifest.is_file():
+        data = json.loads(manifest.read_text(encoding="utf-8-sig"))
+        return {name: file["sha256"] for name, file in data["files"].items()}, data["version"]
+    # Up to v0.8.1, for verify-release.sh.
+    return listed((package / "bin/SHA256SUMS.txt").read_text(encoding="utf-8-sig")), json.loads((package / "bin/version.json").read_text())["version"]
+
+
 def fetch(args):
     tag, work = args.tag, args.work.resolve()
     if not TAG.fullmatch(tag):
@@ -171,12 +252,12 @@ def fetch(args):
     unpack(work / "dl/larp.zip", work / "official")
     (work / "dl/larp.zip").unlink()
     package = work / "official"
-    sums = listed((package / "bin/SHA256SUMS.txt").read_text(encoding="utf-8-sig"))
-    wrong = [n for n, h in sums.items() if not (package / n).is_file() or sha(package / n) != h]
-    if wrong or "bin/larp.exe" not in sums:
+    sums, version = contents(package)
+    wrong = [n for n, h in sums.items() if not (package / n).is_file() or sha(package / n) != h.lower()]
+    if wrong:
         sys.exit(f"error: the package does not match its own list: {wrong[:5]}")
-    if json.loads((package / "bin/version.json").read_text())["version"].lstrip("v") != tag[1:]:
-        sys.exit(f"error: the package is not {tag}")
+    if version.lstrip("v") != tag[1:]:
+        sys.exit(f"error: the package is not {tag} but {version}")
 
     def clone(host):
         shutil.rmtree(work / "source", ignore_errors=True)

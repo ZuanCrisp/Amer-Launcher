@@ -131,3 +131,10 @@ h2.lm-label, h3.lm-label { font:700 14px/1.4 var(--font-sans); }
 .lm-trophy .lm-trophy-icon svg { width:28px; height:28px; } .lm-award .lm-trophy-icon svg { width:22px; height:22px; }
 .lm-wide .lm-preset { padding-inline:15px 12px; } .lm-wide .lm-preset b { font-size:17px; white-space:nowrap; }
 .lm-card.lm-wide + .lm-line { margin-top:14px; } .lm-card > .btn { margin-top:12px; } .lm-card .segmented + p { margin-top:10px; }
+/* Native Setup. */
+.lm-line small { display:block; font-size:12.5px; color:var(--fg-muted); } .lm-line small.path { color:var(--fg-subtle); } .lm-folder:first-child { border-top:0; } .lm-folder.bad small:last-child { color:var(--warn); } .lm-folder > span { min-width:0; } .lm-folder .btn { flex:none; min-width:120px; }
+.lm-stages { list-style:none; margin:18px 0 0; padding:0; } .lm-stage { display:grid; grid-template-columns:34px minmax(0,1fr) auto; gap:14px; align-items:center; padding:14px 4px; border-bottom:1px solid var(--border); }
+.lm-stage > i { display:grid; place-items:center; width:32px; height:32px; border-radius:50%; font:750 14px/1 var(--font-sans); color:var(--fg-muted); background:var(--surface); } .lm-stage > i svg { width:16px; height:16px; }
+.lm-stage b { font-size:15px; } .lm-stage small { display:block; color:var(--fg-muted); font-size:13px; overflow-wrap:anywhere; } .lm-stage em { font-style:normal; font-size:13px; font-weight:650; color:var(--fg-muted); } .lm-stage .lm-progress { margin-top:8px; }
+.lm-stage.running > i { color:var(--accent-fg); background:var(--accent); } .lm-stage.done > i { color:var(--ok); background:color-mix(in srgb,var(--ok) 17%,transparent); } .lm-stage.paused > i { color:var(--warn); background:color-mix(in srgb,var(--warn) 17%,transparent); } .lm-stage.failed > i { color:var(--danger); background:color-mix(in srgb,var(--danger) 17%,transparent); }
+.btn.lm-go { min-height:44px; font-size:15px; } .lm-side .lm-line small { white-space:normal; } .lm-task .btn { flex:none; }

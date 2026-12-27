@@ -85,6 +85,13 @@ function mfg(state) {
     ${installed.length ? button('Remove', `data-do="mfgRemove"${off}`) : button(esc(download), `data-do="mfgDownload"${off}`, 'primary')}${button('Choose a file…', `data-do="mfgInstall"${off}`)}</div></div>`
 }
 
+function sm86(state) {
+  if (!state.sm86) return ''
+  const { installed, enabled } = state.sm86, off = enabled ? '' : ' disabled'
+  return `<div class="lm-guard tip"><div><b>SM86 frame generation</b><span>${installed ? 'Installed. Turn it on below, under its own settings.' : 'Frame generation for RTX 20 and 30 cards. It is downloaded from its own project.'}</span></div><div class="lm-row">
+    ${installed ? button('Remove', `data-do="sm86Remove"${off}`) : button('Download', `data-do="sm86Download"${off}`, 'primary')}${button('Choose a file…', `data-do="sm86Install"${off}`)}</div></div>`
+}
+
 function sideCards(page, state) {
   if (page === 'experimental' && state.largePages) {
     const { state: on, text } = state.largePages
@@ -111,7 +118,7 @@ export function settingsPage(page, title, catalogue, state, view) {
       parts.push(group(name, list, state))
     }
     parts.push(group(REST[page] ?? 'More', rows.filter(row => !used.has(row)), state))
-    if (page === 'graphics') parts.unshift(mfg(state))
+    if (page === 'graphics') parts.unshift(mfg(state), sm86(state))
     if (page === 'experimental') {
       const raw = all.filter(row => row.page === 'raw')
       parts.push(`<div class="lm-raw"><div><b>Raw Engine Tweaks</b><span>${raw.length} engine values for testing. Leave them alone unless you know what one does.</span></div>${button(view.raw ? 'Hide' : 'Show', `data-cmd="raw" aria-expanded="${view.raw}"`)}</div>`)
