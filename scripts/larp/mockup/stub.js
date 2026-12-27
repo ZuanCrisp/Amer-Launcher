@@ -1,16 +1,25 @@
 // Stands in for the launcher, so the window opens in a normal browser with data from a real run
 // (AMER_DUMP in app/src-tauri/src/gui/amer.rs). Buttons that change data only change what is shown.
 (() => {
-  const { catalogue, state } = window.DUMP
+  const { catalogue, state, native } = window.DUMP
+  const GB = 'D:\\Games\\'
+  // Native Setup half way, as a player sees it.
+  window.NATIVE = {
+    ...native, phase: 'running', running: true, ready: false, source: GB + 'GTA VI', sourceReady: true, install: GB + 'Amer LARP', space: '212 GB free', spaceOk: true, disk: 'NTFS', insideSource: false,
+    sourceText: 'Title files found', now: 'Texture pack 74 of 182', elapsed: '18 min', packs: [74, 182], packsText: '74 of 182 texture packs ready', error: null, blocked: null,
+    stages: native.stages.map((s, i) => ({ ...s, ...[{ state: 'done', badge: 'Done' }, { state: 'done', badge: 'Done' }, { state: 'running', badge: '41%', fraction: 0.41 }, { state: 'waiting', badge: 'Waiting' }][i] })),
+    checks: [['Graphics card', 'NVIDIA GeForce RTX 5060'], ['Windows', 'Windows 11'], ['DirectStorage', 'Ready'], ['Free space', '212 GB on D:']].map(([title, text]) => ({ title, text, level: 'ready' })),
+    action: { do: 'nativeCancel', label: 'Pause' }, canLeave: false,
+  }
   const on = {}
   const items = state.achievements.items
   // A player who has started: the dump comes from an empty installation.
   items.slice(0, 7).forEach(item => Object.assign(item, { unlocked: true, percent: 100, status: 'Unlocked · 23 Dec 2026' }))
   Object.assign(state.achievements, { unlocked: 7, score: 80, percent: 12 })
-  Object.assign(state, { page: 'home', live: true, writable: true, version: 'v0.8.1', game: 'D:\\Games\\GTA VI', titles: ['D:\\Games\\GTA VI', 'E:\\XboxGames\\GTA VI\\Content'], toast: null, banners: [] })
+  Object.assign(state, { page: 'home', live: true, writable: true, version: 'v0.9.1', native: null, game: 'D:\\Games\\GTA VI', titles: ['D:\\Games\\GTA VI', 'E:\\XboxGames\\GTA VI\\Content'], toast: null, banners: [] })
   state.home.presets.forEach(p => { p.selected = p.name === 'PS5 Pro' })
   state.home.preset = 'PS5 Pro'
-  state.updates = { status: 'Up to date (v0.8.1)', checking: false, update: null, rollback: null }
+  state.updates = { status: 'Up to date (v0.9.1)', checking: false, update: null, rollback: null }
   Object.assign(state.tools, { heap: 'Raise to 2048 MB · now 512 MB', steam: 'Shortcut with artwork', lastReport: null })
   Object.assign(state.shader, { dir: 'C:\\Users\\Player\\AppData\\Local\\larp-more-better\\cache-v080-a', size: '6.4 GB', old: null })
   state.mods.vise = { state: 'active', version: '0.9.9', newer: null, menu: true, rollback: null }

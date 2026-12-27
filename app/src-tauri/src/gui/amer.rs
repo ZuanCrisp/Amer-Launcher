@@ -3,13 +3,15 @@
 //! `gui.rs` and the files beside it are larp-more-better's own, copied unchanged by scripts/larp/prepare.py,
 //! which adds `mod amer;` to gui.rs. As a child of that module this file can read its private state, and it
 //! runs the same code for each button (`activate`). It holds no launcher logic of its own.
+use super::native_setup_view::*;
 use super::*;
 use larp_launcher::mods::ViseStatus;
 use serde_json::{Value, json};
 
 /// The pages Amer's window shows, by the name it uses.
-const NAMES: [(&str, Page); 14] = [
+const NAMES: [(&str, Page); 15] = [
     ("home", Page::Home),
+    ("native", Page::NativeSetup),
     ("graphics", Page::Graphics),
     ("display", Page::Display),
     ("controls", Page::Controls),
@@ -45,13 +47,24 @@ const IDS: &[(&str, u32)] = &[
     ("heap", HEAP),
     ("logs", LOGS),
     ("lmbFile", LMB_FILE),
-    ("overrides", OVERRIDES),
+    ("bugReports", BUG_REPORTS),
     ("shaders", SHADERS),
     ("history", HISTORY),
     ("achievements", HOME_ACHIEVEMENTS_PILL),
-    ("beer", BEER_RR),
-    ("dlcUltimate", HOME_DLC_ULTIMATE),
-    ("dlcViceCity", HOME_DLC_VICE_CITY),
+    ("nativeOpen", OPEN_NATIVE_SETUP),
+    ("nativeSource", NATIVE_SETUP_BROWSE_SOURCE),
+    ("nativeInstall", NATIVE_SETUP_BROWSE_INSTALL),
+    ("nativeMove", NATIVE_SETUP_MOVE_INSTALL),
+    ("nativeStart", NATIVE_SETUP_START),
+    ("nativeResume", NATIVE_SETUP_RESUME),
+    ("nativeBake", NATIVE_SETUP_BAKE),
+    ("nativeRetry", NATIVE_SETUP_RETRY),
+    ("nativeCancel", NATIVE_SETUP_CANCEL),
+    ("nativePlay", NATIVE_SETUP_PLAY),
+    ("nativeShaders", NATIVE_SETUP_SHADER_MODE),
+    ("nativeCopyError", NATIVE_SETUP_COPY_ERROR),
+    ("useSmart", USE_SMART),
+    ("keepFull", KEEP_FULL),
     ("preset", PRESET),
     ("template", TEMPLATE),
     ("title", TITLE),
@@ -64,6 +77,7 @@ const IDS: &[(&str, u32)] = &[
     ("updateOpen", UPDATE_OPEN),
     ("updateSkip", UPDATE_SKIP),
     ("updateRollback", UPDATE_ROLLBACK),
+    ("updateCancel", UPDATE_CANCEL),
     ("cachePick", CACHE_PICK),
     ("cachePortable", CACHE_PORTABLE),
     ("cacheReset", CACHE_RESET),
@@ -89,6 +103,9 @@ const IDS: &[(&str, u32)] = &[
     ("mfgDownload", MFG_DOWNLOAD),
     ("mfgInstall", MFG_INSTALL),
     ("mfgRemove", MFG_REMOVE),
+    ("sm86Download", SM86_DOWNLOAD),
+    ("sm86Install", SM86_INSTALL),
+    ("sm86Remove", SM86_REMOVE),
     ("achEnabled", ACH_SET_ENABLED),
     ("achToasts", ACH_SET_TOASTS),
     ("achSound", ACH_SET_SOUND),
@@ -121,7 +138,6 @@ fn button(id: u32, label: impl Into<String>) -> Value {
 pub(crate) fn catalogue() -> Value {
     let rows: Vec<Value> = ROWS
         .iter()
-        .filter(|row| row.listed())
         .map(|row| {
             let (kind, range) = match row.kind {
                 Kind::Toggle => ("toggle", Value::Null),
@@ -143,6 +159,7 @@ pub(crate) fn catalogue() -> Value {
                 "range": range,
                 "default": row.default(),
                 "choices": row.choices(),
+                "advanced": !row.common(),
             })
         })
         .collect();
@@ -198,11 +215,23 @@ pub(crate) fn search(query: &str) -> Vec<&'static str> {
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) enum Picked {
     Game,
+    NativeSource,
+    NativeInstall,
+    Sm86,
     Cache,
     Preset,
     Unlocker,
     Mods,
     Vise,
+}
+
+/// "Balanced RR · 2× FG", from the preset itself.
+fn amer_about(preset: &Preset) -> String {
+    let row = |key: &str| (&ROWS[rows::index(key)], ROWS[rows::index(key)].value(&preset.settings));
+    let ((mode, quality), (fg, frames)) = (row("upscaler_mode"), row("fg_multiplier"));
+    let rr = if row("ray_reconstruction").1 == "on" { " RR" } else { "" };
+    let frames = if frames == "off" { String::new() } else { format!(" · {} FG", fg.label(&frames)) };
+    format!("{}{rr}{frames}", mode.label(&quality))
 }
 
 impl AppState {
@@ -231,10 +260,12 @@ impl AppState {
             "gameRunning": self.game_running,
             "busy": self.amer_busy(),
             "toast": self.amer_toast(),
-            "saveError": self.save_error,
-            "banners": self.banners().iter().map(|b| json!({
+            "confirm": self.amer_confirm(),
+            "smartOffer": self.smart_offer,
+            "native": self.amer_native(),
+            "banners": self.notices().iter().chain(&self.banners()).map(|b| json!({
                 "text": b.text,
-                "alert": b.alert,
+                "alert": b.alert(),
                 "buttons": b.buttons.iter().map(|(id, label)| button(*id, *label)).collect::<Vec<_>>(),
             })).collect::<Vec<_>>(),
             "game": self.game.as_ref().map(|g| g.parent().unwrap_or(g)),
@@ -244,6 +275,7 @@ impl AppState {
             "settings": self.amer_settings(),
             "guards": self.amer_guards(),
             "mfg": self.amer_mfg(),
+            "sm86": self.amer_sm86(),
             "largePages": self.amer_large_pages(),
             "updates": {
                 "status": self.update_status_line(),
@@ -284,21 +316,92 @@ impl AppState {
         let Some(task) = &self.task else { return Value::Null };
         if let Some(progress) = &task.update_progress {
             let progress = progress.lock().map(|p| p.clone()).unwrap_or_default();
-            return json!({ "label": progress.summary(), "fraction": progress.fraction() });
+            let cancel = task.cancel.as_ref().is_some_and(updater::CancelToken::can_cancel) && !task.canceling();
+            let label = if task.canceling() { "Canceling…".into() } else { progress.summary() };
+            return json!({ "label": label, "fraction": progress.fraction(), "cancel": cancel });
         }
         let percent = task.progress.load(Ordering::Relaxed);
         json!({ "label": task.label, "fraction": (percent > 0).then_some(percent.min(100) as f32 / 100.) })
     }
 
     fn amer_toast(&self) -> Value {
-        if self.message.is_empty() || self.now() >= self.until {
+        // A question whether to delete something is asked in a dialog instead.
+        if self.message.is_empty() || self.now() >= self.until || self.confirm.is_some() {
             return Value::Null;
         }
         json!({ "text": self.message, "undo": self.undo.is_some(), "until": (self.until * 1000.) as u64 })
     }
 
+    /// What the launcher asks to confirm, in its own words: "delete Weather.asi".
+    fn amer_confirm(&self) -> Option<String> {
+        self.confirm.as_ref()?;
+        let words = self.message.split(" · ").next().unwrap_or_default();
+        Some(words.split_once(" again to ").map_or(words, |(_, effect)| effect).to_owned())
+    }
+
+    /// Native Setup, where larp-more-better 0.9 makes the game's files on the player's PC.
+    fn amer_native(&self) -> Value {
+        let s = &self.native_setup;
+        if self.native_backend.is_none() {
+            return Value::Null;
+        }
+        let action = match s.primary_action() {
+            Some(SetupUiAction::MoveInstall(_)) => Some(("nativeMove", "Use the suggested folder")),
+            Some(SetupUiAction::Play) => Some(("nativePlay", "Play")),
+            Some(SetupUiAction::BakeTextures) if s.texture_packs_done > 0 => Some(("nativeBake", "Continue texture packs")),
+            Some(SetupUiAction::BakeTextures) => Some(("nativeBake", "Make texture packs")),
+            Some(SetupUiAction::RetrySetup) => Some(("nativeRetry", "Try again")),
+            Some(SetupUiAction::ResumeSetup) => Some(("nativeResume", "Continue")),
+            Some(SetupUiAction::StartSetup) => Some(("nativeStart", "Prepare to play")),
+            Some(SetupUiAction::CancelSetup) => Some(("nativeCancel", if s.baking_textures { "Pause" } else { "Stop" })),
+            _ => None,
+        };
+        let stage = |row: &SetupStageRow| {
+            let (state, fraction) = match &row.status {
+                SetupStageStatus::Pending => ("waiting", None),
+                SetupStageStatus::Resumable { done, total } => ("paused", launching::progress_fraction(*done, *total)),
+                SetupStageStatus::Running { done, total, .. } => ("running", launching::progress_fraction(*done, *total)),
+                SetupStageStatus::Done { .. } | SetupStageStatus::Skipped { .. } => ("done", None),
+                SetupStageStatus::Failed { .. } => ("failed", None),
+            };
+            json!({ "title": s.stage_title(row), "text": s.stage_subtitle(row), "badge": row.status.badge_text(), "state": state, "fraction": fraction })
+        };
+        json!({
+            "phase": format!("{:?}", s.phase()).to_lowercase(),
+            "ready": s.ready_to_play,
+            "running": s.running,
+            "canceling": s.canceling,
+            "source": s.source_dir,
+            "sourceReady": s.source_status.is_ready(),
+            "sourceLabel": s.source_status.pill_label(),
+            "sourceText": s.source_status.detail(),
+            "install": s.install_dir.as_ref().unwrap_or(&self.root),
+            "insideSource": s.install_is_inside_source(),
+            "space": s.free_space_text(),
+            "spaceOk": s.scanning || s.has_sufficient_space(),
+            "disk": s.filesystem_name,
+            "stages": s.stages.iter().map(stage).collect::<Vec<_>>(),
+            "packs": [s.texture_packs_done, s.texture_packs_total],
+            "packsText": s.texture_progress_text(),
+            "shaders": { "mode": s.shader_mode.label(), "about": s.shader_mode.subtitle(),
+                "can": s.shader_baker_available && !s.running && !s.scanning,
+                "baked": s.shader_mode == ShaderSetupMode::LocalBaker },
+            "now": s.current_item,
+            "elapsed": s.elapsed_text(),
+            "error": s.callout_error(),
+            "blocked": (s.phase() == SetupPhase::Blocked).then(|| s.blocked_summary()).flatten(),
+            "checks": s.capabilities.iter().map(|c| json!({
+                "title": c.label,
+                "text": if c.level == CapabilityLevel::Ready { &c.summary } else { &c.remediation },
+                "level": format!("{:?}", c.level).to_lowercase(),
+            })).collect::<Vec<_>>(),
+            "action": action.map(|(name, label)| json!({ "do": name, "label": label })),
+            "canLeave": self.can_leave_native_setup(),
+        })
+    }
+
     fn amer_home(&self) -> Value {
-        let (selected, recommended, rtx) = (self.selected(), self.recommended(), self.beer_rr_offered());
+        let (selected, recommended) = (self.selected(), self.recommended());
         let presets: Vec<Value> = self
             .presets
             .iter()
@@ -308,14 +411,7 @@ impl AppState {
                 json!({
                     "id": TEMPLATE + i as u32,
                     "name": preset_library::display_name(&preset.name),
-                    "about": match preset.name.as_str() {
-                        "ps5_pro" | "high_end_pc" if rtx => "Beer RR · 2× FG",
-                        "ps5_pro" | "high_end_pc" => "Balanced RR · 2× FG",
-                        "series_x" => "Quality · 2× FG",
-                        "series_s" => "Balanced · 2× FG",
-                        _ if built_in => "8 GB VRAM · 2× FG",
-                        _ => "Your preset",
-                    },
+                    "about": if built_in { amer_about(preset) } else { "Your preset".into() },
                     "builtIn": built_in,
                     "selected": selected == Some(i),
                     "recommended": recommended == i,
@@ -326,9 +422,6 @@ impl AppState {
             "preset": self.subtitle(),
             "presets": presets,
             "presetNotice": self.preset_notice,
-            "beer": { "on": beer_rr::is_on(&self.settings), "offered": rtx || self.hw.vendor.is_none(),
-                "label": beer_rr::PILL, "needs": beer_rr::NEEDS_RTX },
-            "dlc": [self.home_dlc_owned(HOME_DLC_ULTIMATE), self.home_dlc_owned(HOME_DLC_VICE_CITY)],
             "inSteam": self.installed,
         })
     }
@@ -369,7 +462,6 @@ impl AppState {
         let rows: serde_json::Map<String, Value> = ROWS
             .iter()
             .enumerate()
-            .filter(|(_, row)| row.listed())
             .map(|(i, row)| {
                 let value = row.value(&self.settings);
                 (row.key.into(), json!([value, self.value_label(i), self.enabled(i), self.row_badge(i)]))
@@ -413,6 +505,13 @@ impl AppState {
             "enabled": self.writable() && !self.busy() })
     }
 
+    fn amer_sm86(&self) -> Value {
+        if !self.sm86_controls_visible() {
+            return Value::Null;
+        }
+        json!({ "installed": sm86_fg::is_installed(&self.root), "enabled": self.ensure_sm86_allowed().is_ok() })
+    }
+
     fn amer_large_pages(&self) -> Value {
         use large_pages::LargePageStatus as Status;
         let (state, text) = match (&self.large_pages, &self.large_pages_note) {
@@ -447,7 +546,6 @@ impl AppState {
             "steamAccounts": self.steam.len(),
             "steamAccount": self.account + 1,
             "closeSteam": self.close_steam,
-            "overrides": self.cfg.overrides.len(),
             "includeSave": self.include_save,
             "customExe": self.cfg.launcher.allow_custom_binary,
             "lastReport": self.last_report,
@@ -455,9 +553,7 @@ impl AppState {
     }
 
     fn amer_shader(&self) -> Value {
-        let clean = self.cleanup.label(false).map(|label| {
-            button(if self.cleanup.armed() { CONFIRM_CLEAN } else { CLEAN }, label)
-        });
+        let clean = self.cleanup.label(false).map(|label| button(CLEAN, label));
         let old = clean.or_else(|| {
             let name = self.old_cache()?.file_name()?.to_string_lossy().into_owned();
             Some(button(OLD_CACHE, format!("Delete old shader cache · {name}")))
@@ -498,7 +594,6 @@ impl AppState {
                 "files": m.file_count,
                 "protected": m.protected,
                 "shadowed": m.shadowed_by.is_some(),
-                "armed": self.mod_delete_armed_for(&m.id),
             })).collect::<Vec<_>>(),
             "filters": ModFilter::ALL.iter().map(|f| f.label()).collect::<Vec<_>>(),
             "conflicts": inv.conflicts.iter().enumerate().map(|(i, c)| json!({
@@ -525,7 +620,6 @@ impl AppState {
         if self.page != Page::Achievements {
             return out;
         }
-        out["armed"] = json!(self.ach_reset_armed());
         out["options"] = json!({
             "toasts": achievements_view::toasts_label(&cfg.toasts),
             "sound": cfg.sound,
@@ -584,8 +678,12 @@ impl AppState {
         if !self.external {
             self.flush()?;
         }
+        self.confirm = None;
         match page {
+            // As larp-more-better leaves Native Setup: not while it works, and back to the source that is ready.
+            Page::Home if self.page == Page::NativeSetup && self.can_leave_native_setup() => self.leave_native_setup(),
             Page::Snapshots => self.activate(HISTORY, 1, None).map(drop),
+            Page::NativeSetup => self.show_native_setup(false),
             // The tabs are free until the first setup is done, as Play leads back to it.
             page => {
                 self.goto(page);
@@ -594,11 +692,18 @@ impl AppState {
         }
     }
 
-    pub(crate) fn amer_activate(&mut self, id: u32, dir: i32) -> Result<Action> {
+    /// `sure`: the player already said yes in a dialog, so the launcher does not ask a second time.
+    pub(crate) fn amer_activate(&mut self, id: u32, dir: i32, sure: bool) -> Result<Action> {
         // A snapshot button counts from the page of snapshots it is on; everything else is as larp-more-better has it.
         self.mode = InputMode::Pointer;
         if (ROW..TITLE).contains(&id) {
             bail!("Unknown button");
+        }
+        if sure && let Some(action) = self.destructive_action(id) {
+            let mut asked = PendingConfirm::new(action);
+            let long_ago = Instant::now().checked_sub(feedback::confirm_dwell() + Duration::from_millis(50));
+            asked.armed = long_ago.unwrap_or(asked.armed);
+            self.confirm = Some(asked);
         }
         if (TEMPLATE..TEMPLATE + self.presets.len() as u32).contains(&id) {
             self.preset((id - TEMPLATE) as usize)?;
@@ -607,8 +712,17 @@ impl AppState {
         self.activate(id, dir, None)
     }
 
+    /// The player closed a question without an answer.
+    pub(crate) fn amer_dismiss(&mut self) {
+        self.confirm = None;
+        self.until = 0.;
+        if self.smart_offer {
+            self.set_smart_offer(false);
+        }
+    }
+
     pub(crate) fn amer_set(&mut self, key: &str, value: &str) -> Result<()> {
-        let i = ROWS.iter().position(|row| row.key == key && row.listed()).context("Unknown setting")?;
+        let i = ROWS.iter().position(|row| row.key == key).context("Unknown setting")?;
         ensure!(self.enabled(i), "This setting cannot be changed now");
         ensure!(ROWS[i].accepts(value), "Enter a valid value for {}", ROWS[i].title);
         self.set_row(i, value)
@@ -618,7 +732,7 @@ impl AppState {
     pub(crate) fn amer_reset(&mut self, keys: &[String]) -> Result<()> {
         let rows: Vec<_> = (0..ROWS.len())
             .filter(|&i| keys.iter().any(|k| k == ROWS[i].key) && self.enabled(i))
-            .filter(|&i| !matches!(ROWS[i].kind, Kind::Preset) && !ROWS[i].grants_addon())
+            .filter(|&i| !matches!(ROWS[i].kind, Kind::Preset))
             .filter(|&i| ROWS[i].accepts(ROWS[i].default()))
             .collect();
         ensure!(!rows.is_empty(), "Nothing to reset");
@@ -648,19 +762,25 @@ impl AppState {
         })
     }
 
-    pub(crate) fn amer_picked(&mut self, what: Picked, paths: Vec<PathBuf>) -> Result<()> {
+    pub(crate) fn amer_picked(&mut self, what: Picked, paths: Vec<PathBuf>) -> Result<Action> {
         if what == Picked::Mods {
-            return self.import_mods(paths);
+            return self.import_mods(paths).map(|()| Action::None);
         }
         let path = paths.into_iter().next().context("Nothing chosen")?;
+        if what == Picked::NativeInstall {
+            return self.choose_native_install(&path);
+        }
         match what {
             Picked::Game => self.choose(path),
+            Picked::NativeSource => self.choose_native_source(path),
+            Picked::Sm86 => self.install_sm86_file(path),
             Picked::Cache => self.choose_cache_dir(path),
             Picked::Preset => self.import_preset_file(path),
             Picked::Unlocker => self.install_mfg_unlocker_file(path),
             Picked::Vise => self.install_vise_zip(path),
-            Picked::Mods => Ok(()),
+            Picked::Mods | Picked::NativeInstall => Ok(()),
         }
+        .map(|()| Action::None)
     }
 
     /// Refused while the game, or an operation that writes files, is running.
@@ -750,12 +870,34 @@ mod tests {
             assert!(!(ROW..TITLE).contains(id), "{name}");
         }
         let (_temp, mut app) = open();
-        for (name, page) in NAMES.iter().filter(|(_, p)| *p != Page::Launching) {
+        for (name, page) in NAMES.iter().filter(|(_, p)| !matches!(p, Page::Launching | Page::NativeSetup)) {
             app.amer_page(name).unwrap();
             assert_eq!(app.page, *page, "{name}");
             assert_eq!(app.amer_state()["page"], *name);
         }
         assert!(app.amer_page("launching").is_err());
+    }
+
+    /// larp-more-better's package from v0.9 on: the game is not made yet.
+    fn open_native() -> (tempfile::TempDir, AppState) {
+        let temp = tempfile::tempdir().unwrap();
+        let root = temp.path().join("app");
+        fs::create_dir_all(root.join("tools")).unwrap();
+        fs::write(root.join("tools/larp-convert.exe"), b"fixture").unwrap();
+        let app = AppState::open(&root, root.join("art"), true).unwrap();
+        (temp, app)
+    }
+
+    #[test]
+    fn amer_shows_native_setup_until_the_game_is_made() {
+        let (_temp, mut app) = open_native();
+        app.amer_page("native").unwrap();
+        let state = app.amer_state();
+        assert_eq!(state["page"], "native");
+        assert_eq!(state["native"]["ready"], false);
+        assert_eq!(state["native"]["stages"].as_array().map(Vec::len), Some(4));
+        let (_temp, app) = open();
+        assert!(app.amer_state()["native"].is_null(), "a v0.8 installation has no Native Setup");
     }
 
     #[test]
@@ -778,7 +920,7 @@ mod tests {
         let state = app.amer_state();
         let presets = state["home"]["presets"].as_array().unwrap();
         assert!(presets.len() >= 5);
-        app.amer_activate(presets[2]["id"].as_u64().unwrap() as u32, 1).unwrap();
+        app.amer_activate(presets[2]["id"].as_u64().unwrap() as u32, 1, false).unwrap();
         assert_eq!(app.amer_state()["home"]["presets"][2]["selected"], true);
         let before = app.amer_state()["settings"].clone();
         app.amer_set("vignette", "off").unwrap();
@@ -825,7 +967,9 @@ mod tests {
         app.recheck();
         app.snapshots = store::list_snapshots(&app.root).unwrap();
         app.goto(Page::Achievements);
-        let dump = json!({ "catalogue": app.amer_catalogue(), "state": app.amer_state() });
+        let (_native, mut native) = open_native();
+        native.native_setup.scanning = false;
+        let dump = json!({ "catalogue": app.amer_catalogue(), "state": app.amer_state(), "native": native.amer_native() });
         fs::write(out, dump.to_string()).unwrap();
     }
 }

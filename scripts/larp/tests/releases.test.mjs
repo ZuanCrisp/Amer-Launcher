@@ -25,6 +25,27 @@ test('takes a newer hotfix, never an older one or a half-uploaded release', () =
   assert.deepEqual(choose([...list, release('v0.8.2', 24, false, ['zip.001', 'zip.003', 'SHA256SUMS.txt'])])[0], ['v0.8.1'])
   assert.deepEqual(choose([...list, release('v0.8.2', 24, false, ['zip'])])[0], ['v0.8.1'])
 })
+const run = (code, input) => JSON.parse(execFileSync(python, ['-c', `import sys,json;sys.path.insert(0,sys.argv[1]);import releases as r;a=json.loads(sys.stdin.read());${code}`, folder],
+  { input: JSON.stringify(input), encoding: 'utf8', stdio: ['pipe', 'pipe', 'ignore'] }))
+test('reads both places: a release that only one of them has, or has whole, counts', () => {
+  const both = (own, github) => run(`
+def read(host):
+    found = a[0 if 'gtahub' in host else 1]
+    if found is None: raise OSError('down')
+    return found
+r.read_releases = read
+print(json.dumps(r.choose(r.everywhere(), '', False, ['larp-v0.8.1'])))`, [own, github])
+  const named = release('v0.9.0', 26, false, ['x'])
+  named.assets = ['LarpMoreBetter-0.9.0-Moonshot.zip', 'SHA256SUMS.txt'].map(name => ({ name, browser_download_url: 'https://x/' + name }))
+  assert.deepEqual(both([...list, named], [named, release('v0.9.1', 27, false, ['zip', 'SHA256SUMS.txt'])]), [['v0.9.0', 'v0.9.1'], 'v0.9.1'])
+  assert.deepEqual(both([...list, release('v0.9.0', 26, false, ['zip'])], [named])[0], ['v0.9.0'], 'half there, whole on GitHub')
+  assert.deepEqual(both(null, [named])[0], ['v0.9.0'])
+  assert.throws(() => both(null, null))
+})
+test('takes a tag the way people type it', () => {
+  const typed = ['v0.9.0 — Moonshot', 'Larp More Better v0.9.1', '0.9.1', ' larp-v0.8.1 ', 'v0.8.1-hotfix1', 'abc', '']
+  assert.deepEqual(run('print(json.dumps([r.typed(x) for x in a]))', typed), ['v0.9.0', 'v0.9.1', 'v0.9.1', 'v0.8.1', 'v0.8.1-hotfix1', 'abc', ''])
+})
 test('rebuilds only the one release that is named', () => {
   assert.deepEqual(choose(list, { tag: 'v0.8.1', rebuild: true, published: ['larp-v0.8.1'] })[0], ['v0.8.1'])
   assert.throws(() => choose(list, { rebuild: true }))

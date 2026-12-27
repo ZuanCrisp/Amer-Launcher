@@ -35,6 +35,9 @@ const server = http.createServer((req, res) => {
   await page.evaluate(() => window.PUSH({ page: 'launching', launch: { phase: 'Preparing shaders', fraction: 0.42, message: '1,204 of 2,861 pipelines' } })); await shot('launching')
   await page.evaluate(() => window.PUSH({ launch: null, page: 'setup1' })); await shot('setup1')
   await page.evaluate(() => window.PUSH({ page: 'setup2' })); await shot('setup2')
+  await page.evaluate(() => window.PUSH({ page: 'native', native: window.NATIVE })); await shot('native')
+  await page.evaluate(() => window.PUSH({ native: { ...window.NATIVE, phase: 'fresh', running: false, stages: window.DUMP.native.stages, action: { do: 'nativeStart', label: 'Prepare to play' }, packsText: 'Nothing made yet' } })); await shot('native-start')
+  await page.evaluate(() => window.PUSH({ page: 'home', smartOffer: true, native: null })); await page.waitForSelector('dialog[open]'); await shot('smart')
   await browser.close(); server.close()
   console.log(errors.length ? 'PROBLEMS\n' + [...new Set(errors)].join('\n') : 'no page errors')
   process.exitCode = errors.length ? 1 : 0
