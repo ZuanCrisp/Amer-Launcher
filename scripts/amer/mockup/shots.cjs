@@ -102,7 +102,9 @@ function fakeBackend(boot) {
   await page.locator('#tab-Settings').click()
   await shot('settings-graphics')
   for (const tab of ['Display', 'Controls', 'Game', 'Launcher', 'Advanced']) {
-    await page.getByText(tab, { exact: true }).first().click()
+    await page.getByRole('tab', { name: tab, exact: true }).click()
+    await page.waitForTimeout(400)
+    await page.locator('#tab-Settings').click() // to the top of the settings: all pages are one long page
     await shot('settings-' + tab.toLowerCase())
   }
   for (const tab of ['Saves', 'Mods', 'System']) {
