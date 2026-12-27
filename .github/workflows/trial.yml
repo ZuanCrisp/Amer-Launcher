@@ -1,14 +1,13 @@
 name: Trial
 
-# Only on dev: builds and starts everything on Windows and publishes nothing.
+# Only on dev: builds and starts everything and publishes nothing.
 on:
   push:
     branches: [dev]
 
-# Where larp-more-better lives, besides GitHub. If it moves, this is the only place in the workflow to change.
 env:
-  LMB_HOST: https://git.gtahub.st
-  LMB_REPO: larp-more-better/larp-more-better
+  VODKA_HOST: https://git.gtahub.st
+  VODKA_REPO: ClemEsBot1/vodka-continued
 
 permissions:
   contents: read
@@ -21,13 +20,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include: [{ tag: v0.9.0 }, { tag: v0.9.1 }]
+        include: [{ tag: v1.1.2 }]
     defaults:
       run:
-        shell: bash
-    env:
-      TAG: ${{ matrix.tag }}
-      CARGO_TARGET_DIR: ${{ github.workspace }}/target
+        shell: pwsh
     steps:
       - name: Keep line endings as committed
         run: git config --global core.autocrlf false
@@ -41,19 +37,199 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: larp-more-better's source and official package, add-ons
-        run: python -I amer/scripts/larp/releases.py fetch --tag "$TAG" --work work
-
-      - name: Put Amer's launcher into the source
+      - name: VODKA source and official package, add-ons
         run: |
-          python -I amer/scripts/larp/prepare.py --source work/source --version "$TAG"
-          # The compiler larp-more-better builds with.
-          channel=$(sed -n 's/^channel *= *"\(.*\)"/\1/p' work/source/rust-toolchain.toml 2>/dev/null || true)
-          channel=${channel:-1.98.1}
-          rustup toolchain install "$channel" --profile minimal
-          echo "RUSTUP_TOOLCHAIN=$channel" >> "$GITHUB_ENV"
+          python -I amer/scripts/amer/prepare.py --tag "${{ matrix.tag }}" --kind windows --repo amer --work .
+          if ($LASTEXITCODE) { throw "prepare failed" }
 
-      - name: Amer's tests on Windows
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: upstream/launcher/src-tauri -> target
+          key: win-${{ matrix.tag }}
+
+      - name: Test the launcher UI
+        working-directory: upstream/launcher
+        shell: bash # Git's; from PowerShell, "bash" can be WSL's
+        env:
+          COREPACK_ENABLE_AUTO_PIN: "0"
         run: |
-          (cd work/source/launcher/apps/larp-launcher && cargo test --lib amer_)
-          (cd work/source/launcher/apps/amer && cargo test amer_)
+          pnpm install --frozen-lockfile
+          bash ../../amer/scripts/amer/test-ui.sh .
+
+      - name: Build the launcher UI
+        working-directory: upstream/launcher
+        env:
+          COREPACK_ENABLE_AUTO_PIN: "0"
+        run: |
+          pnpm run build; if ($LASTEXITCODE) { throw "launcher UI build failed" }
+
+      - name: Build "Amer.exe"
+        working-directory: upstream/launcher/src-tauri
+        run: |
+          $env:VODKA_SOURCE_COMMIT = $env:SOURCE_COMMIT
+          $env:AMER_BUILD = "1"
+          cargo build --release --locked
+          if ($LASTEXITCODE) { throw "cargo build failed" }
+          $text = [Text.Encoding]::ASCII.GetString([IO.File]::ReadAllBytes("target/release/larp-launcher.exe"))
+          if (-not $text.Contains("VODKA-BUILD-ID:$($env:VODKA_BUILD_ID);")) { throw "Launcher is not paired with vodka.exe" }
+
+      - name: Package amer-win64.zip
+        run: |
+          python -I amer/scripts/amer/package.py `
+            --stage stage `
+            --launcher upstream/launcher/src-tauri/target/release/larp-launcher.exe `
+            --rpc-zip "dl/gta6-discord-rpc-windows-x64.zip" `
+            --kerosene-zip "dl/kerosene-larp.zip" `
+            --truekeys-zip "dl/truekeys-windows.zip" `
+            --vise-zip "dl/vise-windows.zip" `
+            --emotes-pin amer/vi-emotes/pin.json `
+            --readme amer/README.md `
+            --out dist
+          if ($LASTEXITCODE) { throw "packaging failed" }
+
+      - name: Try VISE's installer the way the launcher runs it
+        timeout-minutes: 10
+        run: |
+          # Fresh install with VISE's own Kerosene, then the upgrade to the packaged one, then uninstall.
+          $root = Join-Path $env:RUNNER_TEMP 'vise test'
+          New-Item -ItemType Directory $root | Out-Null
+          Copy-Item stage/vodka.exe $root
+          $cmd = (Resolve-Path stage/trainer/vise/Install-VISE.cmd).Path
+          $zip = Join-Path (Resolve-Path stage).Path 'trainer\vise-kerosene.zip'
+          function Vise([string[]]$more) { & cmd.exe /d /c $cmd @more | Select-Object -Last 6; if ($LASTEXITCODE) { throw "Install-VISE $($more[0]) failed: $LASTEXITCODE" } }
+          Vise '/install', $root, '--menu=kerosene'
+          if (Test-Path $zip) {
+            $env:VISE_KEROSENE_ZIP = $zip
+            Vise '/install', $root, '--menu=kerosene'
+            $want = (Get-FileHash stage/trainer/kerosene/mods/Kerosene.asi).Hash
+            if ((Get-FileHash "$root/plugins/Kerosene.asi").Hash -ne $want) { throw "VISE did not install the packaged Kerosene" }
+          }
+          foreach ($f in 'vise_core.dll', 'xinput1_4.dll', 'ViceHook.dll', 'plugins/Kerosene.asi') { if (-not (Test-Path "$root/$f")) { throw "VISE did not install $f" } }
+          Vise '/uninstall', $root
+          foreach ($f in 'vise_core.dll', 'xinput1_4.dll', 'plugins/Kerosene.asi') { if (Test-Path "$root/$f") { throw "VISE left $f behind" } }
+          if (-not (Test-Path "$root/vodka.exe")) { throw "vodka.exe is gone" }
+
+      - name: Build Amer-Setup.exe
+        run: |
+          $makensis = (Get-Command makensis.exe -ErrorAction SilentlyContinue).Source
+          if (-not $makensis) {
+            foreach ($p in "${env:ProgramFiles(x86)}\NSIS\makensis.exe", "$env:ProgramFiles\NSIS\makensis.exe") { if (Test-Path $p) { $makensis = $p } }
+          }
+          if (-not $makensis) { choco install nsis -y --no-progress; $makensis = "${env:ProgramFiles(x86)}\NSIS\makensis.exe" }
+          $version = $env:TAG.TrimStart('v')
+          $payload = (Resolve-Path stage).Path
+          $icon = (Resolve-Path upstream/launcher/src-tauri/icons/icon.ico).Path
+          $out = Join-Path (Resolve-Path dist).Path 'Amer-Setup.exe'
+          $files = (Resolve-Path dist/uninstall-files.nsh).Path
+          & $makensis /V2 "/DVERSION=$version" "/DPAYLOAD=$payload" "/DICON=$icon" "/DOUTFILE=$out" "/DUNINSTALL_FILES=$files" amer/scripts/amer/amer-setup.nsi
+          if ($LASTEXITCODE) { throw "makensis failed" }
+          if ((Get-Item $out).Length -lt 1MB) { throw "Installer is unexpectedly small" }
+          Remove-Item dist/uninstall-files.nsh
+
+      - name: Start the packaged launcher
+        timeout-minutes: 5
+        run: |
+          $root = Join-Path $env:RUNNER_TEMP 'Amer test'
+          Expand-Archive dist/amer-win64.zip $root
+          $p = Start-Process (Join-Path $root 'Amer.exe') -PassThru
+          foreach ($i in 1..30) { Start-Sleep 2; $p.Refresh(); if ($p.HasExited -or $p.MainWindowTitle) { break } }
+          if ($p.HasExited) { throw "The launcher closed by itself: exit code $($p.ExitCode)" }
+          "Window: '$($p.MainWindowTitle)'"
+          Stop-Process -Id $p.Id
+
+      - name: The launcher's tests on Windows
+        working-directory: upstream/launcher/src-tauri
+        run: |
+          cargo test --locked
+          if ($LASTEXITCODE) { throw "tests failed" }
+
+      - name: Release notes (the VODKA release description)
+        run: |
+          # No GH_TOKEN here: the description comes from VODKA's own server, which must never see it.
+          # Fallback first, then the official VODKA description and title replace it when readable.
+          python -I amer/scripts/amer/notes.py --tag $env:TAG --changelog upstream/CHANGELOG.md --out dist/notes.md --rpc-version $env:RPC_VERSION
+          python -I amer/scripts/amer/upstream_notes.py --tag $env:TAG --out dist
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-${{ matrix.tag }}
+          path: dist/
+
+  linux:
+    name: linux (${{ matrix.tag }})
+    runs-on: ubuntu-22.04
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        include: [{ tag: v1.1.2 }]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: amer
+          ref: ${{ github.sha }}
+
+      - name: Tauri build dependencies
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq libwebkit2gtk-4.1-dev libgtk-3-dev librsvg2-dev libsoup-3.0-dev libjavascriptcoregtk-4.1-dev
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: VODKA source and official package, add-ons
+        run: python -I amer/scripts/amer/prepare.py --tag "${{ matrix.tag }}" --kind linux --repo amer --work .
+
+      - uses: actions/setup-node@v4
+        if: env.SKIP != '1'
+        with:
+          node-version: 22
+
+      - uses: pnpm/action-setup@v4
+        if: env.SKIP != '1'
+        with:
+          version: 10
+
+      - uses: Swatinem/rust-cache@v2
+        if: env.SKIP != '1'
+        with:
+          workspaces: upstream/launcher/src-tauri -> target
+          key: linux-${{ matrix.tag }}
+
+      - name: Build amer-launcher
+        if: env.SKIP != '1'
+        env:
+          COREPACK_ENABLE_AUTO_PIN: "0"
+        run: |
+          pnpm --dir upstream/launcher install --frozen-lockfile
+          pnpm --dir upstream/launcher run build
+          VODKA_SOURCE_COMMIT="$SOURCE_COMMIT" cargo build --release --locked --manifest-path upstream/launcher/src-tauri/Cargo.toml
+          grep -aq "VODKA-BUILD-ID:${VODKA_BUILD_ID};" upstream/launcher/src-tauri/target/release/larp-launcher \
+            || { echo "Launcher is not paired with vodka.exe" >&2; exit 1; }
+
+      - name: Package amer-linux-x86_64.tar.gz
+        if: env.SKIP != '1'
+        run: |
+          python -I amer/scripts/amer/package_linux.py \
+            --upstream dl/vodka-continued-linux-x86_64.tar.gz \
+            --launcher upstream/launcher/src-tauri/target/release/larp-launcher \
+            --rpc-tar dl/gta6-discord-rpc-linux.tar.gz \
+            --kerosene-zip dl/kerosene-larp.zip \
+            --readme amer/README.md \
+            --out dist/amer-linux-x86_64.tar.gz
+
+      - uses: actions/upload-artifact@v4
+        if: env.SKIP != '1'
+        with:
+          name: linux-${{ matrix.tag }}
+          path: dist/
+
