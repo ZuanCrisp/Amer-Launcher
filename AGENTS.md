@@ -87,6 +87,8 @@ An add-on whose new release does not fit keeps its old version, with a ⚠️ in
 - `release-manifest.json` is LMB's with our own file list. Its launcher copies an installation by that list and Update compares with it, so it must be right.
 - After an update from v0.8.1 the old game in `bin/` still starts until Native Setup is done. That is LMB's own way; `native.needed` in `gui/amer.rs` follows it.
 - `app/` needs LMB v0.9.0 or newer (`FIRST` in `releases.py`). Amer LARP v0.8.1 cannot be built again from here.
+- Not known yet: whether VISE, and with it VI Emotes, loads in the v0.9 game. `larp.exe` now stands beside the launcher and loads `mods/` itself, while LMB's
+  launcher still installs VISE in `bin/`. Without VISE, Kerosene goes in `mods/`, which LMB's guide names. Ask a player for `logs/` before changing it.
 - LMB asks for a second click before it deletes something. Our pages ask in a dialog instead and pass `sure` on.
 - F9 and F10 in the game say LMB: that text is in `larp.exe` (rule 1).
 - Controller buttons cannot be swapped: `larp.exe` has no such setting. Keyboard keys are `[controls.bindings]` in `lmb.toml`.
