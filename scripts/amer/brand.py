@@ -53,6 +53,7 @@ RULES = [
     (f"{RUST}/diagnostics.rs", r'"https://[^"?]+/issues/new\?', '"https://github.com/ZuanCrisp/Amer-Launcher/issues/new?', True),
     (f"{RUST}/diagnostics/tests.rs", r'"/[\w-]+/vodka-continued/issues/new"', '"/ZuanCrisp/Amer-Launcher/issues/new"', False),
     (f"{RUST}/diagnostics/tests.rs", r'(?<=Some\()"git\.gtahub\.st"', '"github.com"', False),
+    (f"{RUST}/platform/windows/checks.rs", r'"Vodka-Continued\.exe"', '"Vodka.exe"', False),
     (f"{RUST}/instance/startup.rs", r"\bVODKA\b", "Amer", False),
     (f"{RUST}/platform/linux/desktop.rs", r"Open vodka-continued-launcher from", "Open amer-launcher from", False),
     (f"{RUST}/platform/windows/desktop.rs", r'"VODKA could not open', '"Amer Launcher could not open', False),
