@@ -5,7 +5,7 @@
 **Maintainer: [ZuanCrisp](https://github.com/ZuanCrisp)**
 
 Amer's launcher for **[larp-more-better](https://github.com/larp-more-better/larp-more-better)**. The game runs exactly as with
-larp-more-better: `larp.exe` and everything else in `bin` are its official files, unchanged and checked by SHA-256.
+larp-more-better: everything that makes and runs it is its official files, unchanged and checked by SHA-256.
 Amer brings the launcher around it.
 
 ![Home](docs/home.png)
@@ -26,11 +26,17 @@ From [Releases](https://github.com/ZuanCrisp/Amer-Launcher/releases), the ones c
 Windows 10 or 11, 64-bit. The files are not signed, so Windows may say "Unknown publisher". Use a folder of its own: do not
 unpack it over Amer on VODKA or over larp-more-better.
 
+## The first start
+
+From v0.9 on, larp-more-better makes the game's files on your own PC, from the title files you own. Open **Native Setup**, choose the
+folder with those files and press **Prepare to play**. It needs about 65 GB free on the drive where Amer LARP is, takes a while, and can be
+paused. You do it once. After an update from Amer LARP v0.8.1 you can keep playing that version's game until the setup is done.
+
 ## What it does
 
 | Page | |
 | --- | --- |
-| **Home** | Play, quality presets, your trophies, and a check of your PC with one-click fixes |
+| **Home** | Play, Native Setup, quality presets, your trophies, and a check of your PC with one-click fixes |
 | **Graphics, Display & HDR, Overlay & HUD, Experimental, Pre-Launch** | Every setting of larp-more-better, with search |
 | **Controls** | The settings, and **Button layout**: what each controller button does, with keys you can change |
 | **Mods** | Amer's add-ons, VISE, and your own mods. Drop files anywhere in the window |

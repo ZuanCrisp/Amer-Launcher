@@ -5,8 +5,8 @@
   const GB = 'D:\\Games\\'
   // Native Setup half way, as a player sees it.
   window.NATIVE = {
-    ...native, phase: 'running', running: true, ready: false, source: GB + 'GTA VI', sourceReady: true, install: GB + 'Amer LARP', space: '212 GB free', spaceOk: true, disk: 'NTFS', insideSource: false,
-    sourceText: 'Title files found', now: 'Texture pack 74 of 182', elapsed: '18 min', packs: [74, 182], packsText: '74 of 182 texture packs ready', error: null, blocked: null,
+    ...native, phase: 'running', running: true, ready: false, needed: true, source: GB + 'GTA VI', sourceReady: true, install: GB + 'Amer LARP', space: '212 GB free', spaceOk: true, disk: 'NTFS', insideSource: false,
+    sourceText: 'Title files found', now: 'Texture pack 24 of 57', elapsed: '18 min', packs: [24, 57], packsText: '24 / 57 texture packs ready — 33 remaining', error: null, blocked: null,
     stages: native.stages.map((s, i) => ({ ...s, ...[{ state: 'done', badge: 'Done' }, { state: 'done', badge: 'Done' }, { state: 'running', badge: '41%', fraction: 0.41 }, { state: 'waiting', badge: 'Waiting' }][i] })),
     checks: [['Graphics card', 'NVIDIA GeForce RTX 5060'], ['Windows', 'Windows 11'], ['DirectStorage', 'Ready'], ['Free space', '212 GB on D:']].map(([title, text]) => ({ title, text, level: 'ready' })),
     action: { do: 'nativeCancel', label: 'Pause' }, canLeave: false,

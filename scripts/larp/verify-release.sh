@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # Checks published Amer LARP releases from the outside, the way a player gets them.
 #
-#   verify-release.sh <larp-more-better tag>...      for example v0.8.1
+#   verify-release.sh <larp-more-better tag>...      for example v0.9.1
 #
-# Downloads the files, checks SHA256SUMS.txt, and compares every file in bin/ with larp-more-better's own package.
+# Downloads the files, checks SHA256SUMS.txt, and compares its files with larp-more-better's own package.
 set -euo pipefail
 repo="${AMER_REPO:-ZuanCrisp/Amer-Launcher}"
 here="$(cd "$(dirname "$0")" && pwd)"
@@ -20,10 +20,10 @@ for tag in "$@"; do
   get Amer-LARP-win64.zip & get Amer-LARP-Setup.exe & python3 -I "$here/releases.py" fetch --tag "$tag" --work "$d" > /dev/null 2>&1 & wait
   check "SHA256SUMS.txt matches" sha256sum -c SHA256SUMS.txt
   unzip -q Amer-LARP-win64.zip -d w
-  for f in Amer-LARP.exe README.md LICENSE bin/larp.exe rpc/gta6_rpc.exe addons/kerosene/mods/Kerosene.asi addons/truekeys/truekeys.exe addons/vi-emotes/pin.json; do
+  for f in Amer-LARP.exe README.md LICENSE rpc/gta6_rpc.exe addons/kerosene/mods/Kerosene.asi addons/truekeys/truekeys.exe addons/vi-emotes/pin.json; do
     check "has $f" test -f "w/$f"
   done
-  check "bin/ is larp-more-better's own" diff -r -x SHA256SUMS.txt official/bin w/bin
+  check "the rest is larp-more-better's own, byte for byte" python3 -I "$here/package.py" --compare official w
   check "updates come from $repo" grep -aqF "api.github.com/repos/$repo/releases" w/Amer-LARP.exe
   check "no other launcher inside" test ! -e w/larp-launcher.exe
   cd "$work"; rm -rf "$d"

@@ -25,7 +25,7 @@ from pathlib import Path
 
 REPO = os.environ.get("LMB_REPO", "larp-more-better/larp-more-better")
 HOSTS = [os.environ.get("LMB_HOST", "https://git.gtahub.st"), "https://github.com"]
-FIRST = "v0.8.1"  # Amer LARP starts here.
+FIRST = "v0.9.0"  # The launcher in app/ needs this version. Amer LARP v0.8.1 stays published as it is.
 ROOT = Path(__file__).resolve().parents[2]
 TAG = re.compile(r"v\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?")
 
@@ -160,7 +160,9 @@ def choose(releases, tag, rebuild, published):
         sys.exit("error: 'rebuild' replaces a published release, so name that one release in 'tag'")
     if tag:
         if not any(r["tag_name"] == tag for r in done):
-            sys.exit(f"error: larp-more-better has no finished release called '{tag}'. Tags look like v0.8.1")
+            sys.exit(f"error: larp-more-better has no finished release called '{tag}'. Tags look like v0.9.1")
+        if number(tag) < number(FIRST):
+            sys.exit(f"error: {tag} cannot be built any more: the launcher needs larp-more-better {FIRST} or newer")
         targets = [tag]
     else:
         targets = [r["tag_name"] for r in stable if number(r["tag_name"]) >= number(FIRST)]
@@ -229,6 +231,16 @@ def unpack(archive, to):
                 shutil.copyfileobj(source, file, 1 << 20)
 
 
+def contents(package):
+    """What a package says it holds: {file: SHA-256} and its version."""
+    manifest = package / "release-manifest.json"
+    if manifest.is_file():
+        data = json.loads(manifest.read_text(encoding="utf-8-sig"))
+        return {name: file["sha256"] for name, file in data["files"].items()}, data["version"]
+    # Up to v0.8.1, for verify-release.sh.
+    return listed((package / "bin/SHA256SUMS.txt").read_text(encoding="utf-8-sig")), json.loads((package / "bin/version.json").read_text())["version"]
+
+
 def fetch(args):
     tag, work = args.tag, args.work.resolve()
     if not TAG.fullmatch(tag):
@@ -240,12 +252,12 @@ def fetch(args):
     unpack(work / "dl/larp.zip", work / "official")
     (work / "dl/larp.zip").unlink()
     package = work / "official"
-    sums = listed((package / "bin/SHA256SUMS.txt").read_text(encoding="utf-8-sig"))
-    wrong = [n for n, h in sums.items() if not (package / n).is_file() or sha(package / n) != h]
-    if wrong or "bin/larp.exe" not in sums:
+    sums, version = contents(package)
+    wrong = [n for n, h in sums.items() if not (package / n).is_file() or sha(package / n) != h.lower()]
+    if wrong:
         sys.exit(f"error: the package does not match its own list: {wrong[:5]}")
-    if json.loads((package / "bin/version.json").read_text())["version"].lstrip("v") != tag[1:]:
-        sys.exit(f"error: the package is not {tag}")
+    if version.lstrip("v") != tag[1:]:
+        sys.exit(f"error: the package is not {tag} but {version}")
 
     def clone(host):
         shutil.rmtree(work / "source", ignore_errors=True)

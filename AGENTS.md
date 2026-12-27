@@ -5,13 +5,13 @@ Guide for any AI agent (or person) maintaining this branch. `CLAUDE.md` points h
 ## What this is
 
 [ZuanCrisp](https://github.com/ZuanCrisp)'s launcher for [larp-more-better](https://git.gtahub.st/larp-more-better/larp-more-better) (LMB, GPL-3.0).
-The runner, `larp.exe`, is LMB's official file. The launcher is LMB's own launcher code with another window: Amer's.
+From v0.9 on LMB makes the game, `larp.exe`, on the player's PC (**Native Setup**), with its official tools, which we ship unchanged. The launcher is LMB's own launcher code with another window: Amer's.
 Branch `lmb`. **Amer on VODKA is the branch `vodka`**, stopped at v0.9.2, with its own workflow, guide and README.
 
 ## Rules
 
-1. **Never change what the runner does.** Everything in `bin/` goes into the package byte for byte; `package.py` checks it.
-2. **Never disturb Amer on VODKA.** Do not touch the branch `vodka` or its releases. Our tags are `larp-v0.8.1`, never `v0.8.1`: that
+1. **Never change what the runner does.** Every official file goes into the package byte for byte; `package.py` checks it.
+2. **Never disturb Amer on VODKA.** Do not touch the branch `vodka` or its releases. Our tags are `larp-v0.9.1`, never `v0.9.1`: that
    one is theirs. Our newest stable release is "Latest" (the maintainer's choice, 2026-12-24). Launchers of Amer on VODKA look there for updates, so
    their check now ends with "Expected a stable release"; with **Pre-releases** ticked it still finds v0.9.2. They never install our files.
 3. **LMB's launcher code is used, not copied by hand.** It comes from LMB's source at each build. Do not fork its behaviour here.
@@ -42,11 +42,11 @@ Indonesian.
 
 ## A new LMB release
 
-Actions → **Amer LARP** → Run workflow, branch `lmb`, fields left alone. It builds every stable LMB release from v0.8.1 on that is missing here, and a
+Actions → **Amer LARP** → Run workflow, branch `lmb`, fields left alone. It reads both of LMB's homes, GTAHub and GitHub, builds every stable LMB release from v0.9.0 on that is missing here, and a
 hotfix newer than the newest stable one. A published release is never replaced, except with `rebuild` and its `tag`. Then:
 
 ```bash
-bash scripts/larp/verify-release.sh v0.8.1
+bash scripts/larp/verify-release.sh v0.9.1
 ```
 
 There is no patch to port. New **settings** show up by themselves: the pages are drawn from LMB's own list, and `GROUPS` in `app/ui/settings.js` only sorts the
@@ -56,8 +56,8 @@ ones it knows. A new **page or button** of LMB does not show up by itself: add i
 ## Build and test here
 
 ```bash
-git clone --depth 1 --branch v0.8.1 https://git.gtahub.st/larp-more-better/larp-more-better.git /tmp/lmb
-python3 scripts/larp/prepare.py --source /tmp/lmb --version v0.8.1
+git clone --depth 1 --branch v0.9.1 https://git.gtahub.st/larp-more-better/larp-more-better.git /tmp/lmb
+python3 scripts/larp/prepare.py --source /tmp/lmb --version v0.9.1
 cd /tmp/lmb/launcher/apps/amer && cargo test amer_ && cargo build
 ```
 
@@ -78,12 +78,16 @@ The issue "Amer LARP workflow failed" has the first errors and the end of the lo
 | Put Amer's launcher into the source | "... not found": LMB renamed something a rule looks for. Find it in LMB's source and adjust that rule in `prepare.py`. Never drop a rule: they keep Update on our releases and Amer's programs from being taken for the game |
 | Test the launcher, Build | LMB renamed or changed something that `gui/amer.rs` uses. The compiler names it. Look at the same place in LMB's `gui/paint.rs` for how it uses the new one |
 | Package | LMB's package has another layout, or an add-on lacks a file |
-| Start the packaged launcher | It does not accept the official files, or closes by itself: its log is above the error |
+| Start the packaged launcher | It does not see that the setup comes first, or closes by itself: its log is above the error |
 
 An add-on whose new release does not fit keeps its old version, with a ⚠️ in the run's summary. To stay on a version, add `"hold": true` to its `pin.json`.
 
 ## Known facts that look like bugs
 
+- `release-manifest.json` is LMB's with our own file list. Its launcher copies an installation by that list and Update compares with it, so it must be right.
+- After an update from v0.8.1 the old game in `bin/` still starts until Native Setup is done. That is LMB's own way; `native.needed` in `gui/amer.rs` follows it.
+- `app/` needs LMB v0.9.0 or newer (`FIRST` in `releases.py`). Amer LARP v0.8.1 cannot be built again from here.
+- LMB asks for a second click before it deletes something. Our pages ask in a dialog instead and pass `sure` on.
 - F9 and F10 in the game say LMB: that text is in `larp.exe` (rule 1).
 - Controller buttons cannot be swapped: `larp.exe` has no such setting. Keyboard keys are `[controls.bindings]` in `lmb.toml`.
 - Every `.exe` beside the launcher is taken for the game unless `is_runtime_exe` (in LMB's `discover.rs`, changed by `prepare.py`) knows it.

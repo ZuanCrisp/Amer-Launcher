@@ -31,14 +31,14 @@ function health({ checking, issues, checks }) {
 
 export function home(state) {
   const { home: h, mods, writable } = state, own = h.presets.filter(p => !p.builtIn)
-  const setup = state.native && !state.native.ready
+  const setup = !!state.native?.needed
   const ready = setup ? 'Finish the setup to play' : !state.live ? 'Larp files not found' : state.gameRunning ? 'Game running' : state.game ? 'Ready to play' : 'Choose your game'
   const chip = (label, attrs, on) => `<button type="button" class="btn${on ? ' on' : ''}" ${attrs}${on === undefined ? '' : ` aria-pressed="${on}"`}>${label}</button>`
   const modText = mods.clean ? 'Clean Session: mods off' : mods.anyActive ? `Mods: ${mods.vise.state === 'active' ? 'VISE + ' : ''}${mods.active} active` : 'Mods'
   const card = p => `<button type="button" class="lm-preset" role="radio" aria-checked="${p.selected}" data-act="${p.id}" data-key="${p.id}"${writable ? '' : ' disabled'}><em>${p.recommended ? 'RECOMMENDED' : ''}</em><b>${esc(p.name)}</b><span>${esc(p.about)}</span></button>`
   return page('', `${banners(state)}<div class="lm-hero"><div><h1>${ready}</h1><p class="sub">${esc(summary(state))}</p><p class="path">${esc(state.game ?? 'No game folder yet')}</p>
     ${trophies(state.achievements)}
-    <div class="lm-chips">${state.native ? chip('Native Setup', 'data-page="native"', setup || undefined) : chip(state.game ? 'Change game' : 'Choose game', 'data-do="browse"')}${chip(h.inSteam ? 'In Steam' : 'Add to Steam', 'data-page="tools"')}${chip('Saves', 'data-page="saves"')}${chip(esc(modText), 'data-page="mods"')}</div></div>${health(state.health)}</div>
+    <div class="lm-chips">${state.native ? chip('Native Setup', 'data-page="native"', !state.native.ready || undefined) : ''}${setup ? '' : chip(state.game ? 'Change game' : 'Choose game', 'data-do="browse"')}${chip(h.inSteam ? 'In Steam' : 'Add to Steam', 'data-page="tools"')}${chip('Saves', 'data-page="saves"')}${chip(esc(modText), 'data-page="mods"')}</div></div>${health(state.health)}</div>
     <div class="lm-label">Quality preset</div>
     <div class="lm-presets" role="radiogroup" aria-label="Quality preset">${h.presets.filter(p => p.builtIn).map(card).join('')}</div>
     ${own.length ? `<div class="lm-label">Your presets</div><div class="lm-presets">${own.map(card).join('')}</div>` : ''}${h.presetNotice ? `<p class="lm-hint">${esc(h.presetNotice)}</p>` : ''}`)

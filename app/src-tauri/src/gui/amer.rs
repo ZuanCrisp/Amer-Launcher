@@ -369,6 +369,8 @@ impl AppState {
         json!({
             "phase": format!("{:?}", s.phase()).to_lowercase(),
             "ready": s.ready_to_play,
+            // Not after an update from v0.8: until this is done, that version's game still starts.
+            "needed": self.native_install() && !s.ready_to_play,
             "running": s.running,
             "canceling": s.canceling,
             "source": s.source_dir,
@@ -894,8 +896,15 @@ mod tests {
         app.amer_page("native").unwrap();
         let state = app.amer_state();
         assert_eq!(state["page"], "native");
-        assert_eq!(state["native"]["ready"], false);
+        assert_eq!((&state["native"]["ready"], &state["native"]["needed"]), (&json!(false), &json!(true)));
         assert_eq!(state["native"]["stages"].as_array().map(Vec::len), Some(4));
+        // Updated from v0.8: its game is still there, and still starts.
+        let (_temp, app) = open_native();
+        fs::create_dir_all(app.root.join("bin")).unwrap();
+        fs::write(app.root.join("bin/larp.exe"), b"fixture").unwrap();
+        fs::write(app.root.join("bin/version.json"), r#"{"version":"0.8.1"}"#).unwrap();
+        let app = AppState::open(app.root(), app.root().join("art"), true).unwrap();
+        assert_eq!(app.amer_state()["native"]["needed"], false);
         let (_temp, app) = open();
         assert!(app.amer_state()["native"].is_null(), "a v0.8 installation has no Native Setup");
     }

@@ -38,7 +38,7 @@ function placeSlab() {
 }
 
 function drawBar() {
-  const { updates, busy, launch } = state, setup = state.native && !state.native.ready, blocked = !!busy || !!launch || state.gameRunning
+  const { updates, busy, launch } = state, setup = !!state.native?.needed, blocked = !!busy || !!launch || state.gameRunning
   $('#version-number').textContent = state.version
   $('#version-label').textContent = updates.update ? 'Update available' : updates.checking ? 'Checking…' : 'Check for updates'
   $('#version').classList.toggle('has-update', !!updates.update)

@@ -4,12 +4,12 @@ name: Amer LARP
 # Actions -> Amer LARP -> Run workflow, branch lmb. Leave both fields as they are and it brings everything up to
 # date; when nothing is new it builds nothing.
 #
-# 1. plan     Which larp-more-better releases to build: every stable one from v0.8.1 on, and a newer hotfix or
-#             preview. The add-ons move to their newest official release (scripts/larp/update-pins.sh), committed here.
+# 1. plan     Which larp-more-better releases to build: every stable one from v0.9.0 on, and a newer hotfix or
+#             preview. Both of its homes are read, GTAHub and GitHub: a release counts from the first complete one. The add-ons move to their newest official release (scripts/larp/update-pins.sh), committed here.
 #             A published release is never replaced, unless "rebuild" is ticked together with its tag.
 # 2. test     Puts app/ into larp-more-better's source (scripts/larp/prepare.py) and runs Amer's tests.
 #    windows  Does the same and builds it, packs it with the official files (scripts/larp/package.py), and starts it.
-# 3. publish  The release "Amer LARP v0.8.1", tag larp-v0.8.1. The newest stable one is "Latest".
+# 3. publish  The release "Amer LARP v0.9.1", tag larp-v0.9.1. The newest stable one is "Latest".
 # 4. finish   Closes the failure issue. report: on a failure, one issue with the first errors and the end of the log.
 #
 # Amer on VODKA is another workflow on another branch (vodka). Nothing here touches its releases.
@@ -20,7 +20,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: "Satu versi larp-more-better saja, contoh v0.8.1 (kosongkan = semua yang baru)"
+        description: "Satu versi larp-more-better saja, contoh v0.9.1 (kosongkan = semua yang baru)"
         required: false
         default: ""
       rebuild:
@@ -28,7 +28,7 @@ on:
         type: boolean
         default: false
 
-# Where larp-more-better lives. If it moves, this is the only place in the workflow to change.
+# Where larp-more-better lives, besides GitHub. If it moves, this is the only place in the workflow to change.
 env:
   LMB_HOST: https://git.gtahub.st
   LMB_REPO: larp-more-better/larp-more-better
@@ -68,7 +68,7 @@ jobs:
           # The token stays out of it: larp-more-better's server must never see it.
           if ! env -u GH_TOKEN python3 -I scripts/larp/releases.py plan --published published.txt --tag "$TAG" ${{ inputs.rebuild && '--rebuild' || '' }} > plan.json 2> plan.err; then
             cat plan.err; echo "::error::$(tail -1 plan.err)"
-            if grep -qE "no finished release called|name that one release" plan.err; then echo "wrong_input=true" >> "$GITHUB_OUTPUT"; fi
+            if grep -qE "no finished release called|cannot be built|name that one release" plan.err; then echo "wrong_input=true" >> "$GITHUB_OUTPUT"; fi
             exit 1
           fi
           cat plan.json
@@ -197,13 +197,13 @@ jobs:
         timeout-minutes: 5
         shell: pwsh
         run: |
-          # From the package as a player unpacks it. No game here: it must recognise the official files and open its window.
+          # From the package as a player unpacks it. No game here: it must see that the setup comes first, and open its window.
           $root = Join-Path $env:RUNNER_TEMP 'Amer LARP test'
           Expand-Archive dist/Amer-LARP-win64.zip $root
           $exe = Join-Path $root 'Amer-LARP.exe'
           $p = Start-Process $exe '--inventory' -Wait -PassThru -RedirectStandardOutput inventory.txt
           Get-Content inventory.txt | Select-Object -First 1
-          if ($p.ExitCode -or -not ((Get-Content inventory.txt -Raw) -match "^Verified v?$([regex]::Escape($env:TAG.TrimStart('v')))")) { throw "The launcher does not accept the official files" }
+          if ($p.ExitCode -or -not ((Get-Content inventory.txt -Raw) -match "^Read only: The game has not been set up yet")) { throw "The launcher does not recognise larp-more-better's package" }
           $p = Start-Process $exe -PassThru
           foreach ($i in 1..30) { Start-Sleep 2; $p.Refresh(); if ($p.HasExited -or $p.MainWindowTitle) { break } }
           if ($p.HasExited) { Get-Content (Join-Path $root 'logs/*') -ErrorAction SilentlyContinue | Select-Object -Last 20; throw "The launcher closed by itself: exit code $($p.ExitCode)" }
