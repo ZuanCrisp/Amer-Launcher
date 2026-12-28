@@ -9,7 +9,7 @@ name: Amer LARP
 #             A published release is never replaced, unless "rebuild" is ticked together with its tag.
 # 2. test     Puts app/ into larp-more-better's source (scripts/larp/prepare.py) and runs Amer's tests.
 #    windows  Does the same and builds it, packs it with the official files (scripts/larp/package.py), and starts it.
-# 3. publish  The release "Amer LARP v0.9.1", tag larp-v0.9.1. The newest stable one is "Latest".
+# 3. publish  The release "Amer [Larp] v0.9.1", tag larp-v0.9.1. The newest stable one is "Latest".
 # 4. finish   Closes the failure issue. report: on a failure, one issue with the first errors and the end of the log.
 #
 # Amer on VODKA is another workflow on another branch (vodka). Nothing here touches its releases.

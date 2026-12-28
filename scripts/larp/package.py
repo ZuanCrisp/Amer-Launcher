@@ -128,7 +128,7 @@ def main():
     (args.out / "uninstall-files.nsh").write_text("\n".join(lines) + "\n", encoding="ascii")
 
     info = json.loads((args.work / "dl/release.json").read_text(encoding="utf-8"))
-    (args.out / "title.txt").write_text(f"Amer LARP {info['tag']}", encoding="utf-8")
+    (args.out / "title.txt").write_text(f"Amer [Larp] {info['tag']}", encoding="utf-8")
     (args.out / "notes.md").write_text(notes(info, args.build), encoding="utf-8", newline="\n")
     print(f"{ZIP}: {len(names)} files, {target.stat().st_size / 1e6:.1f} MB")
 
@@ -139,7 +139,7 @@ def notes(info, build):
     body = info["notes"].strip()
     if len(body) > 90_000:
         body = body[:90_000].rsplit("\n", 1)[0] + f"\n\n[Read the rest]({page})"
-    return f"""**Amer LARP {tag}**: [larp-more-better {tag}]({page}) with Amer's launcher. Everything that makes and runs the game is larp-more-better's official file.
+    return f"""**Amer [Larp] {tag}**: [larp-more-better {tag}]({page}) with Amer's launcher. Everything that makes and runs the game is larp-more-better's official file.
 
 | Download | |
 | --- | --- |

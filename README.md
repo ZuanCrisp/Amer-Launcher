@@ -16,7 +16,7 @@ independent fan build, not made or supported by larp-more-better or the game's m
 
 ## Download
 
-From [Releases](https://github.com/ZuanCrisp/Amer-Launcher/releases), the ones called **Amer LARP**:
+From [Releases](https://github.com/ZuanCrisp/Amer-Launcher/releases), the ones called **Amer [Larp]**:
 
 | File | |
 | --- | --- |
