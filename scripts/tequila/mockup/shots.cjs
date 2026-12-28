@@ -1,8 +1,8 @@
 // Pictures of the launcher's real pages without Windows, and a check of them.
 //
 //   AMER_DUMP=/tmp/boot.json cargo test amer_dump            in <source>/launcher/src-tauri, after prepare.py
-//   npx vite build --outDir /tmp/ui --emptyOutDir            in <source>/launcher
-//   node scripts/tequila/mockup/shots.cjs /tmp/ui /tmp/boot.json <output folder> [scale]
+//   pnpm build                                               in <source>/launcher
+//   node scripts/tequila/mockup/shots.cjs <source>/launcher/dist /tmp/boot.json <output folder> [scale]
 //
 // The backend is faked (a made-up PC). It fails on a page error, a header that does not fit, and a missing name.
 // It also lists the texts that still say Tequila. Needs playwright.
@@ -17,11 +17,15 @@ const boot = JSON.parse(fs.readFileSync(dump, 'utf8'))
 Object.assign(boot.config.paths, { gameDir: 'D:\\Games\\GTA VI', larpExe: 'C:\\Game\\Amer Tequila\\tequila.exe', dataDir: 'C:\\Game\\Amer Tequila\\data', cacheDir: 'C:\\Game\\Amer Tequila\\cache' })
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.jpg': 'image/jpeg', '.png': 'image/png' }
 fs.mkdirSync(out, { recursive: true })
+// The window's own rule for what a page may load, without what only the real one has. A picture inside the code
+// (data:) shows in any browser, but not there.
+const conf = JSON.parse(fs.readFileSync(path.join(path.resolve(dist), '../src-tauri/tauri.conf.json'), 'utf8'))
+const csp = conf.app.security.csp.replace(/; connect-src [^;]*/, '')
 const server = http.createServer((req, res) => {
   const asked = decodeURIComponent(new URL(req.url, 'http://x').pathname)
   const file = path.join(path.resolve(dist), asked === '/' ? 'index.html' : asked)
   if (!file.startsWith(path.resolve(dist)) || !fs.existsSync(file)) { res.writeHead(404); return res.end() }
-  res.writeHead(200, { 'content-type': types[path.extname(file)] || 'application/octet-stream' })
+  res.writeHead(200, { 'content-type': types[path.extname(file)] || 'application/octet-stream', 'content-security-policy': csp })
   fs.createReadStream(file).pipe(res)
 })
 
@@ -75,6 +79,7 @@ function fakeBackend([boot, update]) {
   const open = async (options = {}, language = 'en', update = false) => {
     const page = await browser.newPage({ viewport: { width: 1280, height: 720 }, deviceScaleFactor: Number(scale), ...options })
     page.on('pageerror', e => errors.push(e.message))
+    page.on('console', m => { if (/Content Security Policy/.test(m.text())) errors.push(m.text().slice(0, 200)) })
     await page.addInitScript(language => { try { localStorage.setItem('tequila.setupSeen', '1'); localStorage.setItem('tequila.language', language) } catch {} }, language)
     await page.addInitScript(fakeBackend, [boot, update])
     await page.goto(url)
@@ -90,6 +95,8 @@ function fakeBackend([boot, update]) {
   const seen = new Set()
   const shot = async name => {
     await page.waitForTimeout(450)
+    const broken = await page.evaluate(() => [...document.images].filter(i => i.checkVisibility() && i.complete && !i.naturalWidth).map(i => i.className || i.alt))
+    if (broken.length) errors.push(`${name}: pictures do not load: ${broken.join(', ')}`)
     await page.screenshot({ path: path.join(out, name + '.png') })
     for (const text of await page.evaluate(() => {
       const found = []

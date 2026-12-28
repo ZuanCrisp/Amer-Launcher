@@ -126,7 +126,8 @@ def page(launcher):
     rule(launcher / "index.html", r"<title>[^<]*</title>", "<title>Amer Tequila</title>")
 
     main = src / "main.ts"
-    rule(main, r"(import tequilaLogoUrl from ')\./assets/tequila-logo\.png'", lambda m: f"{m[1]}./assets/amer-logo.png'\nimport amerIconUrl from './assets/amer-icon.svg'\nimport {{ amerClean, startAmer }} from './amer'", count=1)
+    # (?no-inline: a small picture would go into the code as data:, which the window's security rule does not show.)
+    rule(main, r"(import tequilaLogoUrl from ')\./assets/tequila-logo\.png'", lambda m: f"{m[1]}./assets/amer-logo.png'\nimport amerIconUrl from './assets/amer-icon.svg?no-inline'\nimport {{ amerClean, startAmer }} from './amer'", count=1)
     rule(main, r'title="Tequila — Home">\s*<img class="brand-logo-img"[^>]*>\s*<span class="brand-logo-fallback">[^<]*</span>',
          'title="Amer Tequila — Home" data-no-i18n>\n            <img class="amer-mark" src="${amerIconUrl}" alt="" draggable="false" />\n'
          '            <b class="amer-name">AMER</b><span class="edition">TEQUILA</span>', count=1)

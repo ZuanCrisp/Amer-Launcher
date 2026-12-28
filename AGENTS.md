@@ -85,6 +85,8 @@ An add-on whose new release does not fit keeps its old version, with a ⚠️ in
 - The theme is still called `sunset` inside: `prepare.py` turns every pink and violet in the CSS blue. The panels in the game get the blue accent by
   `LARP_OVERLAY_THEME`; their name and logo are data in `tequila.exe` (rule 1).
 - Kerosene's and VISE's installers know Tequila, but their authors had not played with it when this was made (2026-12-28).
+- The window shows no `data:` pictures (`img-src` in Tequila's `tauri.conf.json`), and Vite puts small ones into the code that way: import them with
+  `?no-inline`. `shots.cjs` applies the same rule.
 - With VI Emotes on, Kerosene runs through VISE in `plugins/`, not from `mods/`.
 - `Amer-Tequila.yml` on the branch `lmb` only says to pick the branch `tequila`. GitHub shows a workflow only when the default branch has a file of its name.
 - The files are not signed, so SmartScreen says "Unknown publisher".
