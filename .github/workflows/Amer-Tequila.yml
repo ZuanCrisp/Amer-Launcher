@@ -200,9 +200,12 @@ jobs:
       - name: Build Amer-Tequila.exe
         run: cd work/source/launcher/src-tauri && cargo build --release --locked
 
-      # What Tequila itself tests, with Amer's changes in it.
+      # What Tequila itself tests, with Amer's changes in it. Not with --release: its launcher then asks for the
+      # shader folder beside tequila.exe, which the tests do not have.
       - name: Test the launcher
-        run: cd work/source/launcher/src-tauri && cargo test --release --locked
+        env:
+          CARGO_PROFILE_DEV_DEBUG: 0
+        run: cd work/source/launcher/src-tauri && cargo test --locked
 
       - name: Package Amer-Tequila-win64.zip
         run: python -I amer/scripts/tequila/package.py --work work --launcher target/release/tequila-launcher.exe --build "$AMER_BUILD" --out dist
