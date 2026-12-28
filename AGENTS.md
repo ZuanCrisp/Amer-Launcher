@@ -41,7 +41,7 @@ asked. The maintainer reads Indonesian.
 | Path | What |
 | --- | --- |
 | `patches/<tag>.patch` | **What Amer adds to the launcher, one patch per VODKA release. This is what builds use.** |
-| `scripts/amer/brand.py`, `locales.json` | **Amer's names, links, logo, colours and texts, put in by rule after the patch** |
+| `scripts/amer/brand.py`, `locales.json` | **Amer's names, links, logo, the badge VODKA beside the name, colours and texts, put in by rule after the patch** |
 | `launcher/`, `crates/`, `apps/`, ... | VODKA v0.7.7's source from the first days of this repository. **Not used by builds; editing it changes nothing.** |
 | `rpc/ trainer/ truekeys/ vise/ vi-emotes/` | the pinned add-ons: Rich Presence, Kerosene, TrueKeys, VISE, VI Emotes |
 | `scripts/amer/dev.sh` | open, port, test and save a patch |

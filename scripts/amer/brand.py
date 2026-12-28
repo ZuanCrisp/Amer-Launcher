@@ -108,6 +108,25 @@ GLASS = (
 )
 HEX = "#[0-9a-fA-F]{6}"
 
+# The badge beside the name in the header. It has the look of Amer LARP's, in this theme's colours.
+EDITION = "VODKA"
+EDITION_STYLE = """/* Amer: the edition, beside the name. */
+.brand .edition {
+  margin-inline-start: -3px;
+  padding: 4px 7px 3px;
+  border-radius: 5px;
+  background: color-mix(in srgb, var(--accent) 34%, var(--night));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 80%, transparent);
+  color: var(--day);
+  font: 800 10.5px/1 var(--font-sans);
+  letter-spacing: 0.07em;
+  white-space: nowrap;
+}
+.top.icon-links .brand .edition {
+  display: none;
+}
+"""
+
 
 def warn(text: str) -> None:
     print(f"::warning::{text}")
@@ -176,7 +195,13 @@ def logo(launcher: Path) -> None:
     icon.write_bytes((Path(__file__).parent / "brand/icon.svg").read_bytes())
     swap(launcher / "index.html", r"(<title>)(?:Vodka Continued|Amer Launcher)<", r"\1Amer Launcher<")
     swap(launcher / "index.html", r'(class="boot-splash-word"[^>]*>)(?:Vodka Continued|AMER)<', r"\1AMER<", needed=True)
-    swap(launcher / "src/shell.ts", r'(class="brand-mark"[^>]*><b[^>]*>)(?:VODKA|AMER)<', r"\1AMER<", needed=True)
+    # The name, and which Amer this is beside it: the maintainer's two editions are told apart by it (the other says LARP).
+    swap(launcher / "src/shell.ts", r'(class="brand-mark"[^>]*><b[^>]*>)(?:VODKA|AMER)</b>(?:<span class="edition"[^>]*>[^<]*</span>)?',
+         rf'\1AMER</b><span class="edition" translate="no" data-tauri-drag-region>{EDITION}</span>', needed=True)
+    style = launcher / "src/redesign.css"
+    text = style.read_bytes().decode("utf-8")
+    if EDITION_STYLE not in text:
+        style.write_bytes((text.rstrip() + "\n\n" + EDITION_STYLE).encode("utf-8"))
     swap(launcher / "src/pages/settings/graphics-top.ts", r"(const letter = ')[^']*'", rf"\1{GLASS}'")
 
 

@@ -4,7 +4,7 @@
 //   node scripts/amer/mockup/shots.cjs /tmp/ui <output folder>
 //
 // The backend is faked: boot.json is what it sends at start (a made-up PC). It also lists every text that
-// still says VODKA or Arak. Expected: "VODKA core" and its path, nothing else.
+// still says VODKA or Arak. Expected: the badge VODKA, "VODKA core" and its path, nothing else.
 // Needs playwright (npm i -g playwright && npx playwright install chromium).
 const { chromium } = require('playwright')
 const fs = require('fs')
