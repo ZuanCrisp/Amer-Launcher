@@ -463,7 +463,7 @@ jobs:
           assets="$ASSETS"
           # The notes change after the files are uploaded, so the launcher never offers a half-published build.
           printf '\n\n<!-- amer-build: %s -->\n' "${{ needs.plan.outputs.build }}" >> notes.md
-          title=$(cat title.txt 2>/dev/null || echo "Amer $TAG")
+          title=$(cat title.txt 2>/dev/null || echo "Amer [Vodka] $TAG")
           if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             [ "${{ inputs.rebuild }}" = "true" ] || { echo "::error::$TAG is already published; it is not replaced"; exit 1; }
             # Rebuild: replace the files and drop any asset that is no longer part of the set.

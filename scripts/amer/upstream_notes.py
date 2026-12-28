@@ -3,7 +3,7 @@
   python upstream_notes.py --tag v1.1.2 --out dist [--fallback dist/notes.md]
 
 Writes <out>/notes.md (a few lines of Amer's, then the release description, unchanged) and
-<out>/title.txt (the release title with "Vodka Continued" replaced by "Amer").
+<out>/title.txt (the release title with "Vodka Continued" replaced by "Amer [Vodka]").
 If the description cannot be read, the --fallback notes are kept.
 """
 
@@ -36,7 +36,7 @@ def main() -> int:
     ap.add_argument("--out", type=Path, required=True)
     a = ap.parse_args()
     a.out.mkdir(parents=True, exist_ok=True)
-    title = f"Amer {a.tag}"
+    title = f"Amer [Vodka] {a.tag}"
     # VODKA's own server, not GitHub: never send a GitHub token there.
     headers = {"Accept": "application/json", "User-Agent": "amer-ci"}
     host = os.environ.get("VODKA_HOST") or "https://git.gtahub.st"
@@ -57,9 +57,9 @@ def main() -> int:
         print("warning: the VODKA release has no description; keeping the generated notes")
     name = (release.get("name") or "").strip()
     if name:
-        title = re.sub(r"\b(?:Vodka Continued|VODKA) v?(?=\d)", "Amer v", name)
+        title = re.sub(r"\b(?:Vodka Continued|VODKA) v?(?=\d)", "Amer [Vodka] v", name)
         if "Amer" not in title:
-            title = f"Amer {title}"
+            title = f"Amer [Vodka] {title}"
     (a.out / "title.txt").write_text(title[:250], encoding="utf-8")
     print(f"title: {title}")
     return 0
