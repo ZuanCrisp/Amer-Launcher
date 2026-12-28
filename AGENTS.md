@@ -1,177 +1,90 @@
-# Working on Amer
+# Working on Amer Tequila
 
-Guide for any AI agent (or person) maintaining this repository. `CLAUDE.md` points here. The upstream project's own
-contributor guide is [AGENTS-VODKA.md](AGENTS-VODKA.md); its rules (PRs to skuza, disclosures, performance evidence)
-do not apply here.
+Guide for any AI agent (or person) maintaining this branch. `CLAUDE.md` points here.
 
 ## What this is
 
-Amer is [ZuanCrisp](https://github.com/ZuanCrisp)'s rebrand of VODKA by skuza (GPL-3.0: a Windows D3D12 compatibility layer
-plus a Tauri launcher). skuza stopped at v0.9.2. From v1.1.2 on Amer follows
-[Vodka Continued](https://git.gtahub.st/ClemEsBot1/vodka-continued) by ClemEsBot1, which goes on from that commit: its release
-`vodka-continued-1.1.2` is Amer `v1.1.2`. "VODKA" below means that project, unless a version before 1 is named. It was called Arak Bali until 2026-12-22.
-The game runs exactly as with VODKA. Amer rebuilds only the **launcher** and adds optional, official add-ons.
+[ZuanCrisp](https://github.com/ZuanCrisp)'s launcher for [Tequila](https://github.com/recompdev/tequila) (GPL-3.0-or-later): Tequila's own launcher with
+Amer's name, a blue look and Amer's add-ons. The runner is shipped unchanged.
+Branch `tequila`. The other editions are the branches `vodka` (red, "Amer") and `lmb` (violet, "Amer LARP", the default branch), each with its own
+guide, workflow, tags and releases.
 
 ## Rules
 
-1. **Never change what VODKA's runtime does.** `vodka.exe` and `shader-replace` are the official files. The only
-   change allowed in `vodka.exe` is data: the name on F9 and F10 and the 18-edge logo table, by `scripts/amer/overlay_title.py`.
-   Its own name there is `vodka-continued.exe`: `prepare.py` calls it `vodka.exe`, because Amer v0.9.2 takes no other
-   game program from an update, and players' driver settings and firewall rules are for that name. If its checks stop, find out why. Never loosen them to get a build through.
-   Never rename `vodka.exe`.
-2. **Paths and identifiers stay VODKA's.** The Tauri identifier `app.skuza.vodka` names the data folder
-   (`%APPDATA%\app.skuza.vodka`: settings, shader cache, saves). Changing it makes players lose their saves.
-3. **Add-ons are official and unmodified**, pinned by version and SHA-256 in `*/pin.json`, and off by default.
-   VI Emotes contains other people's music and animations: ship only its pin, never its files.
-4. **One workflow**, `.github/workflows/Amer-Vodka.yml`, started by hand. Add no schedule and no second workflow.
-5. **Do not rename the repository or the release files.** Installed launchers look for `ZuanCrisp/Amer-Launcher`,
-   `amer-win64.zip` and `SHA256SUMS.txt`; anything else breaks their Update button.
-6. Be kind to VODKA in public text: credit skuza and ClemEsBot1, never list what was removed.
-   **Amer sends nothing about the player.** Vodka Continued's own builds can send crash reports, through an address that only
-   `VODKA_REPORT_URL` puts in at build time. Never set it; `package.py` refuses a launcher that has it. The game itself
-   reaches only this PC (`crates/larp-hle/src/modules/net.rs`): look at that file's changes in each new release.
-7. Show a mockup before changing how the launcher looks (`scripts/amer/mockup/shots.cjs`). Say plainly what was not
-   tested: nothing here can run the game.
+1. **Never change what the runner does.** Every official file but `tequila-launcher.exe` goes into the package byte for byte; `package.py` checks it.
+2. **Never disturb the other editions.** Our tags are `tequila-v0.8.1`. `v…` is red, `larp-v…` is violet. Our releases never become "Latest".
+3. **Tequila's source is used, not copied.** It is cloned at each build. What Amer changes in it are the rules in `prepare.py`, nothing else.
+4. **Add-ons are official and unmodified**, pinned by SHA-256 in `addons/*/pin.json`, and off by default. VI Emotes contains other people's music and
+   animations: ship only its pin. Turning one off only stops it; what was downloaded stays (the maintainer's wish).
+5. **Nothing is sent out.** No crash reports, no counting.
+6. Do not rename the repository, `Amer-Tequila.exe`, `Amer-Tequila-win64.zip` or `SHA256SUMS.txt`: installed launchers look for them.
+7. Be kind to Tequila and the add-ons in public text. Their credits and their support link stay under About. Never send a GitHub token to git.gtahub.st.
+8. Trials go to the branch `dev`; do not make other branches. A run from `dev` builds and tests, and publishes nothing.
+9. Say plainly what was not tested: nothing here can run the game.
 
-Commits: author `ZuanCrisp <165035502+ZuanCrisp@users.noreply.github.com>`, straight to `vodka` (called `main` until 2026-12-24), no pull request unless
-asked. The maintainer reads Indonesian.
+Commits: author `ZuanCrisp <165035502+ZuanCrisp@users.noreply.github.com>`, no pull request unless asked. The maintainer reads Indonesian.
 
 ## Where things are
 
 | Path | What |
 | --- | --- |
-| `patches/<tag>.patch` | **What Amer adds to the launcher, one patch per VODKA release. This is what builds use.** |
-| `scripts/amer/brand.py`, `locales.json` | **Amer's names, links, logo, colours and texts, put in by rule after the patch** |
-| `launcher/`, `crates/`, `apps/`, ... | VODKA v0.7.7's source from the first days of this repository. **Not used by builds; editing it changes nothing.** |
-| `rpc/ trainer/ truekeys/ vise/ vi-emotes/` | the pinned add-ons: Rich Presence, Kerosene, TrueKeys, VISE, VI Emotes |
-| `scripts/amer/dev.sh` | open, port, test and save a patch |
-| `scripts/amer/update-pins.sh` | moves the add-ons to their newest release |
-| `scripts/amer/port-patch.sh`, `merge.py` | the automatic port in the workflow; `merge.py` joins changes git gives up on |
-| `scripts/amer/test-ui.sh` | the launcher's UI tests, VODKA's and Amer's |
-| `scripts/amer/prepare.py`, `overlay_title.py`, `package.py`, `package_linux.py`, `amer-setup.nsi` | the build, in that order |
-| `scripts/amer/notes.py`, `upstream_notes.py` | release text: VODKA's own, with the title saying Amer |
-| `scripts/amer/verify-release.sh` | checks a published release from the outside |
-| `scripts/amer/brand/` | sources of the icon and the one-colour logo |
-| `scripts/amer/mockup/` | screenshots of the launcher UI without Windows |
-| `scripts/amer/windows/` | clean-install scripts for players |
+| `scripts/tequila/prepare.py` | Puts `app/` into Tequila's source and changes what it must there. **Everything Amer changes in Tequila's code is here** |
+| `app/src-tauri/src/amer/` | Add-ons, Clean install, save backup; `update.rs` is the update channel, a child of Tequila's `updater.rs` |
+| `app/ui/` | `amer.ts` (add-ons card, Clean install), `amer-name.ts` (which "Tequila" becomes "Amer Tequila"), `amer.css`, `splash.ts`, `texts.json` (translations), pictures |
+| `scripts/tequila/brand/` | `icon.svg`, and `make-art.cjs`, which draws the pictures and the icon |
+| `scripts/tequila/releases.py` | Which Tequila releases to build; downloads and checks source, package and add-ons |
+| `scripts/tequila/package.py`, `setup.nsi` | The ZIP, the release notes and the installer |
+| `scripts/tequila/update-pins.sh` | Moves the add-ons to their newest release |
+| `scripts/tequila/verify-release.sh` | Checks a published release from the outside |
+| `scripts/tequila/mockup/shots.cjs` | Opens every page without Windows, checks them and takes pictures |
 
-## What to do when...
+## A new Tequila release
 
-### VODKA or an add-on has an update
-
-Actions → **Amer** → Run workflow, fields left alone. It finds new VODKA releases (every stable one from v1.1.2, plus
-the newest pre-release while it is ahead of the newest stable) and new add-on releases, commits patches and pins, and
-builds the releases that are not published yet. **A published release is never replaced**: newer add-ons, patches and
-packaging go into the next VODKA release. About 15 to 20 minutes. With nothing new it builds nothing. The run's summary lists what it found. Then:
+Actions → **Amer Tequila** → Run workflow, branch `tequila`, fields left alone. It builds every stable Tequila release from v0.8.1 on that is missing here, and a
+preview newer than the newest stable one (published as a pre-release, which the launcher does not offer). A published release is never replaced, except with
+`rebuild` and its `tag`; launchers then see the newer build number and offer it. Then:
 
 ```bash
-bash scripts/amer/verify-release.sh v1.1.2
+bash scripts/tequila/verify-release.sh v0.8.1
 ```
 
-`tag` builds one release only (also an older pre-release). `rebuild` with `tag` replaces that published release; use it
-only when the maintainer asks. Launchers offer a
-rebuilt release of the version they have, by the build number in `Amer.exe` (`AMER_BUILD`) and in the release notes
-(`<!-- amer-build: N -->`), so do not rebuild for nothing.
+There is no patch to port. New settings and pages of Tequila show up by themselves.
 
-### How the port stays automatic
-
-VODKA releases often, and each release changes many launcher files. Amer follows by itself as long as it stays out of
-the way, so keep these when you change the launcher:
-
-- **The patch only adds.** Amer's code is in its own files: `src-tauri/src/amer/`, `src-tauri/src/updater/amer.rs`,
-  `src/clean-install.ts`, `src/amer.css`, `tests/amer.test.mjs`. VODKA's files get a line that calls it.
-- Add that line at the start of a list, struct or function, never at the end: the end is where VODKA adds its own.
-- Do not delete or reword VODKA's lines. Hide with CSS, shadow a name (see `install_and_restart` in `updater.rs`), or
-  add a rule to `brand.py`, which finds things by name and not by the lines around them.
-- `brand.py` stops the build only where Update, a link or the logo would be wrong. For the rest it warns and VODKA's
-  text or colour stays. Look at the warnings in the run's log after a port.
-- Running `brand.py` twice must change nothing. It knows Vodka Continued only: v0.9.2 and older are not built any more.
-- The run's summary lists the places where `merge.py` joined two changes ("merged word by word", "both added here").
-  Read them once in the new patch: the tests can miss a wrong order.
-
-### Port to a new VODKA release by hand
-
-For the issue "Auto update needs help: VODKA <tag>": VODKA and Amer changed the same words. The issue shows them.
+## Build and test here
 
 ```bash
-bash scripts/amer/dev.sh port <tag> /tmp/new     # fix the <<<<<<< conflicts it lists, in /tmp/new
-bash scripts/amer/dev.sh test /tmp/new
-bash scripts/amer/dev.sh save <tag> /tmp/new
+git clone --depth 1 --branch v0.8.1 https://github.com/recompdev/tequila.git /tmp/teq
+python3 scripts/tequila/prepare.py --source /tmp/teq --version v0.8.1
+cd /tmp/teq/launcher && pnpm install && pnpm build && cd src-tauri && AMER_DUMP=/tmp/boot.json cargo test amer_
+node scripts/tequila/mockup/shots.cjs /tmp/teq/launcher/dist /tmp/boot.json /tmp/shots
 ```
 
-Read VODKA's changelog and `git diff <old tag> <new tag> -- launcher` first. In a conflict keep VODKA's new behaviour
-and put Amer's change on top. Look for new places that show VODKA's name or colours (the mockup script lists them), and
-for new release files `package.py` must know. Commit the patch, run the workflow with that tag, verify.
+- After a change, start from a clean source again: `git -C /tmp/teq checkout launcher && git -C /tmp/teq clean -fd launcher`.
+- Linux needs `libwebkit2gtk-4.1-dev`. A few of Tequila's own tests only pass on Windows, where the workflow runs all of them.
+- Amer's tests have `amer_` in their name.
 
-### When a run fails
+## When a run fails
 
-The issue "Amer workflow failed" has the failing step and the end of its log.
+The issue "Amer Tequila workflow failed" has the first errors and the end of the log.
 
 | Step | Usually |
 | --- | --- |
-| VODKA source and official package, add-ons | A download or hash. Run it again; if it stays, compare the pin with the add-on's release. |
-| `overlay_title.py` in that step | VODKA's overlay code moved. Compare `crates/larp-overlay/src/widgets.rs` (`LETTER`), `perf/draw.rs` and `settings/draw.rs` (`footer`) with the last working tag, then disassemble. |
-| Test the launcher UI | A new VODKA test or text that the patch does not know. `dev.sh open` or `port`, fix, `save`. A test that only misses VODKA's name is a warning, not a failure (`test-ui.sh`). |
-| Build "Amer.exe" | Rust compile error, or Windows-only code. Linux cannot compile that part, so read the log carefully. |
-| Package amer-win64.zip | A new file in VODKA's package that is not on the allowed list. An add-on's new release is checked before its pin moves, so it keeps its old version instead. |
-| Try VISE's installer | A new VISE does not install the way the launcher runs it. To release now: put the last good `version`, `asset` and `sha256` (from the file's history) back in `vise/pin.json`, with `"hold": true`. VISE changed its installer options. See `launcher/src-tauri/src/amer/emotes.rs` in the patch. |
+| Newest releases, source and official package | A download or hash. Run it again. If Tequila moved, change `HOSTS` in `releases.py` |
+| Put Amer's launcher into the source | "0 matches for …": Tequila changed a line that a rule looks for. Find the new one in its source and adjust that rule in `prepare.py`. Never drop one that is `needed` |
+| Build the pages, Look at every page | Tequila renamed something that `app/ui/amer.ts` uses, or the header has no room for the name |
+| Test the launcher, Build | The same in Rust. The compiler names it |
+| Package | Tequila's package has another layout, or an add-on lacks a file |
 
-Releases that are already published are not touched by a failed run. Publishing waits until every build of the run is
-green. The next run tries again by itself, and the issue closes when a run succeeds.
-
-### Change the launcher
-
-Make the change for the newest release. Later ones take it over by themselves; a release that is out is never replaced.
-Patches up to v0.9.1 are in the older form, with names, colours and texts in them.
-
-```bash
-bash scripts/amer/dev.sh open <tag> /tmp/<tag>   # edit /tmp/<tag>/launcher
-bash scripts/amer/dev.sh test /tmp/<tag>       # builds and tests a branded copy, /tmp/<tag>-branded
-bash scripts/amer/dev.sh save <tag> /tmp/<tag>
-```
-
-- UI text goes through `t()` / `tx()`, with the English text as key, and into `scripts/amer/locales.json` with its
-  14 languages. `brand.py` adds it to VODKA's files; a language that is missing there shows English. `rebrand()` in `src/i18n.ts` turns VODKA into Amer in translated text; text built by hand must use `BRAND`.
-- **"VODKA core" stays VODKA** in every language: it is `vodka.exe`. So does the version under the F10 menu.
-- `tauri.conf.json` and `src/locales/` are never in a patch: `brand.py` changes them at build time.
-- New files in a release must also be allowed in the updater (`addon_entry` in `src-tauri/src/updater/amer.rs`), or
-  Update refuses the package.
-
-### Change the look
-
-- Default theme (black and maroon, preset id `ember`): `THEME` in `brand.py`, which sets it in all of the launcher, and
-  `EMBER` in the patch's `src-tauri/src/amer/mod.rs`, which sends it to F9 and F10. `brand.py` checks that they agree.
-- Icon: `scripts/amer/brand/icon.svg`, then `make-icons.cjs`. One-colour logo: `wine_glyph.py`, then `GLASS` in `brand.py` and `overlay_title.py`.
-
-### The add-on switches
-
-- Off stops an add-on, it does not delete it. **VI Emotes**: `park()` in `amer/emotes.rs` renames the three files that start VISE to
-  `*.amer-off` and leaves everything else, so its 594 MB package is downloaded once. Missing VISE files bring VISE's installer back.
-  Only **Clean install** deletes (`emotes::uninstall`).
-- **Kerosene** and **TrueKeys** are in our package: off takes their loader out (TrueKeys must give the game its own DLL back) and keeps the settings.
-- **Rich Presence** and TrueKeys' editor are programs: `amer/services.rs` ends what runs from their folder as soon as the switch is saved.
-- Files change at Play, never while the game runs. Lines of `note()` that start with "VI Emotes" also show in the launcher (`src/amer-notes.ts`).
+An add-on whose new release does not fit keeps its old version, with a ⚠️ in the run's summary. To stay on a version, add `"hold": true` to its `pin.json`.
 
 ## Known facts that look like bugs
 
-- `skuza/vodka` was gone on 2026-12-25. Builds use a copy on the same server (`VODKA_REPO` in the workflow and the scripts' defaults);
-  `ORIGINAL` in `prepare.py` refuses a v0.9.2 that is not skuza's.
-- "Latest" on GitHub is Amer LARP. Launchers up to the first v0.9.2 build then say "Expected a stable release"; **Pre-releases** ticked still finds ours.
-- Rust tests on Linux: `profiles::` has 2 failures on v0.8.x and 1 from v0.9.0 on. VODKA's own source has the same ones.
-- The folder `data\arak-bali\` and `mods\Kerosene\arak-bali-installed.json` keep the old name on purpose. They record
-  which add-ons are installed; renaming them orphans those installs.
-- `Amer.exe` has CompanyName "skuza": Tauri takes it from the identifier. The maintainer chose to leave it.
-- Prepare Shaders fails with 0x887E0003: the Direct3D 12 Agility SDK beside `vodka.exe` is missing or old. It is not in
-  the packages, as with VODKA; players install it in the launcher under System → Runtimes.
-- "The launcher and VODKA core builds differ": the settings still point at an older `vodka.exe`. Players fix it in
-  Settings → Launcher → Folders → VODKA core.
-- `Amer.exe` is not signed, so SmartScreen says "Unknown publisher".
-- The F9 overlay cannot show watts or temperatures: it would need new code in `vodka.exe` (rule 1).
-- VODKA moved from GitHub to git.gtahub.st (Forgejo) in December 2026; `VODKA_HOST` and `VODKA_REPO` in the workflow say
-  where. Never send a GitHub token there. Amer's own updater (`updater/amer.rs`) asks only
-  `ZuanCrisp/Amer-Launcher` on GitHub. VODKA's own one stays in the source, unused.
-- Rich Presence stays at v1.1.1: v1.2.0 has no `gta6_rpc.exe`, and installed launchers would drop its new files on Update.
-- TrueKeys and VI Emotes support one build of the game each. With another build they refuse and the game starts anyway.
-- Save import needs `<any folder>\7952987A\saves\...`.
-- The hidden `hello.asi` in Mods is VISE's sample for plugin authors. `vise-console.asi` is labelled Developer Console.
-- In a sandbox, `gh` may reach only this repository. Use `git ls-remote` and `curl` on github.com for the others.
+- The launcher and `tequila.exe` must name the same build (`TEQUILA_BUILD_ID`); the workflow takes it from the official `tequila.exe`.
+- The identifier stays `app.tequila.launcher`: settings, saves and cache are shared with Tequila's own launcher. Amer's switches are in `amer.json` there,
+  because Tequila's launcher drops what it does not know from its own file.
+- The theme is still called `sunset` inside: `prepare.py` turns every pink and violet in the CSS blue. The panels in the game get the blue accent by
+  `LARP_OVERLAY_THEME`; their name and logo are data in `tequila.exe` (rule 1).
+- Kerosene's and VISE's installers know Tequila, but their authors had not played with it when this was made (2026-12-28).
+- With VI Emotes on, Kerosene runs through VISE in `plugins/`, not from `mods/`.
+- `Amer-Tequila.yml` on the branch `lmb` only says to pick the branch `tequila`. GitHub shows a workflow only when the default branch has a file of its name.
+- The files are not signed, so SmartScreen says "Unknown publisher".

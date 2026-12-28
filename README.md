@@ -1,141 +1,80 @@
-<p align="center"><img src="docs/amer-logo.png" width="128" alt="Amer"></p>
+<p align="center"><img src="docs/logo.png" width="420" alt="Amer Tequila"></p>
 
-# Amer
+# Amer Tequila
 
 **Maintainer: [ZuanCrisp](https://github.com/ZuanCrisp)**
 
-> [!NOTE]
-> From **v1.1.2** on, Amer is built on [Vodka Continued](https://git.gtahub.st/ClemEsBot1/vodka-continued), which goes on from VODKA v0.9.2
-> after skuza stopped. If you have Amer v0.9.2, **Check for updates** in the launcher is enough. For larp-more-better there is
-> [Amer LARP](https://github.com/ZuanCrisp/Amer-Launcher/tree/lmb).
+Amer's launcher, in blue, for **[Tequila](https://github.com/recompdev/tequila)** by recompdev and its contributors. The game runs
+exactly as with Tequila: `tequila.exe`, its native version and its shaders are the official files, unchanged and checked by SHA-256.
 
-Amer is a rebranded build of **[Vodka Continued](https://git.gtahub.st/ClemEsBot1/vodka-continued)** by ClemEsBot1 and its
-contributors, the maintained version of VODKA by skuza (a Windows D3D12 Xbox Series compatibility layer and desktop launcher), with GTA VI Discord Rich Presence and the
-Kerosene trainer built in, and on Windows TrueKeys (native keyboard and mouse) and VI Emotes (emote wheel).
-**The game runs exactly as with Vodka Continued**: `vodka.exe` (their `vodka-continued.exe`) and `shader-replace` are the
-official files of the matching release. The only change in it is the name and logo on the F9 and F10 panels. Data only, no
-code ([`scripts/amer/overlay_title.py`](scripts/amer/overlay_title.py)).
-The launcher is rebuilt.
+![Play](docs/home.png)
 
-**This repository and its releases contain no game files, game code, game assets, saves or caches.**
-Supply your own copy of the title. Not affiliated with the game's developer or publisher. Amer is an
-independent fan build: it is not made, endorsed or supported by skuza, ClemEsBot1 or the contributors, so please report
-Amer problems here, not to them.
+**This repository and its releases contain no game files, saves or caches.** Bring your own copy of the game. Amer is an
+independent fan build, not made or supported by Tequila or the game's makers. Problems with Amer belong
+[here](https://github.com/ZuanCrisp/Amer-Launcher/issues), not with them.
 
-## Privacy
+## Download
 
-Amer sends nothing about you. The crash reports that Vodka Continued's own launcher can send are not in Amer's. The game itself can only
-reach your own PC: the program blocks every other connection it tries. The launcher goes online to look for updates here on GitHub, and
-to download what you ask for: runtimes, VI Emotes, updates of your mods. Discord Rich Presence talks to Discord while it is on.
-
-## Credits
-
-All the hard work, the program that makes the game run, is theirs: skuza's VODKA ([Ko-fi](https://ko-fi.com/skuza)), and since then
-[Vodka Continued](https://git.gtahub.st/ClemEsBot1/vodka-continued) by ClemEsBot1 and its contributors.
-
-## What is different from Vodka Continued
-
-| | Vodka Continued | Amer |
-| --- | --- | --- |
-| Launcher | `vodka-continued-launcher.exe` | `Amer.exe` (Linux: `amer-launcher`), new name and icon |
-| Runtime (`vodka.exe`, `shader-replace`) | official | **the same official files**; only F9 and F10 show AMER and the wine glass logo |
-| Logo and themes | theirs, 6 themes | Amer wine glass, black and maroon by default, 9 themes |
-| Updates | git.gtahub.st | this repository, so the launcher always matches the bundled runtime |
-| Data folder (saves, `settings.ini`, shader cache, launcher settings) | `%APPDATA%\app.skuza.vodka` | **the same folder**: switching keeps everything |
-| Discord Rich Presence | – | **Settings → Game → General → Discord Rich Presence (GTA VI)** |
-| Trainer / mod menu | – | **Settings → Game → General → Kerosene trainer (mod menu)**, F4 in game |
-| Native keyboard and mouse (Windows) | VODKA's own keyboard mode | optional **Settings → Game → General → TrueKeys**, with **Key bindings** to remap |
-| Emote wheel (Windows) | – | optional **Settings → Game → General → VI Emotes**, on VISE (downloaded on first Play) |
-| Clean install | – | **System → Health → Clean install**: deletes the ticked caches, settings, mods, logs and saves; saves are copied to Downloads and verified first |
-| Pre-release updates | stable only | stable by default; tick **Pre-releases** beside *Check for updates* to be offered release candidates too |
-
-Discord Rich Presence is the official, unmodified release of
-[michaelpopi1/GTA-VI-Rich-Presence](https://github.com/michaelpopi1/GTA-VI-Rich-Presence)
-(radio Listening mode, 160 regions, 323 vehicles, JoySystem covers, runner button) with its own Discord
-application and art, so nothing needs uploading. The launcher only adds the on/off toggle and starts and stops it
-with the game. Details: [rpc/README.md](rpc/README.md).
-
-The trainer is the official, unmodified release of [ACDevkit/Kerosene](https://github.com/ACDevkit/Kerosene)
-(MIT), the all-in-one story-mode mod menu: god mode, 327 vehicles with a mod shop, every weapon, the whole wardrobe,
-model changer, teleport to 1,414 places, time and weather, spawner, Spooner and 24 sandbox toys, in 9 languages.
-Turn it on, press **Play**, then press **F4** (or **RB + d-pad left**) in the game. Story mode only.
-Details: [trainer/README.md](trainer/README.md).
-
-TrueKeys is the official, unmodified Windows release of [FiveNine/truekeys](https://github.com/FiveNine/truekeys)
-(GPL-3.0): every key sends the game's own control action for what you are doing (on foot, aiming, driving, flying,
-menus) instead of a pretend controller, and button prompts show keycaps. Turn it on and press **Play**: the launcher
-runs TrueKeys' own installer on the game folder (it switches VODKA's keyboard mode off while it is on). **Key
-bindings** next to the toggle opens TrueKeys' editor. TrueKeys supports one build of the game only.
-Details: [truekeys/README.md](truekeys/README.md).
-
-VI Emotes ([skicarver522/VI-Emotes](https://github.com/skicarver522/VI-Emotes)) adds an emote wheel with 157 dances
-and emotes with music, on [VISE](https://github.com/letilav0/VISE) (MIT), which Amer bundles. VI Emotes' own
-package (music and animation clips that belong to others) is **not** in Amer's releases: the launcher downloads
-the pinned release from VI Emotes' GitHub the first time you play with it on, and checks its SHA-256.
-Details: [vi-emotes/README.md](vi-emotes/README.md).
-
-## Downloads
-
-Every [release](https://github.com/ZuanCrisp/Amer-Launcher/releases) called Amer v… has these files:
+From [Releases](https://github.com/ZuanCrisp/Amer-Launcher/releases), the ones called **Amer Tequila**:
 
 | File | |
 | --- | --- |
-| `Amer-Setup.exe` | Windows installer, per user, no administrator rights |
-| `amer-win64.zip` | Windows portable: extract and run `Amer.exe` |
-| `amer-linux-x86_64.tar.gz` | Linux (only when that release has one) |
-| `SHA256SUMS.txt` | hashes, e.g. `Get-FileHash -Algorithm SHA256 .\amer-win64.zip` |
+| `Amer-Tequila-Setup.exe` | Installs for your Windows user, without administrator rights |
+| `Amer-Tequila-win64.zip` | Unpack into a folder of its own and start `Amer-Tequila.exe` |
 
-Requirements and game setup are the same as Vodka Continued: see [its README](https://git.gtahub.st/ClemEsBot1/vodka-continued).
+Windows 10 or 11, 64-bit. Tequila is made for NVIDIA RTX cards. The files are not signed, so Windows may say "Unknown publisher". Do
+not unpack it into the game's folder or over another Amer.
 
-## Building releases
+## The first start
 
-"VODKA" below is Vodka Continued.
+1. **PC Setup** opens. Choose the game's folder; `tequila.exe` is found by itself.
+2. Install what is missing under **Runtimes**.
+3. Press **Prepare Shaders**, or **Play**.
 
-Everything runs in one workflow, **Amer** (`.github/workflows/Amer-Vodka.yml`), started by hand: Actions → Amer → Run
-workflow. Leave both fields as they are to bring everything up to date. A run with nothing new builds nothing.
+Already played? **PC Setup** brings your saves and settings over: **Import from VK** reads Amer (the red one) and VODKA, and
+**Saves** takes any other folder. They are copied, and yours are backed up first.
 
-- It follows Vodka Continued: every stable release from v1.1.2 on, plus its newest pre-release while it is ahead of the
-  newest stable one. Nothing is deleted: older releases stay available.
-- For a new VODKA release it ports the newest `patches/<tag>.patch` (three-way merge + launcher UI tests). If the
-  launcher changed too much, it opens an issue instead, and the current releases stay.
-- The add-ons (Rich Presence, Kerosene, TrueKeys, VISE, VI Emotes) move to their newest official release, checked
-  against the project's own SHA-256 list where there is one.
-- A published release is never replaced, unless **Rebuild** is ticked together with its version. The launcher offers such a
-  rebuild of the version it already is as an update.
-- Release descriptions are Vodka Continued's own after a few lines of Amer's; titles say Amer.
-- When a step fails, an issue has the failing step and the end of its log. [AGENTS.md](AGENTS.md) says how to fix it,
-  for people and AI agents.
+**Experimental: Native PC renderer** on the Play page makes a Windows program from your own copy of the game. It needs about 10 GB free,
+and its first start can take half an hour or more.
 
-## Repository layout
+## What Amer adds
 
-| Path | Contents |
-| --- | --- |
-| everything from VODKA | VODKA v0.7.7 source with the Amer launcher changes applied (for reference; releases use the patches) |
-| `patches/<tag>.patch` | the launcher changes for each upstream tag (what CI applies) |
-| `rpc/pin.json` | the pinned official Rich Presence release and its SHA-256 |
-| `trainer/pin.json` | the pinned official Kerosene release and its SHA-256 |
-| `truekeys/pin.json` | the pinned official TrueKeys release and its SHA-256 |
-| `vise/pin.json`, `vi-emotes/pin.json` | the pinned VISE bundle (shipped) and VI Emotes release (downloaded by the launcher) |
-| `scripts/amer/` | build, port, packaging, installer, release-notes and developer scripts |
-| `AGENTS.md` | how to maintain Amer, for people and AI agents (`AGENTS-VODKA.md` is VODKA's own guide) |
-| `.github/workflows-upstream-archive/` | VODKA's own workflows, disabled |
+- The look, the name and the opening. **Settings → Game & Paths** has Tequila's other colour themes too.
+- **Mods → Amer add-ons.** All off until you turn them on. They are the official, unmodified releases:
 
-## Contributors
+  | | |
+  | --- | --- |
+  | [Kerosene](https://github.com/ACDevkit/Kerosene) | Story-mode mod menu: F4, or RB + D-pad left |
+  | [VI Emotes](https://github.com/skicarver522/VI-Emotes) | 157 dances and emotes: hold B, or D-pad left + R3. Downloaded from its own release with the first Play. Runs on [VISE](https://github.com/letilav0/VISE) |
+  | [TrueKeys](https://github.com/FiveNine/truekeys) | The game's own keyboard and mouse controls, with key icons |
 
-| | Role |
-| --- | --- |
-| [ZuanCrisp](https://github.com/ZuanCrisp) | Maintainer: Amer concept, branding and releases |
-| Claude (Anthropic) | Launcher patches, release and auto-update workflows |
-| [skuza](https://git.gtahub.st/skuza/vodka) and VODKA contributors | VODKA: the runtime and launcher Amer is built on, and all of the work that makes the game run |
-| [michaelpopi1](https://github.com/michaelpopi1/GTA-VI-Rich-Presence) | GTA VI Discord Rich Presence |
-| [ACDevkit and the Kerosene contributors](https://github.com/ACDevkit/Kerosene) | Kerosene trainer (built on [ViceHook](https://github.com/0x000NULL/vicehook)) |
-| [FiveNine](https://github.com/FiveNine/truekeys) and ClearW0lf | TrueKeys native keyboard and mouse, and its bindings editor |
-| [letilav0](https://github.com/letilav0/VISE) and [skicarver522](https://github.com/skicarver522/VI-Emotes) | VISE script extender, VI Emotes |
+  They are made for Tequila's relatives, and their authors have not played them with Tequila yet. If the game does not start, turn them off.
+- **Settings → Game & Paths → Clean install** deletes what you tick, after copying your saves to Downloads and checking the copy.
+- **Updates** come from this page. Click the version at the top right. An update keeps your saves, settings and mods.
 
-## License
+## Good to know
 
-GPL-3.0, like VODKA and GTA-VI-Rich-Presence. See [LICENSE](LICENSE); the Rich Presence license ships as
-`rpc/LICENSE` in every release. Kerosene is MIT-licensed; its license and third-party notices ship unchanged in
-`trainer/kerosene/licenses/`. TrueKeys is GPL-3.0; its license and third-party notices ship unchanged as
-`trainer/truekeys/LICENSE.txt` and `THIRD-PARTY.txt`. VISE is MIT; its licenses ship unchanged in
-`trainer/vise/licenses/`. VODKA is a fork of larp by larpcity.
+- The panels inside the game (F1, F9 and F10) are Tequila's own and say so.
+- Settings, saves and the shader cache are in Tequila's own folder (`%APPDATA%\app.tequila.launcher`), so both launchers use the same.
+
+## Privacy
+
+Amer sends nothing about you. The launcher goes online for updates here on GitHub, and for what you ask it to download: runtimes, mods,
+VI Emotes. Its report of a problem is a file on your own PC. Discord Rich Presence is off until you turn it on. The game's own network
+calls are answered on your PC, as in Tequila.
+
+## The other editions
+
+| | Runner | Branch |
+| --- | --- | --- |
+| 🔴 **Amer** | [Vodka Continued](https://git.gtahub.st/ClemEsBot1/vodka-continued) | [`vodka`](https://github.com/ZuanCrisp/Amer-Launcher/tree/vodka) |
+| 🟣 **Amer LARP** | [larp-more-better](https://github.com/larp-more-better/larp-more-better) | [`lmb`](https://github.com/ZuanCrisp/Amer-Launcher/tree/lmb) |
+| 🔵 **Amer Tequila** | [Tequila](https://github.com/recompdev/tequila) | this one |
+
+They have their own folders, releases and updates, and can be installed side by side.
+
+## Thanks and licence
+
+The hard work is that of [Tequila](https://github.com/recompdev/tequila)'s makers and of the projects it stands on, which
+`ATTRIBUTION.md` in the package lists. If you like it, [support them](https://buymeacoffee.com/recompdev). All of it, and Amer, is under
+the [GPL-3.0](LICENSE). The add-ons keep their own licences, which are in the package.
