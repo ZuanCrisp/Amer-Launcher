@@ -1,0 +1,142 @@
+// Pictures of the launcher's real pages without Windows, and a check of them.
+//
+//   AMER_DUMP=/tmp/boot.json cargo test amer_dump            in <source>/launcher/src-tauri, after prepare.py
+//   npx vite build --outDir /tmp/ui --emptyOutDir            in <source>/launcher
+//   node scripts/tequila/mockup/shots.cjs /tmp/ui /tmp/boot.json <output folder> [scale]
+//
+// The backend is faked (a made-up PC). It fails on a page error, a header that does not fit, and a missing name.
+// It also lists the texts that still say Tequila. Needs playwright.
+const { chromium } = require('playwright')
+const fs = require('fs')
+const http = require('http')
+const path = require('path')
+
+const [dist, dump, out, scale = '1'] = process.argv.slice(2)
+if (!out) throw new Error('usage: node shots.cjs <built ui> <boot.json> <output folder> [scale]')
+const boot = JSON.parse(fs.readFileSync(dump, 'utf8'))
+Object.assign(boot.config.paths, { gameDir: 'D:\\Games\\GTA VI', larpExe: 'C:\\Game\\Amer Tequila\\tequila.exe', dataDir: 'C:\\Game\\Amer Tequila\\data', cacheDir: 'C:\\Game\\Amer Tequila\\cache' })
+const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.jpg': 'image/jpeg', '.png': 'image/png' }
+fs.mkdirSync(out, { recursive: true })
+const server = http.createServer((req, res) => {
+  const asked = decodeURIComponent(new URL(req.url, 'http://x').pathname)
+  const file = path.join(path.resolve(dist), asked === '/' ? 'index.html' : asked)
+  if (!file.startsWith(path.resolve(dist)) || !fs.existsSync(file)) { res.writeHead(404); return res.end() }
+  res.writeHead(200, { 'content-type': types[path.extname(file)] || 'application/octet-stream' })
+  fs.createReadStream(file).pipe(res)
+})
+
+// Runs in the page: answers what the pages ask the Rust side.
+function fakeBackend([boot, update]) {
+  let next = 0
+  const GB = 2 ** 30
+  let addons = { kerosene: true, trueKeys: false, viEmotes: false }
+  const cpu = { subrenderWorkers: null }
+  window.calls = []
+  window.__TAURI_INTERNALS__ = {
+    metadata: { currentWindow: { label: 'main' }, currentWebview: { windowLabel: 'main', label: 'main' } },
+    transformCallback: f => { const id = ++next; window['_' + id] = f; return id },
+    unregisterCallback() {},
+    convertFileSrc: p => p,
+    async invoke(cmd, args) {
+      if (!cmd.startsWith('plugin:')) window.calls.push([cmd, args])
+      switch (cmd) {
+        case 'bootstrap': return boot
+        case 'hardware_info': return { displayWidth: 1920, displayHeight: 1080, gpu: 'NVIDIA GeForce RTX 5060', vramBytes: 8 * GB, vramBudgetBytes: 7.2 * GB, ramBytes: 16 * GB, logicalCores: 12, os: 'Windows 11', arch: 'blackwell', vendorId: 4318, driverVersion: '621.47', cpu: { name: 'Example CPU', hybrid: false, x3d: false, logicalCores: 12 }, cpuAuto: { profile: null, values: cpu, reason: '' }, cpuProfiles: [] }
+        case 'amer_settings': return addons
+        case 'amer_save': addons = args.settings; return null
+        case 'amer_clean_sizes': return { cache: 9019431321, settings: 42000, mods: 23000000, logs: 36700160, saves: 1156340, downloads: 'C:\\Users\\Player\\Downloads' }
+        case 'amer_clean': return { freed: 9100000000, backup: { path: 'C:\\Users\\Player\\Downloads\\Amer Backup 2026-12-28', files: 12 }, problems: [] }
+        case 'list_mods': return { dir: 'C:\\Game\\Amer Tequila\\mods', allOff: false, envOff: false, gameFolder: null, mods: [] }
+        case 'list_trophies': return { recorded: false, trophies: [] }
+        case 'load_settings': return {}
+        case 'mfg_status': return { found: true, path: null, streamline: true }
+        case 'native_state': return { folder: 'C:\\Game\\Amer Tequila\\native', missing: [], running: false, made: false, madeBytes: 0, pipelineBytes: 0, freeBytes: 200 * GB, neededBytes: 3 * GB, cacheFreeBytes: 200 * GB, cacheNeededBytes: GB }
+        case 'check_game_folder': return { id: 'gamefiles', title: 'Game files', status: 'ok', detail: 'Found', admin: false, reboot: false }
+        case 'check_update': return { currentVersion: boot.appVersion, latestVersion: update ? '9.9.9' : boot.appVersion, updateAvailable: update, releaseName: 'Amer Tequila v9.9.9', releaseUrl: '', notes: 'Example notes.', assetUrl: 'x', assetSize: 1, checksumsUrl: 'x', source: 'GitHub' }
+        case 'discord_rpc_status': return { state: 'disabled', message: 'Disabled', appIdSource: null, gameRunning: false, telemetryAvailable: false, onMission: false, regionsFile: '' }
+        case 'load_bindings': return { path: '', exists: false, bindings: {}, warnings: [], extraLines: [] }
+        case 'marketplace_browse': return { mods: [], total: 0, categories: [], sources: [], page: 0, pages: 0 }
+        case 'game_running': case 'benchmark_available': case 'has_settings_backup': case 'plugin:window|is_maximized': return false
+        case 'plugin:event|listen': return next++
+        case 'plugin:window|scale_factor': return 1
+      }
+      if (cmd.startsWith('plugin:')) return null
+      return /checks|status|saves|list|outputs/.test(cmd) ? [] : null
+    },
+  }
+  window.__TAURI_EVENT_PLUGIN_INTERNALS__ = { unregisterListener() {} }
+}
+
+;(async () => {
+  await new Promise(done => server.listen(0, '127.0.0.1', done))
+  const url = `http://127.0.0.1:${server.address().port}/`
+  const browser = await chromium.launch()
+  const errors = []
+  const open = async (options = {}, language = 'en', update = false) => {
+    const page = await browser.newPage({ viewport: { width: 1280, height: 720 }, deviceScaleFactor: Number(scale), ...options })
+    page.on('pageerror', e => errors.push(e.message))
+    await page.addInitScript(language => { try { localStorage.setItem('tequila.setupSeen', '1'); localStorage.setItem('tequila.language', language) } catch {} }, language)
+    await page.addInitScript(fakeBackend, [boot, update])
+    await page.goto(url)
+    return page
+  }
+  let page = await open()
+  for (const at of [350, 1300]) {
+    await page.waitForTimeout(at === 350 ? 350 : 950)
+    await page.screenshot({ path: path.join(out, `splash-${at}.png`) })
+  }
+  await page.waitForTimeout(1800)
+  if (await page.locator('#teq-splash').count()) errors.push('the opening does not end')
+  const seen = new Set()
+  const shot = async name => {
+    await page.waitForTimeout(450)
+    await page.screenshot({ path: path.join(out, name + '.png') })
+    for (const text of await page.evaluate(() => {
+      const found = []
+      const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT)
+      while (walk.nextNode()) if (walk.currentNode.parentElement?.checkVisibility()) found.push(walk.currentNode.textContent.trim())
+      for (const e of document.querySelectorAll('[title],[aria-label]')) if (e.checkVisibility()) found.push(e.title, e.getAttribute('aria-label') || '')
+      return found.filter(t => /(?<!amer )tequila/i.test(t))
+    })) if (!seen.has(text)) { seen.add(text); console.log(`${name}: ${text.slice(0, 170)}`) }
+  }
+  if (!/AMER\s*TEQUILA/.test(await page.locator('.brand-home').innerText())) errors.push('no name in the header')
+  for (const tab of ['Play', 'Setup', 'Settings', 'Runtimes', 'Mods', 'Marketplace', 'Trophies', 'Console']) {
+    await page.locator('#tab-' + tab).click()
+    await shot(tab.toLowerCase())
+  }
+  await page.locator('#tab-Settings').click()
+  await page.locator('[data-settings-tab="game"]').click()
+  await page.locator('#amer-clean').scrollIntoViewIfNeeded()
+  await shot('launcher')
+  await page.locator('#about-tequila').scrollIntoViewIfNeeded()
+  await shot('about')
+  await page.locator('[data-amer="clean"]').click()
+  await shot('clean')
+  await page.locator('.amer-dialog [value="clean"]').click()
+  await shot('clean-done')
+  await page.locator('.amer-dialog [value="again"]').click()
+  await page.waitForTimeout(200)
+  await page.locator('#tab-Mods').click()
+  await page.locator('[data-amer-addon="viEmotes"]').evaluate(box => box.click())
+  await page.waitForTimeout(200)
+  const calls = await page.evaluate(() => window.calls)
+  const last = name => calls.filter(([cmd]) => cmd === name).at(-1)?.[1]
+  if (!last('amer_save')?.settings.viEmotes || !last('amer_save').settings.kerosene) errors.push('the add-on switch does not save')
+  if (last('amer_clean')?.items.saves !== false || !last('amer_clean').items.cache || !calls.some(([c]) => c === 'amer_restart')) errors.push('Clean install sends something else')
+  await page.close()
+  // The header in every width and in long languages.
+  for (const language of ['en', 'de', 'fr', 'ru', 'ja']) for (const width of [1920, 1280, 1024]) {
+    page = await open({ viewport: { width, height: 720 } }, language, true)
+    await page.waitForTimeout(700)
+    const nav = await page.evaluate(() => { const n = document.querySelector('.top-nav'); return [n.scrollWidth, n.clientWidth, n.dataset.dense, document.querySelector('.edition').checkVisibility()] })
+    if (nav[0] > nav[1]) errors.push(`${language} ${width}: the header is ${nav[0]} wide`)
+    if ((width === 1920 || language === 'en' && width === 1280) && !nav[3]) errors.push(`${language} ${width}: no badge`)
+    console.log(`header ${language} ${width}: step ${nav[2]}, badge ${nav[3]}`)
+    if (language === 'de' && width === 1024) { await page.keyboard.press('Escape'); await page.waitForTimeout(400); await page.locator('#tab-Mods').click(); await page.waitForTimeout(300); await page.screenshot({ path: path.join(out, 'mods-de-1024.png') }) }
+    await page.close()
+  }
+  console.log(errors.length ? 'ERRORS:\n' + errors.join('\n') : 'no page errors')
+  await browser.close()
+  server.close()
+  process.exitCode = errors.length ? 1 : 0
+})()

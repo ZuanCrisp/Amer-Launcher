@@ -1,100 +1,90 @@
-# Working on Amer LARP
+# Working on Amer Tequila
 
 Guide for any AI agent (or person) maintaining this branch. `CLAUDE.md` points here.
 
 ## What this is
 
-[ZuanCrisp](https://github.com/ZuanCrisp)'s launcher for [larp-more-better](https://git.gtahub.st/larp-more-better/larp-more-better) (LMB, GPL-3.0).
-From v0.9 on LMB makes the game, `larp.exe`, on the player's PC (**Native Setup**), with its official tools, which we ship unchanged. The launcher is LMB's own launcher code with another window: Amer's.
-Branch `lmb`. **Amer on VODKA is the branch `vodka`**, stopped at v0.9.2, with its own workflow, guide and README.
+[ZuanCrisp](https://github.com/ZuanCrisp)'s launcher for [Tequila](https://github.com/recompdev/tequila) (GPL-3.0-or-later): Tequila's own launcher with
+Amer's name, a blue look and Amer's add-ons. The runner is shipped unchanged.
+Branch `tequila`. The other editions are the branches `vodka` (red, "Amer") and `lmb` (violet, "Amer LARP", the default branch), each with its own
+guide, workflow, tags and releases.
 
 ## Rules
 
-1. **Never change what the runner does.** Every official file goes into the package byte for byte; `package.py` checks it.
-2. **Never disturb Amer on VODKA.** Do not touch the branch `vodka` or its releases. Our tags are `larp-v0.9.1`, never `v0.9.1`: that
-   one is theirs. Our newest stable release is "Latest" (the maintainer's choice, 2026-12-24). Launchers of Amer on VODKA look there for updates, so
-   their check now ends with "Expected a stable release"; with **Pre-releases** ticked it still finds v0.9.2. They never install our files.
-3. **LMB's launcher code is used, not copied by hand.** It comes from LMB's source at each build. Do not fork its behaviour here.
-4. **Add-ons are official and unmodified**, pinned by SHA-256 in `addons/*/pin.json`, and off by default. VI Emotes contains other people's
-   music and animations: ship only its pin.
-5. Do not rename the repository, `Amer-LARP.exe`, `Amer-LARP-win64.zip` or `SHA256SUMS.txt`: installed launchers look for them.
-6. Be kind to LMB, VODKA and the add-ons in public text. Credit them. Never send a GitHub token to git.gtahub.st.
-7. Show pictures before changing how the launcher looks (`scripts/larp/mockup/shots.cjs`). Say plainly what was not tested: nothing here can run
-   the game.
+1. **Never change what the runner does.** Every official file but `tequila-launcher.exe` goes into the package byte for byte; `package.py` checks it.
+2. **Never disturb the other editions.** Our tags are `tequila-v0.8.1`. `v…` is red, `larp-v…` is violet. Our releases never become "Latest".
+3. **Tequila's source is used, not copied.** It is cloned at each build. What Amer changes in it are the rules in `prepare.py`, nothing else.
+4. **Add-ons are official and unmodified**, pinned by SHA-256 in `addons/*/pin.json`, and off by default. VI Emotes contains other people's music and
+   animations: ship only its pin. Turning one off only stops it; what was downloaded stays (the maintainer's wish).
+5. **Nothing is sent out.** No crash reports, no counting.
+6. Do not rename the repository, `Amer-Tequila.exe`, `Amer-Tequila-win64.zip` or `SHA256SUMS.txt`: installed launchers look for them.
+7. Be kind to Tequila and the add-ons in public text. Their credits and their support link stay under About. Never send a GitHub token to git.gtahub.st.
+8. Trials go to the branch `dev`; do not make other branches. A run from `dev` builds and tests, and publishes nothing.
+9. Say plainly what was not tested: nothing here can run the game.
 
-Commits: author `ZuanCrisp <165035502+ZuanCrisp@users.noreply.github.com>`, straight to `lmb`, no pull request unless asked. The maintainer reads
-Indonesian.
+Commits: author `ZuanCrisp <165035502+ZuanCrisp@users.noreply.github.com>`, no pull request unless asked. The maintainer reads Indonesian.
 
 ## Where things are
 
 | Path | What |
 | --- | --- |
-| `app/src-tauri/src/gui/amer.rs` | **The bridge.** A child module of LMB's `gui.rs`: turns its state into JSON and passes buttons on by number |
-| `app/src-tauri/src/window.rs` | The Tauri window: one thread owns LMB's state, commands send it work, it sends the new state back |
-| `app/src-tauri/src/amer/` | What LMB does not have: add-ons, saves (from Amer on VODKA), Clean install, Amer's settings |
-| `app/ui/` | The pages. Plain HTML, CSS and JavaScript, no build step. `launcher.css` is Amer's old style, `larp.css` the rest |
-| `scripts/larp/prepare.py` | Puts `app/` into LMB's source and changes the few names it must. **Everything Amer changes in LMB's code is here** |
-| `scripts/larp/releases.py` | Which LMB releases to build; downloads and checks source, package and add-ons |
-| `scripts/larp/package.py`, `setup.nsi` | The ZIP, the release notes and the installer |
-| `scripts/larp/update-pins.sh` | Moves the add-ons to their newest release |
-| `scripts/larp/verify-release.sh` | Checks a published release from the outside |
-| `scripts/larp/tests/` | Tests of the pages and of the release choice |
+| `scripts/tequila/prepare.py` | Puts `app/` into Tequila's source and changes what it must there. **Everything Amer changes in Tequila's code is here** |
+| `app/src-tauri/src/amer/` | Add-ons, Clean install, save backup; `update.rs` is the update channel, a child of Tequila's `updater.rs` |
+| `app/ui/` | `amer.ts` (add-ons card, Clean install), `amer-name.ts` (which "Tequila" becomes "Amer Tequila"), `amer.css`, `splash.ts`, `texts.json` (translations), pictures |
+| `scripts/tequila/brand/` | `icon.svg`, and `make-art.cjs`, which draws the pictures and the icon |
+| `scripts/tequila/releases.py` | Which Tequila releases to build; downloads and checks source, package and add-ons |
+| `scripts/tequila/package.py`, `setup.nsi` | The ZIP, the release notes and the installer |
+| `scripts/tequila/update-pins.sh` | Moves the add-ons to their newest release |
+| `scripts/tequila/verify-release.sh` | Checks a published release from the outside |
+| `scripts/tequila/mockup/shots.cjs` | Opens every page without Windows, checks them and takes pictures |
 
-## A new LMB release
+## A new Tequila release
 
-Actions → **Amer LARP** → Run workflow, branch `lmb`, fields left alone. It reads both of LMB's homes, GTAHub and GitHub, builds every stable LMB release from v0.9.0 on that is missing here, and a
-hotfix newer than the newest stable one. A published release is never replaced, except with `rebuild` and its `tag`. Then:
+Actions → **Amer Tequila** → Run workflow, branch `tequila`, fields left alone. It builds every stable Tequila release from v0.8.1 on that is missing here, and a
+preview newer than the newest stable one (published as a pre-release, which the launcher does not offer). A published release is never replaced, except with
+`rebuild` and its `tag`; launchers then see the newer build number and offer it. Then:
 
 ```bash
-bash scripts/larp/verify-release.sh v0.9.1
+bash scripts/tequila/verify-release.sh v0.8.1
 ```
 
-There is no patch to port. New **settings** show up by themselves: the pages are drawn from LMB's own list, and `GROUPS` in `app/ui/settings.js` only sorts the
-ones it knows. A new **page or button** of LMB does not show up by itself: add its number to `IDS` in `gui/amer.rs` and a button to `app/ui/`.
-`prepare.py` prints the buttons that Amer does not know yet, as a notice in the run.
+There is no patch to port. New settings and pages of Tequila show up by themselves.
 
 ## Build and test here
 
 ```bash
-git clone --depth 1 --branch v0.9.1 https://git.gtahub.st/larp-more-better/larp-more-better.git /tmp/lmb
-python3 scripts/larp/prepare.py --source /tmp/lmb --version v0.9.1
-cd /tmp/lmb/launcher/apps/amer && cargo test amer_ && cargo build
+git clone --depth 1 --branch v0.8.1 https://github.com/recompdev/tequila.git /tmp/teq
+python3 scripts/tequila/prepare.py --source /tmp/teq --version v0.8.1
+cd /tmp/teq/launcher && pnpm install && pnpm build && cd src-tauri && AMER_DUMP=/tmp/boot.json cargo test amer_
+node scripts/tequila/mockup/shots.cjs /tmp/teq/launcher/dist /tmp/boot.json /tmp/shots
 ```
 
-- After a change in `app/`, run `git -C /tmp/lmb checkout launcher` and `prepare.py` again.
-- Linux needs `libwebkit2gtk-4.1-dev`. Windows code can be checked on Linux with `cargo check --target x86_64-pc-windows-gnu` (needs `mingw-w64`).
-- Update: `cd ../larp-launcher && AMER_ZIP=<Amer-LARP-win64.zip> cargo test --lib amer_`. The pages: `node --test scripts/larp/tests/*.test.mjs`.
-- Pictures: `AMER_DUMP=/tmp/dump.json cargo test amer_dump`, then `node scripts/larp/mockup/shots.cjs /tmp/dump.json <out>`.
-- To see it run, put the program as `Amer-LARP.exe` beside LMB's `bin` folder. On Linux everything works except starting the game, updates and downloads.
-- Amer's tests have `amer_` in their name. LMB's own tests stay with LMB.
+- After a change, start from a clean source again: `git -C /tmp/teq checkout launcher && git -C /tmp/teq clean -fd launcher`.
+- Linux needs `libwebkit2gtk-4.1-dev`. A few of Tequila's own tests only pass on Windows, where the workflow runs all of them.
+- Amer's tests have `amer_` in their name.
 
 ## When a run fails
 
-The issue "Amer LARP workflow failed" has the first errors and the end of the log.
+The issue "Amer Tequila workflow failed" has the first errors and the end of the log.
 
 | Step | Usually |
 | --- | --- |
-| Newest releases, source and official package | A download or hash. Run it again. If LMB moved, change `LMB_HOST` in the workflow and `HOSTS` in `releases.py`. If its package has other names, `package_parts` |
-| Put Amer's launcher into the source | "... not found": LMB renamed something a rule looks for. Find it in LMB's source and adjust that rule in `prepare.py`. Never drop a rule: they keep Update on our releases and Amer's programs from being taken for the game |
-| Test the launcher, Build | LMB renamed or changed something that `gui/amer.rs` uses. The compiler names it. Look at the same place in LMB's `gui/paint.rs` for how it uses the new one |
-| Package | LMB's package has another layout, or an add-on lacks a file |
-| Start the packaged launcher | It does not see that the setup comes first, or closes by itself: its log is above the error |
+| Newest releases, source and official package | A download or hash. Run it again. If Tequila moved, change `HOSTS` in `releases.py` |
+| Put Amer's launcher into the source | "0 matches for …": Tequila changed a line that a rule looks for. Find the new one in its source and adjust that rule in `prepare.py`. Never drop one that is `needed` |
+| Build the pages, Look at every page | Tequila renamed something that `app/ui/amer.ts` uses, or the header has no room for the name |
+| Test the launcher, Build | The same in Rust. The compiler names it |
+| Package | Tequila's package has another layout, or an add-on lacks a file |
 
 An add-on whose new release does not fit keeps its old version, with a ⚠️ in the run's summary. To stay on a version, add `"hold": true` to its `pin.json`.
 
 ## Known facts that look like bugs
 
-- `release-manifest.json` is LMB's with our own file list. Its launcher copies an installation by that list and Update compares with it, so it must be right.
-- After an update from v0.8.1 the old game in `bin/` still starts until Native Setup is done. That is LMB's own way; `native.needed` in `gui/amer.rs` follows it.
-- `app/` needs LMB v0.9.0 or newer (`FIRST` in `releases.py`). Amer LARP v0.8.1 cannot be built again from here.
-- Not known yet: whether VISE, and with it VI Emotes, loads in the v0.9 game. `larp.exe` now stands beside the launcher and loads `mods/` itself, while LMB's
-  launcher still installs VISE in `bin/`. Without VISE, Kerosene goes in `mods/`, which LMB's guide names. Ask a player for `logs/` before changing it.
-- LMB asks for a second click before it deletes something. Our pages ask in a dialog instead and pass `sure` on.
-- F9 and F10 in the game say LMB: that text is in `larp.exe` (rule 1).
-- Controller buttons cannot be swapped: `larp.exe` has no such setting. Keyboard keys are `[controls.bindings]` in `lmb.toml`.
-- Every `.exe` beside the launcher is taken for the game unless `is_runtime_exe` (in LMB's `discover.rs`, changed by `prepare.py`) knows it.
-- `Amer-Vodka.yml` on this branch only says to pick the branch `vodka`. GitHub shows a workflow only when the default branch has a file of its name.
-- Rich Presence stays at v1.1.1: v1.2.0 has no `gta6_rpc.exe`.
-- `rpc/` stands beside the launcher, not in `addons/`, because the helper looks for `data` and `logs` one folder up.
-- `recomplauncher.json` is left out of the package: RecompLauncher would put LMB's own launcher back.
+- The launcher and `tequila.exe` must name the same build (`TEQUILA_BUILD_ID`); the workflow takes it from the official `tequila.exe`.
+- The identifier stays `app.tequila.launcher`: settings, saves and cache are shared with Tequila's own launcher. Amer's switches are in `amer.json` there,
+  because Tequila's launcher drops what it does not know from its own file.
+- The theme is still called `sunset` inside: `prepare.py` turns every pink and violet in the CSS blue. The panels in the game get the blue accent by
+  `LARP_OVERLAY_THEME`; their name and logo are data in `tequila.exe` (rule 1).
+- Kerosene's and VISE's installers know Tequila, but their authors had not played with it when this was made (2026-12-28).
+- With VI Emotes on, Kerosene runs through VISE in `plugins/`, not from `mods/`.
+- `Amer-Tequila.yml` on the branch `lmb` only says to pick the branch `tequila`. GitHub shows a workflow only when the default branch has a file of its name.
 - The files are not signed, so SmartScreen says "Unknown publisher".

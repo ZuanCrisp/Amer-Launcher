@@ -1,119 +1,102 @@
-//! What Amer adds to larp-more-better's launcher. Everything the launcher itself does (settings, play, crash
-//! help, mods, updates, PC checks) is larp-more-better's own code, called through `gui/amer.rs`.
+//! What Amer adds to Tequila's launcher: the add-ons, **Clean install** and its own settings. The update channel is
+//! in `update.rs`, a part of `updater.rs`. Tequila's own files only get a line that calls this one
+//! (`scripts/tequila/prepare.py`), so a new Tequila release seldom needs a change here.
+
 use std::{
     fs,
     path::{Path, PathBuf},
-    process::Command,
 };
 
 use anyhow::{Context, Result};
 use serde::{Deserialize, Serialize};
-use serde_json::Value;
+use tauri::{AppHandle, Emitter, State};
 
-pub(crate) mod addons;
+use crate::{Launcher, Reply, config::Config, process, reply};
+
 pub(crate) mod clean;
-pub(crate) mod saves;
+mod emotes;
+mod export;
+mod kerosene;
+mod services;
+mod truekeys;
 
-/// The build number of this release, 0 for one built by hand. A rebuilt release has a higher one.
-pub(crate) const BUILD: &str = env!("AMER_BUILD");
+/// The folder in the data folder with what the add-ons record.
+const STATE_DIR: &str = "amer";
 
-/// Amer's own settings, in `data/`, which an update never touches.
+/// The switches on the Mods page. All are off until the player turns them on. In a file of its own beside
+/// `launcher-config.json`: Tequila's own launcher, which shares that folder, would drop what it does not know.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub(crate) struct Settings {
-    pub(crate) rich_presence: bool,
     pub(crate) kerosene: bool,
     pub(crate) true_keys: bool,
     pub(crate) vi_emotes: bool,
-    /// The theme, its own colours and the interface size. Only the window reads them.
-    pub(crate) look: Value,
 }
 
-pub(crate) fn dir(root: &Path) -> PathBuf {
-    root.join("data/amer")
+fn file(base: &Path) -> PathBuf {
+    base.join("amer.json")
 }
 
-pub(crate) fn load(root: &Path) -> Settings {
-    fs::read(dir(root).join("settings.json")).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default()
+pub(crate) fn load(base: &Path) -> Settings {
+    fs::read(file(base)).ok().and_then(|bytes| serde_json::from_slice(&bytes).ok()).unwrap_or_default()
 }
 
-pub(crate) fn save(root: &Path, settings: &Settings) -> Result<()> {
-    write_json(&dir(root).join("settings.json"), settings)
-}
-
-/// Writes through a new file, so a full disk or a crash never leaves half of one.
-pub(crate) fn write_json(path: &Path, value: &impl Serialize) -> Result<()> {
-    let dir = path.parent().context("No folder")?;
-    fs::create_dir_all(dir).with_context(|| format!("Creating {}", dir.display()))?;
-    let mut tmp = tempfile::NamedTempFile::new_in(dir)?;
-    serde_json::to_writer_pretty(&mut tmp, value)?;
-    tmp.persist(path).with_context(|| format!("Writing {}", path.display()))?;
+pub(crate) fn save(base: &Path, settings: &Settings) -> Result<()> {
+    fs::create_dir_all(base).with_context(|| format!("Creating {}", base.display()))?;
+    let mut new = tempfile::NamedTempFile::new_in(base)?;
+    serde_json::to_writer_pretty(&mut new, settings)?;
+    new.persist(file(base)).with_context(|| format!("Writing {}", file(base).display()))?;
     Ok(())
 }
 
-pub(crate) fn save_places() -> saves::find::Places {
-    let var = |name: &str| std::env::var_os(name).map(PathBuf::from).filter(|p| p.is_absolute());
-    saves::find::Places { roaming: var("APPDATA"), local: var("LOCALAPPDATA"), downloads: downloads() }
-}
-
-/// The player's Downloads folder.
-pub(crate) fn downloads() -> Option<PathBuf> {
-    #[cfg(windows)]
-    {
-        use windows::Win32::{
-            System::Com::CoTaskMemFree,
-            UI::Shell::{FOLDERID_Downloads, KF_FLAG_DEFAULT, SHGetKnownFolderPath},
-        };
-        unsafe {
-            let path = SHGetKnownFolderPath(&FOLDERID_Downloads, KF_FLAG_DEFAULT, None).ok()?;
-            let text = path.to_string().ok();
-            CoTaskMemFree(Some(path.0.cast()));
-            text.map(PathBuf::from)
-        }
-    }
-    #[cfg(not(windows))]
-    std::env::var_os("HOME").map(|home| PathBuf::from(home).join("Downloads"))
-}
-
-/// Opens a file, a folder, a web page or a Windows settings page.
-pub(crate) fn open(target: &str) -> Result<()> {
-    #[cfg(windows)]
-    {
-        use windows::{
-            Win32::UI::{Shell::ShellExecuteW, WindowsAndMessaging::SW_SHOWNORMAL},
-            core::{HSTRING, PCWSTR, w},
-        };
-        let code = unsafe {
-            ShellExecuteW(None, w!("open"), &HSTRING::from(target), PCWSTR::null(), PCWSTR::null(), SW_SHOWNORMAL)
-        };
-        anyhow::ensure!(code.0 as usize > 32, "Could not open {target}");
-        Ok(())
-    }
-    #[cfg(not(windows))]
-    {
-        Command::new("xdg-open").arg(target).spawn().with_context(|| format!("Opening {target}"))?;
-        Ok(())
-    }
-}
-
-/// Shows a file in its folder.
-pub(crate) fn reveal(path: &Path) -> Result<()> {
-    if cfg!(windows) {
-        Command::new("explorer.exe").arg("/select,").arg(path).spawn().context("Could not open the folder")?;
-        Ok(())
+/// Starts or stops the add-ons, right before the game starts and on its own thread: the first VI Emotes start
+/// downloads. Every outcome is a line in the log, and no add-on stops the game.
+pub(crate) fn before_play(base: &Path, config: &Config, root: &Path, mut note: impl FnMut(String)) {
+    let settings = load(base);
+    let paths = &config.paths;
+    truekeys::apply(settings.true_keys, &paths.game_dir, &paths.data_dir, &paths.bindings, &mut note);
+    if settings.vi_emotes {
+        // Kerosene then runs through VISE (its installer puts it in plugins/), so ours steps aside.
+        kerosene::apply(false, root, &mut note);
+        emotes::apply(true, settings.kerosene, root, &paths.data_dir, &mut note);
     } else {
-        open(&path.parent().unwrap_or(path).to_string_lossy())
+        emotes::apply(false, false, root, &paths.data_dir, &mut note);
+        kerosene::apply(settings.kerosene, root, &mut note);
     }
 }
 
-/// Runs a program without a console window.
-pub(crate) fn quiet(command: &mut Command) -> &mut Command {
-    #[cfg(windows)]
-    {
-        use std::os::windows::process::CommandExt;
-        command.creation_flags(0x0800_0000); // CREATE_NO_WINDOW
+/// Shows the lines the player waits for, or should know about, on the page. All of them are in the log.
+pub(crate) fn tell(app: &AppHandle, line: &str) {
+    if line.starts_with("VI Emotes") || line.ends_with("Playing without TrueKeys.") {
+        let _ = app.emit("amer-note", (line, line.ends_with(emotes::FAILED) || line.ends_with("Playing without TrueKeys.")));
     }
-    command
+}
+
+#[tauri::command(async)]
+pub(crate) fn amer_settings(state: State<'_, Launcher>) -> Settings {
+    load(&state.base)
+}
+
+/// Saves a switch. A program of an add-on that is now off stops at once, also during a game; its files change with
+/// the next Play.
+#[tauri::command(async)]
+pub(crate) fn amer_save(state: State<'_, Launcher>, settings: Settings) -> Reply<()> {
+    let _lock = state.settings_io.lock().unwrap();
+    reply(save(&state.base, &settings))?;
+    services::stop_unused(&settings);
+    Ok(())
+}
+
+/// TrueKeys' own window, on its Bindings page.
+#[tauri::command(async)]
+pub(crate) fn amer_truekeys_editor(state: State<'_, Launcher>, config: Config) -> Reply<()> {
+    let enabled = load(&state.base).true_keys;
+    reply(truekeys::open_editor(enabled, &config.paths.game_dir, &config.paths.data_dir))
+}
+
+/// The folder of `tequila.exe`, where mods go.
+fn root(config: &Config) -> Result<PathBuf> {
+    process::runtime_dir(&config.paths.larp_exe)
 }
 
 #[cfg(test)]
@@ -123,14 +106,43 @@ mod tests {
     #[test]
     fn amer_settings_survive_an_older_or_broken_file() {
         let temp = tempfile::tempdir().unwrap();
-        assert_eq!(load(temp.path()), Settings::default());
-        let mut settings = Settings { kerosene: true, ..Settings::default() };
-        settings.look = serde_json::json!({ "theme": "ocean" });
-        save(temp.path(), &settings).unwrap();
-        assert_eq!(load(temp.path()), settings);
-        fs::write(dir(temp.path()).join("settings.json"), r#"{"trueKeys":true,"later":1}"#).unwrap();
-        assert!(load(temp.path()).true_keys);
-        fs::write(dir(temp.path()).join("settings.json"), "{").unwrap();
-        assert_eq!(load(temp.path()), Settings::default());
+        let base = temp.path().join("new");
+        assert_eq!(load(&base), Settings::default());
+        let settings = Settings { kerosene: true, ..Settings::default() };
+        save(&base, &settings).unwrap();
+        assert_eq!(load(&base), settings);
+        fs::write(file(&base), r#"{"trueKeys":true,"later":1}"#).unwrap();
+        assert!(load(&base).true_keys);
+        fs::write(file(&base), "{").unwrap();
+        assert_eq!(load(&base), Settings::default());
+    }
+
+    /// What the page gets at its start, for the pictures of `scripts/tequila/mockup/shots.cjs`.
+    #[test]
+    fn amer_dump() {
+        let Some(to) = std::env::var_os("AMER_DUMP") else { return };
+        let boot = crate::Bootstrap {
+            app_version: crate::updater::CURRENT_VERSION.to_owned(),
+            config: Config::initial(Path::new("/amer")),
+            config_path: PathBuf::from("launcher-config.json"),
+            default_launch: crate::LaunchOptions::default(),
+            definitions: crate::settings::definitions(),
+            notice: None,
+        };
+        fs::write(to, serde_json::to_vec_pretty(&boot).unwrap()).unwrap();
+    }
+
+    #[test]
+    fn amer_leaves_a_game_without_add_ons_as_it_is() {
+        let temp = tempfile::tempdir().unwrap();
+        let (base, root) = (temp.path().join("base"), temp.path().join("tequila"));
+        fs::create_dir_all(&root).unwrap();
+        fs::write(root.join("xinput1_4.dll"), "the player's").unwrap();
+        let mut config = Config::default();
+        config.paths.data_dir = temp.path().join("data");
+        let mut lines = Vec::new();
+        before_play(&base, &config, &root, |line| lines.push(line));
+        assert!(lines.is_empty(), "{lines:?}");
+        assert_eq!(fs::read_dir(&root).unwrap().count(), 1);
     }
 }
