@@ -101,6 +101,10 @@ def rust(launcher):
     ]) + m[0], count=1)
     # The panels in the game get this theme's accent.
     rule(process, rf'(\("accent", "|accent=){PINK}', lambda m: m[1] + BLUE, needed=False)
+    # Discord's name and picture of the game stay Tequila's, so its file is asked for them, not one that is not there.
+    discord = code / "discord_rpc.rs"
+    rule(discord, r"\bupdater::REPO\b", '"recompdev/tequila"', count=1)
+    rule(discord, r"(\n    process), updater,", lambda m: f"{m[1]},", count=1)
     cargo = launcher / "src-tauri/Cargo.toml"
     rule(cargo, r'(\nwindows = \{[^\n]*features = \[)', lambda m: m[1] + '"Win32_System_Threading", "Win32_System_Diagnostics_ToolHelp", ', count=1)
     rule(launcher / "src-tauri/build.rs", r'(    println!\("cargo:rerun-if-env-changed=TEQUILA_BUILD_ID"\);)', lambda m: m[1] + '\n    println!("cargo:rerun-if-env-changed=AMER_BUILD");', count=1)
