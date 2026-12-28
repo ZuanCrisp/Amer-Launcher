@@ -15,7 +15,7 @@ independent fan build, not made or supported by Tequila or the game's makers. Pr
 
 ## Download
 
-From [Releases](https://github.com/ZuanCrisp/Amer-Launcher/releases), the ones called **Amer Tequila**:
+From [Releases](https://github.com/ZuanCrisp/Amer-Launcher/releases), the ones called **Amer [Tequila]**:
 
 | File | |
 | --- | --- |

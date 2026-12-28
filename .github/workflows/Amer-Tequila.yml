@@ -9,7 +9,7 @@ name: Amer Tequila
 #             here. A published release is never replaced, unless "rebuild" is ticked together with its tag.
 # 2. test     Puts app/ into Tequila's source (scripts/tequila/prepare.py), builds the pages, runs the tests.
 #    windows  Does the same and builds it, packs it with the official files (scripts/tequila/package.py), and starts it.
-# 3. publish  The release "Amer Tequila v0.8.1", tag tequila-v0.8.1. It never becomes the repository's "Latest".
+# 3. publish  The release "Amer [Tequila] v0.8.1", tag tequila-v0.8.1. It never becomes the repository's "Latest".
 # 4. finish   Closes the failure issue. report: on a failure, one issue with the first errors and the end of the log.
 #
 # Amer on Vodka Continued (branch vodka) and Amer LARP (branch lmb) are other workflows. Nothing here touches them.

@@ -128,7 +128,7 @@ def notes(info, build):
     body = info["notes"].strip()
     if len(body) > 90_000:
         body = body[:90_000].rsplit("\n", 1)[0] + f"\n\n[Read the rest]({page})"
-    return f"""**Amer Tequila {tag}**: [Tequila {tag}]({page}) by recompdev and its contributors, with Amer's launcher in blue. Everything that runs the game is Tequila's official file, unchanged.
+    return f"""**Amer [Tequila] {tag}**: [Tequila {tag}]({page}) by recompdev and its contributors, with Amer's launcher in blue. Everything that runs the game is Tequila's official file, unchanged.
 
 | Download | |
 | --- | --- |
@@ -202,7 +202,7 @@ def main():
     folders = {"/".join(n.split("/")[:i]) for n in names for i in range(1, n.count("/") + 1)}
     lines = [f"Delete {windows(n)}" for n in names] + [f"RMDir {windows(f)}" for f in sorted(folders, key=lambda f: (-f.count("/"), f))]
     (args.out / "uninstall-files.nsh").write_text("\n".join(lines) + "\n", encoding="ascii")
-    (args.out / "title.txt").write_text(f"Amer Tequila {info['tag']}", encoding="utf-8")
+    (args.out / "title.txt").write_text(f"Amer [Tequila] {info['tag']}", encoding="utf-8")
     (args.out / "notes.md").write_text(notes(info, args.build), encoding="utf-8", newline="\n")
     size = target.stat().st_size
     if size > 256 << 20:  # MAX_RELEASE_ZIP in Tequila's updater.rs
