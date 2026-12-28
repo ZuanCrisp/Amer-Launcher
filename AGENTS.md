@@ -93,7 +93,7 @@ An add-on whose new release does not fit keeps its old version, with a ⚠️ in
 - F9 and F10 in the game say LMB: that text is in `larp.exe` (rule 1).
 - Controller buttons cannot be swapped: `larp.exe` has no such setting. Keyboard keys are `[controls.bindings]` in `lmb.toml`.
 - Every `.exe` beside the launcher is taken for the game unless `is_runtime_exe` (in LMB's `discover.rs`, changed by `prepare.py`) knows it.
-- `Amer-Vodka.yml` on this branch only says to pick the branch `vodka`. GitHub shows a workflow only when the default branch has a file of its name.
+- `Amer-Vodka.yml` and `Amer-Tequila.yml` on this branch only say to pick the branch `vodka` or `tequila`. GitHub shows a workflow only when the default branch has a file of its name.
 - Rich Presence stays at v1.1.1: v1.2.0 has no `gta6_rpc.exe`.
 - `rpc/` stands beside the launcher, not in `addons/`, because the helper looks for `data` and `logs` one folder up.
 - `recomplauncher.json` is left out of the package: RecompLauncher would put LMB's own launcher back.

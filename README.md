@@ -71,6 +71,9 @@ All off until you turn them on. They are the official, unmodified releases.
 It is complete at v0.9.2 and lives on the branch [`vodka`](https://github.com/ZuanCrisp/Amer-Launcher/tree/vodka), with its own README and
 releases. Both can be installed side by side.
 
+**Amer Tequila**, the blue one, is built on [Tequila](https://github.com/recompdev/tequila) and lives on the branch
+[`tequila`](https://github.com/ZuanCrisp/Amer-Launcher/tree/tequila).
+
 ## Thanks and licence
 
 The runner and the launcher's engine are the work of the
