@@ -126,6 +126,7 @@ mod tests {
 
     #[test]
     fn amer_updates_take_only_this_edition() {
+        assert_eq!((REPO, ASSET_NAME), ("ZuanCrisp/Amer-Launcher", "Amer-Tequila-win64.zip"));
         let list = [
             listed("v9.9.9", ""),
             listed("larp-v9.9.9", ""),

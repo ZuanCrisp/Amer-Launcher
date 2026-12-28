@@ -25,7 +25,8 @@ for tag in "$@"; do
   done
   check "the rest is Tequila's own, byte for byte" python3 -I "$here/package.py" --compare official w
   check "launcher and tequila.exe have the same build ID" grep -aqF "$(jq -r .build_id dl/release.json)" w/Amer-Tequila.exe
-  check "updates come from $repo" grep -aqF "$repo/releases" w/Amer-Tequila.exe
+  # (The address is put together while it runs; a test in update.rs holds it to this repository.)
+  check "updates come from $repo, tequila-v" bash -c "grep -aqF '$repo' w/Amer-Tequila.exe && grep -aqF 'tequila-v' w/Amer-Tequila.exe && ! grep -aqF 'recompdev/tequila/releases' w/Amer-Tequila.exe"
   check "no other launcher inside" test ! -e w/tequila-launcher.exe
   cd "$work"; rm -rf "$d"
 done
