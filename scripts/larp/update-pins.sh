@@ -14,7 +14,7 @@ set -eu
 tmp="${RUNNER_TEMP:-$(mktemp -d)}"
 
 keep() { echo "$1: $2; keeping $pinned"; [ -z "${PINS_REPORT:-}" ] || echo "| $1 | $pinned | ⚠️ $2 |" >> "$PINS_REPORT"; exit 0; }
-same() { echo "$1: $pinned is the newest"; [ -z "${PINS_REPORT:-}" ] || echo "| $1 | $pinned | newest |" >> "$PINS_REPORT"; exit 0; }
+same() { echo "$1: $pinned is the newest"; [ -z "${PINS_REPORT:-}" ] || echo "| $1 | $pinned | terbaru |" >> "$PINS_REPORT"; exit 0; }
 get() { curl -fsSL --retry 3 -o "$2" "https://github.com/$repo/releases/download/$latest/$1"; }
 hash() { sha256sum "$1" | cut -d' ' -f1; }
 # fits <name> <zip>: whether package.py takes it. "why" says why not.
@@ -25,7 +25,7 @@ save() {
   local name="$1" pin="$2"; shift 2
   jq "$@" "$pin" > "$tmp/pin.new"; mv "$tmp/pin.new" "$pin"
   echo "$name: $pinned -> $latest"
-  [ -z "${PINS_REPORT:-}" ] || echo "| $name | $latest | 🆕 was $pinned |" >> "$PINS_REPORT"
+  [ -z "${PINS_REPORT:-}" ] || echo "| $name | $latest | 🆕 tadinya $pinned |" >> "$PINS_REPORT"
   [ -z "${PINS_CHANGED:-}" ] || echo "$name $latest" >> "$PINS_CHANGED"
 }
 # read_pin <pin.json>: sets repo and pinned

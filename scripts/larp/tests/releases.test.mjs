@@ -48,9 +48,9 @@ test('takes a tag the way people type it', () => {
   const typed = ['v0.9.0 — Moonshot', 'Larp More Better v0.9.1', '0.9.1', ' larp-v0.8.1 ', 'v0.8.1-hotfix1', 'abc', '']
   assert.deepEqual(run('print(json.dumps([r.typed(x) for x in a]))', typed), ['v0.9.0', 'v0.9.1', 'v0.9.1', 'v0.8.1', 'v0.8.1-hotfix1', 'abc', ''])
 })
-test('rebuilds only the one release that is named', () => {
+test('rebuilds only the newest stable release, or the one that is named', () => {
   assert.deepEqual(choose(list, { tag: 'v0.9.0', rebuild: true, published: ['larp-v0.9.0'] })[0], ['v0.9.0'])
-  assert.throws(() => choose(list, { rebuild: true }))
+  assert.deepEqual(choose(list, { rebuild: true, published: ['larp-v0.9.0'] })[0], ['v0.9.0'])
   assert.throws(() => choose(list, { tag: 'v9.9.9' }))
   assert.throws(() => choose(list, { tag: 'v0.8.1' }), 'from before the launcher that is here')
 })

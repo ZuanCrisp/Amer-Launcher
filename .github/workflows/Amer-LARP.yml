@@ -1,12 +1,12 @@
 name: Amer LARP
 
 # Builds Amer LARP: larp-more-better's official runner with Amer's launcher. It runs by hand only:
-# Actions -> Amer LARP -> Run workflow, branch lmb. Leave both fields as they are and it brings everything up to
-# date; when nothing is new it builds nothing.
+# Actions -> Amer LARP -> Run workflow, branch lmb. It finds the newest versions by itself and brings
+# everything up to date; when nothing is new it builds nothing. From another branch it is a trial and publishes nothing.
 #
 # 1. plan     Which larp-more-better releases to build: every stable one from v0.9.0 on, and a newer hotfix or
 #             preview. Both of its homes are read, GTAHub and GitHub: a release counts from the first complete one. The add-ons move to their newest official release (scripts/larp/update-pins.sh), committed here.
-#             A published release is never replaced, unless "rebuild" is ticked together with its tag.
+#             A published release is never replaced, unless "rebuild" is ticked: that is the newest stable one.
 # 2. test     Puts app/ into larp-more-better's source (scripts/larp/prepare.py) and runs Amer's tests.
 #    windows  Does the same and builds it, packs it with the official files (scripts/larp/package.py), and starts it.
 # 3. publish  The release "Amer [Larp] v0.9.1", tag larp-v0.9.1. The newest stable one is "Latest".
@@ -14,17 +14,13 @@ name: Amer LARP
 #
 # Amer on VODKA is another workflow on another branch (vodka). Nothing here touches its releases.
 # How to fix things: AGENTS.md.
-run-name: "${{ inputs.tag != '' && format('Amer LARP {0}', inputs.tag) || 'Amer LARP: everything new' }}${{ inputs.rebuild && ' (rebuild)' || '' }}"
+run-name: "Amer LARP: versi terbaru${{ inputs.rebuild && ' (rebuild)' || '' }}"
 
 on:
   workflow_dispatch:
     inputs:
-      tag:
-        description: "Satu versi larp-more-better saja, contoh v0.9.1 (kosongkan = semua yang baru)"
-        required: false
-        default: ""
       rebuild:
-        description: "Timpa versi yang sudah terbit (wajib isi satu versi di atas)"
+        description: "Bangun ulang versi terbaru (biasanya tidak perlu)"
         type: boolean
         default: false
 
@@ -53,7 +49,6 @@ jobs:
       wrong_input: ${{ steps.plan.outputs.wrong_input }}
     env:
       GH_TOKEN: ${{ github.token }}
-      TAG: ${{ inputs.tag }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -66,24 +61,24 @@ jobs:
           # A failed read stops the run here: it must never look like "nothing is published".
           gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq '.[] | select(.draft | not) | .tag_name' > published.txt
           # The token stays out of it: larp-more-better's server must never see it.
-          if ! env -u GH_TOKEN python3 -I scripts/larp/releases.py plan --published published.txt --tag "$TAG" ${{ inputs.rebuild && '--rebuild' || '' }} > plan.json 2> plan.err; then
+          if ! env -u GH_TOKEN python3 -I scripts/larp/releases.py plan --published published.txt ${{ inputs.rebuild && '--rebuild' || '' }} > plan.json 2> plan.err; then
             cat plan.err; echo "::error::$(tail -1 plan.err)"
-            if grep -qE "no finished release called|cannot be built|name that one release" plan.err; then echo "wrong_input=true" >> "$GITHUB_OUTPUT"; fi
+            if grep -qE "no finished release called|cannot be built" plan.err; then echo "wrong_input=true" >> "$GITHUB_OUTPUT"; fi
             exit 1
           fi
           cat plan.json
           echo "matrix=$(jq -c .matrix plan.json)" >> "$GITHUB_OUTPUT"
           {
-            echo "## Amer LARP"; echo
-            echo "- larp-more-better: newest stable **$(jq -r .newest plan.json)**"
-            echo "- Building: $(jq -r 'if .matrix == [] then "nothing, everything is up to date" else [.matrix[].tag] | join(", ") end' plan.json)"; echo
+            echo "## 🟣 Amer [Larp]"; echo
+            echo "- larp-more-better terbaru: **$(jq -r .newest plan.json)**"
+            echo "- Dibangun sekarang: $(jq -r 'if .matrix == [] then "tidak ada, semua sudah terbaru ✅" else [.matrix[].tag] | join(", ") end' plan.json)"; echo
           } >> "$GITHUB_STEP_SUMMARY"
           rm -f plan.json plan.err published.txt
 
       - name: Newest add-ons
         run: |
           PINS_REPORT="$RUNNER_TEMP/pins.md" PINS_CHANGED="$RUNNER_TEMP/pins.txt" bash scripts/larp/update-pins.sh
-          { echo "| Add-on | Version | |"; echo "| --- | --- | --- |"; cat "$RUNNER_TEMP/pins.md" 2>/dev/null || true; } >> "$GITHUB_STEP_SUMMARY"
+          { echo "| Add-on | Versi | |"; echo "| --- | --- | --- |"; cat "$RUNNER_TEMP/pins.md" 2>/dev/null || true; } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Commit
         id: commit
@@ -98,6 +93,16 @@ jobs:
           echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
           # In the launcher and, hidden, in the release notes: how it sees a newer build of its version.
           echo "build=$(date +%s)" >> "$GITHUB_OUTPUT"
+
+      - name: What upstream brings itself
+        if: steps.plan.outputs.matrix != '[]'
+        run: |
+          # Amer adds only what upstream does not have (scripts/larp/features.py). A note in the summary, never a failure.
+          tag=$(echo '${{ steps.plan.outputs.matrix }}' | jq -r '.[-1].tag')
+          if git clone -q --depth 1 --branch "$tag" "$LMB_HOST/$LMB_REPO.git" "$RUNNER_TEMP/upstream-now"; then
+            { echo; python3 -I scripts/larp/features.py "$RUNNER_TEMP/upstream-now/launcher" --name "larp-more-better" \
+                --mine discord,kerosene,truekeys,emotes --theirs "vise"; } >> "$GITHUB_STEP_SUMMARY" || echo "::warning::features.py could not read $tag"
+          else echo "::warning::$tag could not be read for the feature check"; fi
 
   test:
     name: test (${{ matrix.tag }})
@@ -235,7 +240,7 @@ jobs:
   publish:
     name: publish (${{ matrix.tag }})
     needs: [plan, test, windows]
-    if: needs.plan.outputs.matrix != '[]' && needs.plan.outputs.matrix != ''
+    if: github.ref_name == 'lmb' && needs.plan.outputs.matrix != '[]' && needs.plan.outputs.matrix != ''
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -269,7 +274,7 @@ jobs:
             gh release create "$TAG" SHA256SUMS.txt $assets --repo "$GITHUB_REPOSITORY" --target "${{ needs.plan.outputs.sha }}" \
               --title "$title" --notes-file notes.md --latest="$LATEST" --prerelease="$PRE"
           fi
-          echo "- ✅ [$title]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/tag/$TAG)" >> "$GITHUB_STEP_SUMMARY"
+          echo "- ✅ Selesai: [$title]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/tag/$TAG)" >> "$GITHUB_STEP_SUMMARY"
 
   finish:
     needs: [plan, test, windows, publish]
@@ -287,7 +292,7 @@ jobs:
 
   report:
     needs: [plan, test, windows, publish]
-    if: failure() && needs.plan.outputs.wrong_input != 'true'
+    if: failure() && github.ref_name == 'lmb' && needs.plan.outputs.wrong_input != 'true'
     runs-on: ubuntu-latest
     env:
       GH_TOKEN: ${{ github.token }}

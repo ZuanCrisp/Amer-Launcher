@@ -42,8 +42,8 @@ Indonesian.
 
 ## A new LMB release
 
-Actions → **Amer LARP** → Run workflow, branch `lmb`, fields left alone. It reads both of LMB's homes, GTAHub and GitHub, builds every stable LMB release from v0.9.0 on that is missing here, and a
-hotfix newer than the newest stable one. A published release is never replaced, except with `rebuild` and its `tag`. Then:
+Actions → **Amer LARP** → Run workflow, nothing to choose. It reads both of LMB's homes, GTAHub and GitHub, builds every stable LMB release from v0.9.0 on that is missing here, and a
+hotfix newer than the newest stable one. A published release is never replaced, except with `rebuild`, which builds the newest stable one again. From another branch it is a trial and publishes nothing. Then:
 
 ```bash
 bash scripts/larp/verify-release.sh v0.9.1
@@ -93,7 +93,10 @@ An add-on whose new release does not fit keeps its old version, with a ⚠️ in
 - F9 and F10 in the game say LMB: that text is in `larp.exe` (rule 1).
 - Controller buttons cannot be swapped: `larp.exe` has no such setting. Keyboard keys are `[controls.bindings]` in `lmb.toml`.
 - Every `.exe` beside the launcher is taken for the game unless `is_runtime_exe` (in LMB's `discover.rs`, changed by `prepare.py`) knows it.
-- `Amer-Vodka.yml` and `Amer-Tequila.yml` on this branch only say to pick the branch `vodka` or `tequila`. GitHub shows a workflow only when the default branch has a file of its name.
+- **What upstream brings itself, Amer does not add.** `features.py` looks for that in each new release and puts a table in the run's summary. A ⚠️ there means
+  that it has changed: take the add-on out of Amer (switch, bundle, pin and texts), or add the one that is gone, and correct `--mine` and `--theirs` in the workflow.
+- `Amer-Vodka.yml` and `Amer-Tequila.yml` on this branch are only the buttons: each starts the real workflow of the same name on `vodka` or `tequila`
+  (`workflow_call`). GitHub shows a button only for a file on the default branch. Do not merge the three: each edition keeps its own.
 - Rich Presence stays at v1.1.1: v1.2.0 has no `gta6_rpc.exe`.
 - `rpc/` stands beside the launcher, not in `addons/`, because the helper looks for `data` and `logs` one folder up.
 - `recomplauncher.json` is left out of the package: RecompLauncher would put LMB's own launcher back.

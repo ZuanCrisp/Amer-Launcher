@@ -157,7 +157,7 @@ def choose(releases, tag, rebuild, published):
         raise ValueError("no finished release")
     newest = stable[-1]
     if rebuild and not tag:
-        sys.exit("error: 'rebuild' replaces a published release, so name that one release in 'tag'")
+        tag = newest["tag_name"]
     if tag:
         if not any(r["tag_name"] == tag for r in done):
             sys.exit(f"error: larp-more-better has no finished release called '{tag}'. Tags look like v0.9.1")

@@ -1,25 +1,25 @@
-name: Amer
+name: Amer Vodka
 
-# Amer on VODKA lives on the branch vodka, with its real workflow. GitHub lists a workflow in Actions only when the default
-# branch has a file with its name, so this one keeps the button there. Run it with "Use workflow from: vodka".
+# The button of Amer [Vodka]: Actions -> Amer Vodka -> Run workflow, nothing else to choose. It starts the real workflow, which is
+# on the branch vodka with everything it needs. GitHub shows a button only for a file on the default branch, so this one is here.
+run-name: "Amer Vodka: ${{ inputs.rebuild && 'bangun ulang versi terbaru' || 'versi terbaru' }}"
+
 on:
   workflow_dispatch:
     inputs:
-      tag:
-        description: "Satu versi VODKA saja, contoh v0.9.0 (kosongkan = semua yang baru)"
-        required: false
-        default: ""
       rebuild:
-        description: "Timpa versi yang sudah terbit (wajib isi satu versi di atas)"
+        description: "Bangun ulang versi terbaru (biasanya tidak perlu)"
         type: boolean
         default: false
 
-permissions: {}
+permissions:
+  actions: read
+  contents: write
+  issues: write
 
 jobs:
-  other-branch:
-    runs-on: ubuntu-latest
-    steps:
-      - run: |
-          echo "::error::Untuk Amer versi VODKA, pilih branch 'vodka' di Run workflow. Untuk Amer LARP, pakai workflow 'Amer LARP'."
-          exit 1
+  amer:
+    name: Amer Vodka
+    uses: ZuanCrisp/Amer-Launcher/.github/workflows/Amer-Vodka.yml@vodka
+    with:
+      rebuild: ${{ inputs.rebuild }}
