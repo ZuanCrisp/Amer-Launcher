@@ -230,10 +230,11 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: What upstream brings itself
-        if: steps.matrix.outputs.matrix != '[]'
+        env:
+          TAG: ${{ steps.vodka.outputs.pre || steps.vodka.outputs.newest }}
         run: |
           # Amer adds only what upstream does not have (scripts/amer/features.py). A note in the summary, never a failure.
-          tag=$(echo '${{ steps.matrix.outputs.matrix }}' | jq -r '.[-1].tag')
+          tag=$TAG
           if git clone -q --depth 1 --branch "vodka-continued-${tag#v}" "$VODKA_HOST/$VODKA_REPO.git" "$RUNNER_TEMP/upstream-now"; then
             { echo; python3 -I scripts/amer/features.py "$RUNNER_TEMP/upstream-now/launcher" --name "Vodka Continued" \
                 --mine discord,kerosene,truekeys,vise,emotes --theirs ""; } >> "$GITHUB_STEP_SUMMARY" || echo "::warning::features.py could not read $tag"
