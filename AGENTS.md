@@ -40,9 +40,9 @@ Commits: author `ZuanCrisp <165035502+ZuanCrisp@users.noreply.github.com>`, no p
 
 ## A new Tequila release
 
-Actions → **Amer Tequila** → Run workflow, branch `tequila`, fields left alone. It builds every stable Tequila release from v0.8.1 on that is missing here, and a
+Actions → **Amer Tequila** → Run workflow, nothing to choose. It builds every stable Tequila release from v0.8.1 on that is missing here, and a
 preview newer than the newest stable one (published as a pre-release, which the launcher does not offer). A published release is never replaced, except with
-`rebuild` and its `tag`; launchers then see the newer build number and offer it. Then:
+`rebuild`, which builds the newest stable one again; launchers then see the newer build number and offer it. Then:
 
 ```bash
 bash scripts/tequila/verify-release.sh v0.8.1
@@ -88,5 +88,8 @@ An add-on whose new release does not fit keeps its old version, with a ⚠️ in
 - The window shows no `data:` pictures (`img-src` in Tequila's `tauri.conf.json`), and Vite puts small ones into the code that way: import them with
   `?no-inline`. `shots.cjs` applies the same rule.
 - With VI Emotes on, Kerosene runs through VISE in `plugins/`, not from `mods/`.
-- `Amer-Tequila.yml` on the branch `lmb` only says to pick the branch `tequila`. GitHub shows a workflow only when the default branch has a file of its name.
+- **What upstream brings itself, Amer does not add.** `features.py` looks for that in each new release and puts a table in the run's summary. A ⚠️ there means
+  that it has changed: take the add-on out of Amer (switch, bundle, pin and texts), or add the one that is gone, and correct `--mine` and `--theirs` in the workflow.
+- `Amer-Tequila.yml` on the branch `lmb` is only the button: it starts the file of the same name here (`workflow_call`). To build one version, for example an older
+  preview, dispatch this file on the branch `tequila` with `tag`.
 - The files are not signed, so SmartScreen says "Unknown publisher".

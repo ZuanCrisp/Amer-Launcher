@@ -1,12 +1,13 @@
 name: Amer Tequila
 
-# Builds Amer Tequila: Tequila's official runner with Amer's launcher, in blue. It runs by hand only:
-# Actions -> Amer Tequila -> Run workflow, branch tequila. Leave both fields as they are and it brings everything up to
-# date; when nothing is new it builds nothing.
+# Builds Amer Tequila: Tequila's official runner with Amer's launcher, in blue. By hand only: Actions -> Amer Tequila ->
+# Run workflow. That button is on the default branch (lmb) and starts this file. It finds the newest versions by itself
+# and brings everything up to date; when nothing is new it builds nothing.
 #
 # 1. plan     Which Tequila releases to build: every stable one from v0.8.1 on, and a newer preview. GitHub and GTAHub
 #             are read. The add-ons move to their newest official release (scripts/tequila/update-pins.sh), committed
-#             here. A published release is never replaced, unless "rebuild" is ticked together with its tag.
+#             here. A published release is never replaced, unless "rebuild" is ticked: that is
+#             the newest stable one, or the one named in "tag".
 # 2. test     Puts app/ into Tequila's source (scripts/tequila/prepare.py), builds the pages, runs the tests.
 #    windows  Does the same and builds it, packs it with the official files (scripts/tequila/package.py), and starts it.
 # 3. publish  The release "Amer [Tequila] v0.8.1", tag tequila-v0.8.1. It never becomes the repository's "Latest".
@@ -14,9 +15,21 @@ name: Amer Tequila
 #
 # Amer on Vodka Continued (branch vodka) and Amer LARP (branch lmb) are other workflows. Nothing here touches them.
 # How to fix things: AGENTS.md.
-run-name: "${{ inputs.tag != '' && format('Amer Tequila {0}', inputs.tag) || 'Amer Tequila: everything new' }}${{ inputs.rebuild && ' (rebuild)' || '' }}"
+run-name: "${{ inputs.tag != '' && format('Amer Tequila {0}', inputs.tag) || 'Amer Tequila: versi terbaru' }}${{ inputs.rebuild && ' (rebuild)' || '' }}"
 
 on:
+  # What the button "Amer Tequila" on the default branch starts, without choosing a branch or typing a version.
+  workflow_call:
+    inputs:
+      branch:
+        type: string
+        default: tequila
+      rebuild:
+        type: boolean
+        default: false
+      tag:
+        type: string
+        default: ""
   workflow_dispatch:
     inputs:
       tag:
@@ -24,7 +37,7 @@ on:
         required: false
         default: ""
       rebuild:
-        description: "Timpa versi yang sudah terbit (wajib isi satu versi di atas)"
+        description: "Timpa versi yang sudah terbit (kosong = yang stabil terbaru)"
         type: boolean
         default: false
 
@@ -52,7 +65,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.ref_name }}
+          ref: ${{ inputs.branch || github.ref_name }}
 
       - name: Newest Tequila releases
         id: plan
@@ -63,22 +76,22 @@ jobs:
           # The token stays out of it: Tequila's server must never see it.
           if ! env -u GH_TOKEN python3 -I scripts/tequila/releases.py plan --published published.txt --tag "$TAG" ${{ inputs.rebuild && '--rebuild' || '' }} > plan.json 2> plan.err; then
             cat plan.err; echo "::error::$(tail -1 plan.err)"
-            if grep -qE "no finished release called|cannot be built|name that one release" plan.err; then echo "wrong_input=true" >> "$GITHUB_OUTPUT"; fi
+            if grep -qE "no finished release called|cannot be built" plan.err; then echo "wrong_input=true" >> "$GITHUB_OUTPUT"; fi
             exit 1
           fi
           cat plan.json
           echo "matrix=$(jq -c .matrix plan.json)" >> "$GITHUB_OUTPUT"
           {
-            echo "## Amer Tequila"; echo
-            echo "- Tequila: newest stable **$(jq -r .newest plan.json)**"
-            echo "- Building: $(jq -r 'if .matrix == [] then "nothing, everything is up to date" else [.matrix[].tag] | join(", ") end' plan.json)"; echo
+            echo "## 🔵 Amer [Tequila]"; echo
+            echo "- Tequila terbaru: **$(jq -r .newest plan.json)**"
+            echo "- Dibangun sekarang: $(jq -r 'if .matrix == [] then "tidak ada, semua sudah terbaru ✅" else [.matrix[].tag] | join(", ") end' plan.json)"; echo
           } >> "$GITHUB_STEP_SUMMARY"
           rm -f plan.json plan.err published.txt
 
       - name: Newest add-ons
         run: |
           PINS_REPORT="$RUNNER_TEMP/pins.md" PINS_CHANGED="$RUNNER_TEMP/pins.txt" bash scripts/tequila/update-pins.sh
-          { echo "| Add-on | Version | |"; echo "| --- | --- | --- |"; cat "$RUNNER_TEMP/pins.md" 2>/dev/null || true; } >> "$GITHUB_STEP_SUMMARY"
+          { echo "| Add-on | Versi | |"; echo "| --- | --- | --- |"; cat "$RUNNER_TEMP/pins.md" 2>/dev/null || true; } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Commit
         id: commit
@@ -93,6 +106,16 @@ jobs:
           echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
           # In the launcher and, hidden, in the release notes: how it sees a newer build of its version.
           echo "build=$(date +%s)" >> "$GITHUB_OUTPUT"
+
+      - name: What upstream brings itself
+        if: steps.plan.outputs.matrix != '[]'
+        run: |
+          # Amer adds only what upstream does not have (scripts/tequila/features.py). A note in the summary, never a failure.
+          tag=$(echo '${{ steps.plan.outputs.matrix }}' | jq -r '.[-1].tag')
+          if git clone -q --depth 1 --branch "$tag" "https://github.com/recompdev/tequila.git" "$RUNNER_TEMP/upstream-now"; then
+            { echo; python3 -I scripts/tequila/features.py "$RUNNER_TEMP/upstream-now/launcher" --name "Tequila" \
+                --mine kerosene,truekeys,vise,emotes --theirs "discord"; } >> "$GITHUB_STEP_SUMMARY" || echo "::warning::features.py could not read $tag"
+          else echo "::warning::$tag could not be read for the feature check"; fi
 
   test:
     name: test (${{ matrix.tag }})
@@ -270,7 +293,7 @@ jobs:
   publish:
     name: publish (${{ matrix.tag }})
     needs: [plan, test, windows]
-    if: github.ref_name == 'tequila' && needs.plan.outputs.matrix != '[]' && needs.plan.outputs.matrix != ''
+    if: (inputs.branch || github.ref_name) == 'tequila' && needs.plan.outputs.matrix != '[]' && needs.plan.outputs.matrix != ''
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -303,7 +326,7 @@ jobs:
             gh release create "$TAG" SHA256SUMS.txt $assets --repo "$GITHUB_REPOSITORY" --target "${{ needs.plan.outputs.sha }}" \
               --title "$title" --notes-file notes.md --latest=false --prerelease="$PRE"
           fi
-          echo "- ✅ [$title]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/tag/$TAG)" >> "$GITHUB_STEP_SUMMARY"
+          echo "- ✅ Selesai: [$title]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/tag/$TAG)" >> "$GITHUB_STEP_SUMMARY"
 
   finish:
     needs: [plan, test, windows, publish]
@@ -321,7 +344,7 @@ jobs:
 
   report:
     needs: [plan, test, windows, publish]
-    if: failure() && github.ref_name == 'tequila' && needs.plan.outputs.wrong_input != 'true'
+    if: failure() && (inputs.branch || github.ref_name) == 'tequila' && needs.plan.outputs.wrong_input != 'true'
     runs-on: ubuntu-latest
     env:
       GH_TOKEN: ${{ github.token }}
