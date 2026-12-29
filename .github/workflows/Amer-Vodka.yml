@@ -1,7 +1,8 @@
-name: Amer
+name: Amer Vodka
 
-# The only workflow. It runs by hand only: Actions -> Amer -> Run workflow.
-# Leave both fields as they are and it brings everything up to date; when nothing is new it builds nothing.
+# By hand only: Actions -> Amer Vodka -> Run workflow. That button is on the default branch (lmb) and starts this file.
+# It finds the newest versions by itself and brings everything up to date; when nothing is new it builds nothing.
+# Run from another branch, such as dev, it is a trial: it builds and tests, and publishes nothing.
 #
 # Amer is built on Vodka Continued (git.gtahub.st/ClemEsBot1/vodka-continued), which goes on from VODKA 0.9.2. Its release
 # vodka-continued-1.1.2 is Amer v1.1.2. "VODKA" below means that project.
@@ -11,7 +12,7 @@ name: Amer
 #             (scripts/amer/update-pins.sh). A new VODKA release gets the newest patches/<tag>.patch ported to it
 #             (scripts/amer/port-patch.sh: merge + UI tests). Both are committed to the branch it runs on.
 #             Only what is not published yet is built. A published release is never replaced, unless "rebuild" is
-#             ticked together with its tag.
+#             ticked: that is the newest stable one, or the one named in "tag".
 # 2. windows  Amer-Setup.exe and amer-win64.zip. vodka.exe and shader-replace are VODKA's official files; in
 #    linux    vodka.exe only the title and logo data of F9 and F10 change. The launcher is rebuilt from source.
 #             amer-linux-x86_64.tar.gz, when VODKA has a Linux package for that release.
@@ -20,9 +21,21 @@ name: Amer
 #    report   On a failure: one issue with the failing step and the end of its log, ready to give to an AI agent.
 #
 # How to fix things: AGENTS.md.
-run-name: "${{ inputs.tag != '' && format('Amer {0}', inputs.tag) || 'Amer: everything new' }}${{ inputs.rebuild && ' (rebuild)' || '' }}"
+run-name: "${{ inputs.tag != '' && format('Amer Vodka {0}', inputs.tag) || 'Amer Vodka: versi terbaru' }}${{ inputs.rebuild && ' (rebuild)' || '' }}"
 
 on:
+  # What the button "Amer Vodka" on the default branch starts, without choosing a branch or typing a version.
+  workflow_call:
+    inputs:
+      branch:
+        type: string
+        default: vodka
+      rebuild:
+        type: boolean
+        default: false
+      tag:
+        type: string
+        default: ""
   workflow_dispatch:
     inputs:
       tag:
@@ -30,7 +43,7 @@ on:
         required: false
         default: ""
       rebuild:
-        description: "Timpa versi yang sudah terbit (wajib isi satu versi di atas)"
+        description: "Timpa versi yang sudah terbit (kosong = yang stabil terbaru)"
         type: boolean
         default: false
 
@@ -66,7 +79,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.ref_name }}
+          ref: ${{ inputs.branch || github.ref_name }}
 
       - uses: actions/setup-node@v4
         with:
@@ -83,7 +96,7 @@ jobs:
         run: |
           # Amer follows VODKA: every stable release from $FROM on, and VODKA's newest pre-release
           # while it is ahead of the newest stable one. Nothing is deleted.
-          # Only a release that is missing here is built. "rebuild" replaces one, and only the one named in "tag".
+          # Only a release that is missing here is built. "rebuild" replaces one: the newest stable, or the one in "tag".
           FROM=v1.1.2
           # Plain curl, without a token: this is not GitHub. Forgejo gives at most 50 releases a page.
           : > releases.txt
@@ -103,14 +116,12 @@ jobs:
           [ -n "$stable" ] || { echo "VODKA's releases could not be read"; exit 1; }
           newest=$(echo "$stable" | tail -1)
           if [ -n "$pre" ] && [ "$(printf '%s\n' "$newest" "$pre" | order | tail -1)" != "$pre" ]; then pre=""; fi
-          if [ "${{ inputs.rebuild }}" = "true" ] && [ -z "${{ inputs.tag }}" ]; then
-            echo "unknown_tag=true" >> "$GITHUB_OUTPUT"
-            echo "::error::'rebuild' replaces a published release, so name that one release in 'tag'."; exit 1
-          fi
           if [ -n "${{ inputs.tag }}" ]; then
             # However it is typed: v1.1.2, 1.1.2, vodka-continued-1.1.2 or "Vodka Continued 1.1.2".
             targets=$(printf '%s' "$ASKED" | grep -oE '[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?' | head -1 | sed 's/^/v/' || true)
             [ -n "$targets" ] || targets="?"
+          elif [ "${{ inputs.rebuild }}" = "true" ]; then
+            targets=$newest
           else
             targets=$({ echo "$stable"; echo "$FROM"; } | order | sed -n "/^$FROM\$/,\$p" | grep -x -F "$stable" | tr '\n' ' ')$pre
           fi
@@ -206,17 +217,27 @@ jobs:
           echo "build=$(date +%s)" >> "$GITHUB_OUTPUT"
           echo "To build: $matrix"
           {
-            echo "## Amer"
+            echo "## 🔴 Amer [Vodka]"
             echo
-            echo "- VODKA: newest stable **$NEWEST**${PRE:+, newest pre-release **$PRE**}"
-            echo "- Building:${build:- nothing, everything is up to date}"
-            [ -z "$STUCK" ] || echo "- ⚠️ Needs help, see Issues:$STUCK"
+            echo "- Vodka Continued terbaru: **$NEWEST**${PRE:+, beta **$PRE**}"
+            echo "- Dibangun sekarang:${build:- tidak ada, semua sudah terbaru ✅}"
+            [ -z "$STUCK" ] || echo "- ⚠️ Butuh bantuan, lihat Issues:$STUCK"
             echo
-            echo "| Add-on | Version | |"
+            echo "| Add-on | Versi | |"
             echo "| --- | --- | --- |"
             cat "$RUNNER_TEMP/pins.md" 2>/dev/null || true
             if [ -s "$RUNNER_TEMP/ported.txt" ]; then echo; echo '```'; cat "$RUNNER_TEMP/ported.txt"; echo '```'; fi
           } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: What upstream brings itself
+        if: steps.matrix.outputs.matrix != '[]'
+        run: |
+          # Amer adds only what upstream does not have (scripts/amer/features.py). A note in the summary, never a failure.
+          tag=$(echo '${{ steps.matrix.outputs.matrix }}' | jq -r '.[-1].tag')
+          if git clone -q --depth 1 --branch "vodka-continued-${tag#v}" "$VODKA_HOST/$VODKA_REPO.git" "$RUNNER_TEMP/upstream-now"; then
+            { echo; python3 -I scripts/amer/features.py "$RUNNER_TEMP/upstream-now/launcher" --name "Vodka Continued" \
+                --mine discord,kerosene,truekeys,vise,emotes --theirs ""; } >> "$GITHUB_STEP_SUMMARY" || echo "::warning::features.py could not read $tag"
+          else echo "::warning::$tag could not be read for the feature check"; fi
 
   windows:
     name: windows (${{ matrix.tag }})
@@ -428,7 +449,7 @@ jobs:
   publish:
     name: publish (${{ matrix.tag }})
     needs: [plan, windows, linux]
-    if: needs.plan.outputs.matrix != '[]' && needs.plan.outputs.matrix != ''
+    if: (inputs.branch || github.ref_name) == 'vodka' && needs.plan.outputs.matrix != '[]' && needs.plan.outputs.matrix != ''
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -488,17 +509,17 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.ref_name }}
+          ref: ${{ inputs.branch || github.ref_name }}
 
       - name: Links, solved issues
         run: |
-          for t in $(echo "$MATRIX" | jq -r '.[].tag'); do
-            echo "- ✅ [Amer $t]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/tag/$t)" >> "$GITHUB_STEP_SUMMARY"
+          for t in $([ "${{ needs.publish.result }}" != success ] || echo "$MATRIX" | jq -r '.[].tag'); do
+            echo "- ✅ Selesai: [Amer [Vodka] $t]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/tag/$t)" >> "$GITHUB_STEP_SUMMARY"
           done
           gh issue list --repo "$GITHUB_REPOSITORY" --state open --limit 100 --json number,title --jq '.[] | "\(.number) \(.title)"' > issues.txt
           while read -r number title; do
             case "$title" in
-              "Amer workflow failed") [ -z "$STUCK" ] || continue ;;
+              "Amer Vodka workflow failed") [ -z "$STUCK" ] || continue ;;
               "Auto update needs help: VODKA "*) [ -f "patches/${title##* }.patch" ] || continue ;;
               *) continue ;;
             esac
@@ -508,7 +529,7 @@ jobs:
 
   report:
     needs: [plan, windows, linux, publish]
-    if: failure() && needs.plan.outputs.unknown_tag != 'true'
+    if: failure() && (inputs.branch || github.ref_name) == 'vodka' && needs.plan.outputs.unknown_tag != 'true'
     runs-on: ubuntu-latest
     env:
       GH_TOKEN: ${{ github.token }}
@@ -538,7 +559,7 @@ jobs:
             if [ -n "$PORTED" ]; then echo; echo "### The patch"; echo; echo '```'; echo "$PORTED"; echo '```'; fi
           } > body.md
           head -c 60000 body.md > issue.md
-          title="Amer workflow failed"
+          title="Amer Vodka workflow failed"
           open=$(gh issue list --repo "$GITHUB_REPOSITORY" --state open --limit 100 --json number,title --jq "[.[] | select(.title == \"$title\")][0].number // empty")
           if [ -z "$open" ]; then gh issue create --repo "$GITHUB_REPOSITORY" --title "$title" --body-file issue.md
           else gh issue comment "$open" --repo "$GITHUB_REPOSITORY" --body-file issue.md; fi
