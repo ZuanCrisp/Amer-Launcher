@@ -1,6 +1,13 @@
 <p align="center"><img src="docs/logo.png" width="420" alt="Amer Tequila"></p>
 
-# Amer Tequila
+<p align="center">
+  <a href="https://github.com/ZuanCrisp/Amer-Launcher/tree/main">Amer Launcher</a>:
+  <a href="https://github.com/ZuanCrisp/Amer-Launcher/tree/vodka">🔴 Vodka</a> ·
+  <a href="https://github.com/ZuanCrisp/Amer-Launcher/tree/lmb">🟣 Larp</a> ·
+  <b>🔵 Tequila</b>
+</p>
+
+# Amer [Tequila]
 
 **Maintainer: [ZuanCrisp](https://github.com/ZuanCrisp)**
 
@@ -31,7 +38,7 @@ not unpack it into the game's folder or over another Amer.
 2. Install what is missing under **Runtimes**.
 3. Press **Prepare Shaders**, or **Play**.
 
-Already played? **PC Setup** brings your saves and settings over: **Import from VK** reads Amer (the red one) and VODKA, and
+Already played? **PC Setup** brings your saves and settings over: **Import from VK** reads Amer [Vodka], and
 **Saves** takes any other folder. They are copied, and yours are backed up first.
 
 **Experimental: Native PC renderer** on the Play page makes a Windows program from your own copy of the game. It needs about 10 GB free,
@@ -62,16 +69,6 @@ and its first start can take half an hour or more.
 Amer sends nothing about you. The launcher goes online for updates here on GitHub, and for what you ask it to download: runtimes, mods,
 VI Emotes. Its report of a problem is a file on your own PC. Discord Rich Presence is off until you turn it on. The game's own network
 calls are answered on your PC, as in Tequila.
-
-## The other editions
-
-| | Runner | Branch |
-| --- | --- | --- |
-| 🔴 **Amer** | [Vodka Continued](https://git.gtahub.st/ClemEsBot1/vodka-continued) | [`vodka`](https://github.com/ZuanCrisp/Amer-Launcher/tree/vodka) |
-| 🟣 **Amer LARP** | [larp-more-better](https://github.com/larp-more-better/larp-more-better) | [`lmb`](https://github.com/ZuanCrisp/Amer-Launcher/tree/lmb) |
-| 🔵 **Amer Tequila** | [Tequila](https://github.com/recompdev/tequila) | this one |
-
-They have their own folders, releases and updates, and can be installed side by side.
 
 ## Thanks and licence
 
