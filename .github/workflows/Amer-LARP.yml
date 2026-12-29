@@ -68,6 +68,7 @@ jobs:
           fi
           cat plan.json
           echo "matrix=$(jq -c .matrix plan.json)" >> "$GITHUB_OUTPUT"
+          echo "newest=$(jq -r .newest plan.json)" >> "$GITHUB_OUTPUT"
           {
             echo "## 🟣 Amer [Larp]"; echo
             echo "- larp-more-better terbaru: **$(jq -r .newest plan.json)**"
@@ -95,10 +96,11 @@ jobs:
           echo "build=$(date +%s)" >> "$GITHUB_OUTPUT"
 
       - name: What upstream brings itself
-        if: steps.plan.outputs.matrix != '[]'
+        env:
+          TAG: ${{ steps.plan.outputs.newest }}
         run: |
           # Amer adds only what upstream does not have (scripts/larp/features.py). A note in the summary, never a failure.
-          tag=$(echo '${{ steps.plan.outputs.matrix }}' | jq -r '.[-1].tag')
+          tag=$TAG
           if git clone -q --depth 1 --branch "$tag" "$LMB_HOST/$LMB_REPO.git" "$RUNNER_TEMP/upstream-now"; then
             { echo; python3 -I scripts/larp/features.py "$RUNNER_TEMP/upstream-now/launcher" --name "larp-more-better" \
                 --mine discord,kerosene,truekeys,emotes --theirs "vise"; } >> "$GITHUB_STEP_SUMMARY" || echo "::warning::features.py could not read $tag"
