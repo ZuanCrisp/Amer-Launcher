@@ -23,7 +23,8 @@ The game runs exactly as with VODKA. Amer rebuilds only the **launcher** and add
    (`%APPDATA%\app.skuza.vodka`: settings, shader cache, saves). Changing it makes players lose their saves.
 3. **Add-ons are official and unmodified**, pinned by version and SHA-256 in `*/pin.json`, and off by default.
    VI Emotes contains other people's music and animations: ship only its pin, never its files.
-4. **One workflow**, `.github/workflows/Amer-Vodka.yml`, started by hand. Add no schedule and no second workflow.
+4. **One workflow**, `.github/workflows/Amer-Vodka.yml`, started by hand. Add no schedule and no second workflow. The file of the same name
+   on the default branch, `lmb`, is only its button (`workflow_call`).
 5. **Do not rename the repository or the release files.** Installed launchers look for `ZuanCrisp/Amer-Launcher`,
    `amer-win64.zip` and `SHA256SUMS.txt`; anything else breaks their Update button.
 6. Be kind to VODKA in public text: credit skuza and ClemEsBot1, never list what was removed.
@@ -59,7 +60,7 @@ asked. The maintainer reads Indonesian.
 
 ### VODKA or an add-on has an update
 
-Actions → **Amer** → Run workflow, fields left alone. It finds new VODKA releases (every stable one from v1.1.2, plus
+Actions → **Amer Vodka** → Run workflow, nothing to choose. It finds new VODKA releases (every stable one from v1.1.2, plus
 the newest pre-release while it is ahead of the newest stable) and new add-on releases, commits patches and pins, and
 builds the releases that are not published yet. **A published release is never replaced**: newer add-ons, patches and
 packaging go into the next VODKA release. About 15 to 20 minutes. With nothing new it builds nothing. The run's summary lists what it found. Then:
@@ -68,7 +69,14 @@ packaging go into the next VODKA release. About 15 to 20 minutes. With nothing n
 bash scripts/amer/verify-release.sh v1.1.2
 ```
 
-`tag` builds one release only (also an older pre-release). `rebuild` with `tag` replaces that published release; use it
+`rebuild` replaces the newest stable release, or the one in `tag`. `tag` builds one release only (also an older
+pre-release); that field is only there when the workflow is dispatched on the branch `vodka`. A run on another branch, such as
+`dev`, is a trial and publishes nothing.
+
+**What upstream brings itself, Amer does not add.** `scripts/amer/features.py` looks for that in each new release and puts a table in the run's summary. A ⚠️ there means
+that it has changed: take the add-on out of Amer (switch, bundle, pin and texts), or add the one that is gone, and correct `--mine` and `--theirs` in the workflow.
+
+Use `rebuild`
 only when the maintainer asks. Launchers offer a
 rebuilt release of the version they have, by the build number in `Amer.exe` (`AMER_BUILD`) and in the release notes
 (`<!-- amer-build: N -->`), so do not rebuild for nothing.
@@ -105,7 +113,7 @@ for new release files `package.py` must know. Commit the patch, run the workflow
 
 ### When a run fails
 
-The issue "Amer workflow failed" has the failing step and the end of its log.
+The issue "Amer Vodka workflow failed" has the failing step and the end of its log.
 
 | Step | Usually |
 | --- | --- |

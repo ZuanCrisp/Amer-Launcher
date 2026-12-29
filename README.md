@@ -91,8 +91,8 @@ Requirements and game setup are the same as Vodka Continued: see [its README](ht
 
 "VODKA" below is Vodka Continued.
 
-Everything runs in one workflow, **Amer** (`.github/workflows/Amer-Vodka.yml`), started by hand: Actions → Amer → Run
-workflow. Leave both fields as they are to bring everything up to date. A run with nothing new builds nothing.
+Everything runs in one workflow, **Amer Vodka** (`.github/workflows/Amer-Vodka.yml`), started by hand: Actions → Amer Vodka → Run
+workflow. It brings everything up to date by itself. A run with nothing new builds nothing.
 
 - It follows Vodka Continued: every stable release from v1.1.2 on, plus its newest pre-release while it is ahead of the
   newest stable one. Nothing is deleted: older releases stay available.
