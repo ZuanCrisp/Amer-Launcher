@@ -1,7 +1,7 @@
 name: Amer LARP
 
 # Builds Amer LARP: larp-more-better's official runner with Amer's launcher. It runs by hand only:
-# Actions -> Amer LARP -> Run workflow, branch lmb. It finds the newest versions by itself and brings
+# Actions -> Amer LARP -> Run workflow. It finds the newest versions by itself and brings
 # everything up to date; when nothing is new it builds nothing. From another branch it is a trial and publishes nothing.
 #
 # 1. plan     Which larp-more-better releases to build: every stable one from v0.9.0 on, and a newer hotfix or
@@ -17,6 +17,15 @@ name: Amer LARP
 run-name: "Amer LARP: versi terbaru${{ inputs.rebuild && ' (rebuild)' || '' }}"
 
 on:
+  # What the button "Amer LARP" on the branch main starts.
+  workflow_call:
+    inputs:
+      branch:
+        type: string
+        default: lmb
+      rebuild:
+        type: boolean
+        default: false
   workflow_dispatch:
     inputs:
       rebuild:
@@ -52,7 +61,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.ref_name }}
+          ref: ${{ inputs.branch || github.ref_name }}
 
       - name: Newest larp-more-better releases
         id: plan
@@ -242,7 +251,7 @@ jobs:
   publish:
     name: publish (${{ matrix.tag }})
     needs: [plan, test, windows]
-    if: github.ref_name == 'lmb' && needs.plan.outputs.matrix != '[]' && needs.plan.outputs.matrix != ''
+    if: (inputs.branch || github.ref_name) == 'lmb' && needs.plan.outputs.matrix != '[]' && needs.plan.outputs.matrix != ''
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -294,7 +303,7 @@ jobs:
 
   report:
     needs: [plan, test, windows, publish]
-    if: failure() && github.ref_name == 'lmb' && needs.plan.outputs.wrong_input != 'true'
+    if: failure() && (inputs.branch || github.ref_name) == 'lmb' && needs.plan.outputs.wrong_input != 'true'
     runs-on: ubuntu-latest
     env:
       GH_TOKEN: ${{ github.token }}

@@ -6,12 +6,13 @@ Guide for any AI agent (or person) maintaining this branch. `CLAUDE.md` points h
 
 [ZuanCrisp](https://github.com/ZuanCrisp)'s launcher for [larp-more-better](https://git.gtahub.st/larp-more-better/larp-more-better) (LMB, GPL-3.0).
 From v0.9 on LMB makes the game, `larp.exe`, on the player's PC (**Native Setup**), with its official tools, which we ship unchanged. The launcher is LMB's own launcher code with another window: Amer's.
-Branch `lmb`. **Amer on VODKA is the branch `vodka`**, stopped at v0.9.2, with its own workflow, guide and README.
+Branch `lmb`. The other editions are the branches `vodka` (Amer [Vodka], on Vodka Continued) and `tequila` (Amer [Tequila]), each with its own workflow, guide
+and README. `main` is the front page.
 
 ## Rules
 
 1. **Never change what the runner does.** Every official file goes into the package byte for byte; `package.py` checks it.
-2. **Never disturb Amer on VODKA.** Do not touch the branch `vodka` or its releases. Our tags are `larp-v0.9.1`, never `v0.9.1`: that
+2. **Never disturb the other editions.** Do not touch their branches or releases from here. Our tags are `larp-v0.9.1`, never `v0.9.1`: that
    one is theirs. Our newest stable release is "Latest" (the maintainer's choice, 2026-12-24). Launchers of Amer on VODKA look there for updates, so
    their check now ends with "Expected a stable release"; with **Pre-releases** ticked it still finds v0.9.2. They never install our files.
 3. **LMB's launcher code is used, not copied by hand.** It comes from LMB's source at each build. Do not fork its behaviour here.
@@ -96,7 +97,8 @@ An add-on whose new release does not fit keeps its old version, with a ⚠️ in
 - **What upstream brings itself, Amer does not add.** `features.py` looks for that in each new release and puts a table in the run's summary. A ⚠️ there means
   that it has changed: take the add-on out of Amer (switch, bundle, pin and texts), or add the one that is gone, and correct `--mine` and `--theirs` in the workflow.
 - `Amer-Vodka.yml` and `Amer-Tequila.yml` on this branch are only the buttons: each starts the real workflow of the same name on `vodka` or `tequila`
-  (`workflow_call`). GitHub shows a button only for a file on the default branch. Do not merge the three: each edition keeps its own.
+  (`workflow_call`), for as long as this is the default branch. The branch `main` has the front page and all three buttons, and takes over when the
+  maintainer makes it the default. Do not merge the three: each edition keeps its own.
 - Rich Presence stays at v1.1.1: v1.2.0 has no `gta6_rpc.exe`.
 - `rpc/` stands beside the launcher, not in `addons/`, because the helper looks for `data` and `logs` one folder up.
 - `recomplauncher.json` is left out of the package: RecompLauncher would put LMB's own launcher back.
