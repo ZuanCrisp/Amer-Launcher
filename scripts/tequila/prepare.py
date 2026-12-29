@@ -112,6 +112,9 @@ def rust(launcher):
     if "\nmod assets;" not in text:
         sys.exit("error: library.rs is not the Mod Manager that amer/library.rs is for")
     write(library, text.replace("\nmod assets;", '\nmod assets;\n#[path = "../amer/library.rs"]\npub(crate) mod amer;', 1))
+    # Two of Tequila's tests hold its lock for changes without taking turns with the others, which then fail now and then.
+    for name, test in (("mods/library.rs", "lifecycle"), ("mods/library/assets.rs", "existing_packages_migrate_once_without_overwriting_manual_files")):
+        rule(code / name, rf"(\n    fn {test}\(\) -> Result<\(\)> {{\n)", lambda m: f"{m[1]}        let _turn = crate::mods::tests::turn();\n", count=1, needed=False)
     # The panels in the game get this theme's accent.
     rule(process, rf'(\("accent", "|accent=){PINK}', lambda m: m[1] + BLUE, needed=False)
     # Discord's name and picture of the game stay Tequila's, so its file is asked for them, not one that is not there.

@@ -249,6 +249,7 @@ mod tests {
 
     #[test]
     fn amer_clean_install_deletes_only_what_is_ticked_and_backs_the_saves_up() {
+        let _turn = crate::mods::tests::turn(); // Tequila's tests that change mods take turns too.
         let temp = tempfile::tempdir().unwrap();
         let at = |rel: &str| temp.path().join(rel);
         for rel in [
@@ -289,6 +290,7 @@ mod tests {
 
     #[test]
     fn amer_clean_install_deletes_nothing_when_the_backup_fails() {
+        let _turn = crate::mods::tests::turn(); // Tequila's tests that change mods take turns too.
         let temp = tempfile::tempdir().unwrap();
         put(temp.path().join("data/7952987A/saves/u/t/SARC0001/0"));
         put(temp.path().join("cache/shaders/a"));
