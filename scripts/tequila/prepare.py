@@ -112,9 +112,8 @@ def rust(launcher):
     if "\nmod assets;" not in text:
         sys.exit("error: library.rs is not the Mod Manager that amer/library.rs is for")
     write(library, text.replace("\nmod assets;", '\nmod assets;\n#[path = "../amer/library.rs"]\npub(crate) mod amer;', 1))
-    # Two of Tequila's tests hold its lock for changes without taking turns with the others, which then fail now and then.
-    for name, test in (("mods/library.rs", "lifecycle"), ("mods/library/assets.rs", "existing_packages_migrate_once_without_overwriting_manual_files")):
-        rule(code / name, rf"(\n    fn {test}\(\) -> Result<\(\)> {{\n)", lambda m: f"{m[1]}        let _turn = crate::mods::tests::turn();\n", count=1, needed=False)
+    for file in (library, code / "mods/library/assets.rs"):
+        write(file, take_turns(read(file)))
     # The panels in the game get this theme's accent.
     rule(process, rf'(\("accent", "|accent=){PINK}', lambda m: m[1] + BLUE, needed=False)
     # Discord's name and picture of the game stay Tequila's, so its file is asked for them, not one that is not there.
@@ -222,6 +221,16 @@ def colours(launcher):
     rule(palette, r"(id: 'sunset',[\s\S]*?name: ')[^']*(',\s*tagline: ')[^']*'", lambda m: f"{m[1]}Amer Blue{m[2]}Night blue glass & a clear blue light'", needed=False)
     if BLUE not in read(palette) or PINK in "".join(read(f) for f in (launcher / "src").rglob("*.css")):
         sys.exit("error: the theme is not blue: did Tequila rename 'sunset' or change its pink?")
+
+
+def take_turns(text: str) -> str:
+    """Tequila's tests that change mods take turns, because a second change at the same time is refused. Some that hold
+    the same lock do not, and then another test fails now and then."""
+    tests = re.split(r"(?=^    #\[test\]\n)", text, flags=re.M)
+    for i, test in enumerate(tests[1:], 1):
+        if re.search(r"\b(?:prepare|session)\(", test) and "turn()" not in test:
+            tests[i] = re.sub(r"^(    fn [^\n]*\{\n)", r"\1        let _turn = crate::mods::tests::turn();\n", test, count=1, flags=re.M)
+    return "".join(tests)
 
 
 def main():
