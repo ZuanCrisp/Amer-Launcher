@@ -1,0 +1,25 @@
+name: Amer LARP
+
+# The button of Amer [Larp]: Actions -> Amer LARP -> Run workflow, nothing else to choose. It starts the real workflow, which is
+# on the branch lmb with everything it needs. GitHub shows a button only for a file on the default branch, so this one is here.
+run-name: "Amer LARP: ${{ inputs.rebuild && 'bangun ulang versi terbaru' || 'versi terbaru' }}"
+
+on:
+  workflow_dispatch:
+    inputs:
+      rebuild:
+        description: "Bangun ulang versi terbaru (biasanya tidak perlu)"
+        type: boolean
+        default: false
+
+permissions:
+  actions: read
+  contents: write
+  issues: write
+
+jobs:
+  amer:
+    name: Amer LARP
+    uses: ZuanCrisp/Amer-Launcher/.github/workflows/Amer-LARP.yml@lmb
+    with:
+      rebuild: ${{ inputs.rebuild }}
