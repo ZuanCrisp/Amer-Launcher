@@ -81,6 +81,7 @@ jobs:
           fi
           cat plan.json
           echo "matrix=$(jq -c .matrix plan.json)" >> "$GITHUB_OUTPUT"
+          echo "newest=$(jq -r .newest plan.json)" >> "$GITHUB_OUTPUT"
           {
             echo "## 🔵 Amer [Tequila]"; echo
             echo "- Tequila terbaru: **$(jq -r .newest plan.json)**"
@@ -108,10 +109,11 @@ jobs:
           echo "build=$(date +%s)" >> "$GITHUB_OUTPUT"
 
       - name: What upstream brings itself
-        if: steps.plan.outputs.matrix != '[]'
+        env:
+          TAG: ${{ steps.plan.outputs.newest }}
         run: |
           # Amer adds only what upstream does not have (scripts/tequila/features.py). A note in the summary, never a failure.
-          tag=$(echo '${{ steps.plan.outputs.matrix }}' | jq -r '.[-1].tag')
+          tag=$TAG
           if git clone -q --depth 1 --branch "$tag" "https://github.com/recompdev/tequila.git" "$RUNNER_TEMP/upstream-now"; then
             { echo; python3 -I scripts/tequila/features.py "$RUNNER_TEMP/upstream-now/launcher" --name "Tequila" \
                 --mine kerosene,truekeys,vise,emotes --theirs "discord"; } >> "$GITHUB_STEP_SUMMARY" || echo "::warning::features.py could not read $tag"
