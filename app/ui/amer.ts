@@ -10,7 +10,10 @@ interface Settings {
   kerosene: boolean
   trueKeys: boolean
   viEmotes: boolean
+  /** Its files are here: turning it on downloads nothing. */
+  viEmotesHere: boolean
 }
+type Addon = 'kerosene' | 'viEmotes' | 'trueKeys'
 interface Sizes {
   cache: number
   settings: number
@@ -32,21 +35,25 @@ interface Host {
   notice(text?: unknown, error?: boolean): void
   esc(value: unknown): string
   formatBytes(bytes: number): string
+  /** Reads the list of mods again. */
+  modsChanged(): void
 }
 
 let host: Host
 let settings: Settings | undefined
+/** The add-on that is being switched. */
+let busy: Addon | '' = ''
 
-const ADDONS: { key: keyof Settings; label: string; about: string }[] = [
+const ADDONS: { key: Addon; label: string; about: string }[] = [
   {
     key: 'kerosene',
     label: 'Kerosene trainer (mod menu)',
-    about: 'Adds Kerosene, an all-in-one story-mode mod menu: god mode, vehicles, weapons, outfits, teleport, weather and more. Press F4 (or RB + d-pad left) in the game to open it. Installed when you press Play, removed when you turn this off. Story mode only.',
+    about: 'Adds Kerosene, an all-in-one story-mode mod menu: god mode, vehicles, weapons, outfits, teleport, weather and more. Press F4 (or RB + d-pad left) in the game to open it. Story mode only.',
   },
   {
     key: 'viEmotes',
     label: 'VI Emotes (emote wheel)',
-    about: 'Adds VI Emotes: 157 dances and emotes with music on an emote wheel (hold B, or D-pad left + R3), group emotes and a conga line, on the VISE script extender. The first Play downloads its package (about 600 MB) from its own GitHub release; later Plays start right away. Kerosene then runs through VISE. Turning this off only stops it: the files stay, so nothing is downloaded again.',
+    about: 'Adds VI Emotes: 157 dances and emotes with music on an emote wheel (hold B, or D-pad left + R3), group emotes and a conga line, on the VISE script extender. Kerosene then runs through VISE. Turning this off only stops it: the files stay, so nothing is downloaded again.',
   },
   {
     key: 'trueKeys',
@@ -68,13 +75,13 @@ export function amerAddons(): string {
           <div class="setting-control-cell">
             ${key === 'trueKeys' ? `<button type="button" class="btn sm" data-amer="keys"${settings?.trueKeys ? '' : ' disabled'}>Key bindings</button>` : ''}
             <label class="switch">
-              <input type="checkbox" data-amer-addon="${key}" aria-label="${label}"${settings?.[key] ? ' checked' : ''}${settings ? '' : ' disabled'}>
+              <input type="checkbox" data-amer-addon="${key}" aria-label="${label}"${settings?.[key] ? ' checked' : ''}${settings && !busy ? '' : ' disabled'}>
               <span class="switch-track"></span>
             </label>
           </div>
         </div>`).join('')
   return `<section class="card amer-addons" id="amer-addons" aria-label="Amer add-ons">
-      <span class="card-title">Amer add-ons</span>${rows}
+      <span class="card-title">Amer add-ons${busy ? ' · <small>Working…</small>' : ''}</span>${rows}
     </section>`
 }
 
@@ -88,25 +95,32 @@ function redraw(): void {
 
 async function read(): Promise<void> {
   try {
-    settings = await invoke<Settings>('amer_settings')
+    settings = await invoke<Settings>('amer_settings', { config: host.config() })
     redraw()
   } catch (error) {
     host.notice(error, true)
   }
 }
 
-async function turn(key: keyof Settings, on: boolean): Promise<void> {
-  if (!settings) return
-  const before = settings
-  settings = { ...settings, [key]: on }
+async function turn(key: Addon, on: boolean): Promise<void> {
+  if (!settings || busy) return
+  if (key === 'viEmotes' && on && !settings.viEmotesHere) {
+    const answer = await ask(`<h2>VI Emotes</h2>
+      <p>Download VI Emotes from its own GitHub release? It is about 600 MB, and takes about 2 GB on your drive. Tequila's VISE is turned on with it.</p>
+      <div class="amer-dialog-foot"><button class="btn" value="">Cancel</button><button class="btn primary" value="yes">Download</button></div>`)
+    if (answer !== 'yes') return redraw()
+  }
+  busy = key
+  redraw()
   try {
-    await invoke('amer_save', { settings })
-    host.notice(host.busy() ? t('Saved. It takes effect with the next Play.') : undefined)
+    settings = await invoke<Settings>('amer_switch', { config: host.config(), addon: key, on })
+    host.notice(key === 'trueKeys' && host.busy() ? t('Saved. It takes effect with the next Play.') : undefined)
   } catch (error) {
-    settings = before
     host.notice(error, true)
   }
+  busy = ''
   redraw()
+  if (key !== 'trueKeys') host.modsChanged()
 }
 
 /* ---- Clean install ---- */
@@ -190,14 +204,18 @@ export function startAmer(from: Host): void {
   const say = (error: unknown) => host.notice(error, true)
   document.addEventListener('change', event => {
     const box = event.target as HTMLInputElement
-    if (box.dataset?.amerAddon) void turn(box.dataset.amerAddon as keyof Settings, box.checked)
+    if (box.dataset?.amerAddon) void turn(box.dataset.amerAddon as Addon, box.checked)
   })
   document.addEventListener('click', event => {
     const what = (event.target as Element).closest<HTMLElement>('[data-amer]')?.dataset.amer
     if (what === 'clean') void clean().catch(say)
     if (what === 'keys') void invoke('amer_truekeys_editor', { config: host.config() }).catch(say)
   })
-  // What the add-ons do before the game starts, such as VI Emotes' first download, and why one could not start.
+  // The Mod Manager has switches for the same mods, and the game or its folder can be another one now.
+  document.addEventListener('click', event => {
+    if ((event.target as Element).closest('[data-tab="Mods"], [data-action="mods-refresh"], [data-work], [data-vtoggle], [data-vise]')) window.setTimeout(() => void read(), 600)
+  })
+  // What the add-ons do, such as VI Emotes' download, and why one could not start.
   let failed = ''
   void listen<[string, boolean]>('amer-note', ({ payload: [text, error] }) => {
     if (error) failed = text

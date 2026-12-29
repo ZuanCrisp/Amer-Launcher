@@ -77,6 +77,9 @@
 }
 
 /* ---- add-ons, on the Mods page */
+.amer-addons {
+  margin-bottom: 14px;
+}
 .amer-addons .card-title {
   display: block;
   padding: 16px 18px 6px;

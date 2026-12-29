@@ -33,7 +33,11 @@ const server = http.createServer((req, res) => {
 function fakeBackend([boot, update]) {
   let next = 0
   const GB = 2 ** 30
-  let addons = { kerosene: true, trueKeys: false, viEmotes: false }
+  let addons = { kerosene: true, trueKeys: false, viEmotes: false, viEmotesHere: false }
+  // Tequila's Mod Manager with Amer's Kerosene in it.
+  const library = { hosts: [], last: 'kerosene', rollback: [], presets: [], active: '', safe: false, crashed: false, good: false, feed: '', key: '', serial: 0, missing: {}, catalog: [], error: '',
+    packages: [{ id: 'kerosene', title: 'Kerosene', version: 'v0.15.0-alpha', enabled: true, manual: false, files: { 'mods/Kerosene.asi': '', 'ViceHook.dll': '' } }],
+    releases: [{ id: 'vise', name: 'VISE Runner', version: '1.2.0', url: 'https://github.com/x.zip', sha256: '' }] }
   const cpu = { subrenderWorkers: null }
   window.calls = []
   window.__TAURI_INTERNALS__ = {
@@ -47,10 +51,10 @@ function fakeBackend([boot, update]) {
         case 'bootstrap': return boot
         case 'hardware_info': return { displayWidth: 1920, displayHeight: 1080, gpu: 'NVIDIA GeForce RTX 5060', vramBytes: 8 * GB, vramBudgetBytes: 7.2 * GB, ramBytes: 16 * GB, logicalCores: 12, os: 'Windows 11', arch: 'blackwell', vendorId: 4318, driverVersion: '621.47', cpu: { name: 'Example CPU', hybrid: false, x3d: false, logicalCores: 12 }, cpuAuto: { profile: null, values: cpu, reason: '' }, cpuProfiles: [] }
         case 'amer_settings': return addons
-        case 'amer_save': addons = args.settings; return null
+        case 'amer_switch': return addons = { ...addons, [args.addon]: args.on }
         case 'amer_clean_sizes': return { cache: 9019431321, settings: 42000, mods: 23000000, logs: 36700160, saves: 1156340, downloads: 'C:\\Users\\Player\\Downloads' }
         case 'amer_clean': return { freed: 9100000000, backup: { path: 'C:\\Users\\Player\\Downloads\\Amer Backup 2026-12-28', files: 12 }, problems: [] }
-        case 'list_mods': return { dir: 'C:\\Game\\Amer Tequila\\mods', allOff: false, envOff: false, gameFolder: null, mods: [] }
+        case 'list_mods': return { dir: 'C:\\Game\\Amer Tequila\\mods', allOff: false, envOff: false, gameFolder: null, mods: [], library }
         case 'list_trophies': return { recorded: false, trophies: [] }
         case 'load_settings': return {}
         case 'mfg_status': return { found: true, path: null, streamline: true }
@@ -124,11 +128,14 @@ function fakeBackend([boot, update]) {
   await page.locator('.amer-dialog [value="again"]').click()
   await page.waitForTimeout(200)
   await page.locator('#tab-Mods').click()
+  await page.waitForTimeout(700)
   await page.locator('[data-amer-addon="viEmotes"]').evaluate(box => box.click())
-  await page.waitForTimeout(200)
+  await shot('emotes')
+  await page.locator('.amer-dialog [value="yes"]').click()
+  await page.waitForTimeout(300)
   const calls = await page.evaluate(() => window.calls)
   const last = name => calls.filter(([cmd]) => cmd === name).at(-1)?.[1]
-  if (!last('amer_save')?.settings.viEmotes || !last('amer_save').settings.kerosene) errors.push('the add-on switch does not save')
+  if (last('amer_switch')?.addon !== 'viEmotes' || last('amer_switch').on !== true) errors.push('the add-on switch does nothing')
   if (last('amer_clean')?.items.saves !== false || !last('amer_clean').items.cache || !calls.some(([c]) => c === 'amer_restart')) errors.push('Clean install sends something else')
   await page.close()
   // The header in every width and in long languages.

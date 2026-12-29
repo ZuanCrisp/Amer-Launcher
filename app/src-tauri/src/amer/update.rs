@@ -14,8 +14,6 @@ struct Listed {
     #[serde(flatten)]
     release: GitHubRelease,
     #[serde(default)]
-    draft: bool,
-    #[serde(default)]
     prerelease: bool,
 }
 
@@ -31,10 +29,10 @@ fn build(notes: &str) -> u64 {
     number.and_then(|(number, _)| number.trim().parse().ok()).unwrap_or(0)
 }
 
-/// The newest finished release of this edition.
-fn newest(list: Vec<Listed>) -> Option<GitHubRelease> {
+/// The newest finished release of this edition; its previews too where the player ticked **Pre-releases**.
+fn newest(list: Vec<Listed>, previews: bool) -> Option<GitHubRelease> {
     list.into_iter()
-        .filter(|listed| !listed.draft && !listed.prerelease)
+        .filter(|listed| !listed.release.draft && (previews || !listed.prerelease))
         .map(|listed| listed.release)
         .filter(|release| version(&release.tag_name).is_some())
         .filter(|release| [ASSET_NAME, CHECKSUMS_NAME].iter().all(|name| release.assets.iter().any(|a| a.name == *name)))
@@ -55,7 +53,7 @@ fn info(release: GitHubRelease, current: &str, own_build: u64) -> UpdateInfo {
         asset_url: asset(ASSET_NAME).map(|a| a.browser_download_url.clone()),
         asset_size: asset(ASSET_NAME).map(|a| a.size),
         checksums_url: asset(CHECKSUMS_NAME).map(|a| a.browser_download_url.clone()),
-        source: Source::GitHub.name().to_owned(),
+        source: MAIN.name.to_owned(),
     }
 }
 
@@ -80,10 +78,11 @@ fn from_feed(feed: &str) -> Option<GitHubRelease> {
         body: String::new(),
         html_url: format!("{page}{tag}"),
         assets: vec![file(ASSET_NAME), file(CHECKSUMS_NAME)],
+        draft: false,
     })
 }
 
-pub(super) fn check() -> Result<UpdateInfo> {
+pub(super) fn check(previews: bool) -> Result<UpdateInfo> {
     let client = http_client(Duration::from_secs(20))?;
     let answer = client
         .get(format!("https://api.github.com/repos/{REPO}/releases?per_page=100"))
@@ -94,7 +93,7 @@ pub(super) fn check() -> Result<UpdateInfo> {
         .and_then(Response::text)
         .context("Checking GitHub for Amer Tequila updates");
     let release = match answer {
-        Ok(body) => newest(serde_json::from_str(&body).context("Reading GitHub's list of releases")?),
+        Ok(body) => newest(serde_json::from_str(&body).context("Reading GitHub's list of releases")?, previews),
         Err(error) => {
             let feed = client
                 .get(format!("https://github.com/{REPO}/releases.atom"))
@@ -121,7 +120,7 @@ mod tests {
     }
 
     fn found(list: &[String]) -> Option<GitHubRelease> {
-        newest(serde_json::from_str(&format!("[{}]", list.join(","))).unwrap())
+        newest(serde_json::from_str(&format!("[{}]", list.join(","))).unwrap(), false)
     }
 
     #[test]
@@ -141,6 +140,15 @@ mod tests {
         assert!(found(&list[..2]).is_none());
         let half = r#"{"tag_name":"tequila-v2.0.0","assets":[]}"#.to_owned();
         assert_eq!(found(&[half, listed("tequila-v0.8.1", "")]).unwrap().tag_name, "tequila-v0.8.1");
+    }
+
+    #[test]
+    fn amer_offers_its_previews_only_when_asked_for() {
+        let list = [listed("tequila-v1.0.0-beta.1", r#","prerelease":true"#), listed("tequila-v0.9.0", ""), listed("v2.0.0-beta.1", r#","prerelease":true"#)];
+        let all = || serde_json::from_str(&format!("[{}]", list.join(","))).unwrap();
+        assert_eq!(newest(all(), false).unwrap().tag_name, "tequila-v0.9.0");
+        assert_eq!(newest(all(), true).unwrap().tag_name, "tequila-v1.0.0-beta.1");
+        assert!(!crate::LaunchOptions::default().allow_dev_updates, "off until it is ticked");
     }
 
     #[test]

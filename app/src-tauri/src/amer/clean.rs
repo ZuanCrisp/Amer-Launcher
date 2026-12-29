@@ -11,7 +11,7 @@ use anyhow::{Context, Result, ensure};
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Manager, State, async_runtime};
 
-use super::{STATE_DIR, Settings, emotes, export, kerosene, truekeys};
+use super::{STATE_DIR, Settings, export, library, truekeys};
 use crate::{
     Launcher, Reply,
     config::Config,
@@ -83,9 +83,7 @@ impl Places<'_> {
     }
 
     fn mods(&self) -> Vec<PathBuf> {
-        let mut out: Vec<_> = self.data().map(emotes::installed_files).unwrap_or_default();
-        out.extend(self.root.map(kerosene::installed_files).unwrap_or_default());
-        out
+        self.root.map(library::installed_files).unwrap_or_default()
     }
 }
 
@@ -131,19 +129,16 @@ fn remove_mods(places: &Places, outcome: &mut Outcome) {
     let paths = &places.config.paths;
     let files = places.mods();
     let before = total(&files);
-    let mut notes = Vec::new();
-    if let Some(root) = places.root {
-        emotes::uninstall(root, &paths.data_dir, |line| notes.push(line));
-        kerosene::apply(false, root, |line| notes.push(line));
+    if places.root.is_some() && let Err(error) = library::change(places.config, library::remove) {
+        outcome.problems.push(format!("Kerosene, VI Emotes: {error:#}"));
     }
+    let mut notes = Vec::new();
     truekeys::apply(false, &paths.game_dir, &paths.data_dir, &paths.bindings, |line| notes.push(line));
     outcome.freed += before.saturating_sub(total(&files));
-    // Each keeps its record while it is still installed.
-    for (name, file) in [("VI Emotes", "vi-emotes.json"), ("TrueKeys", "truekeys.json")] {
-        if places.data().is_some_and(|data| data.join(STATE_DIR).join(file).exists()) {
-            let why = notes.iter().rev().find(|n| n.starts_with(name)).cloned();
-            outcome.problems.push(why.unwrap_or_else(|| format!("{name} could not be removed.")));
-        }
+    // It keeps its record while it is still installed.
+    if places.data().is_some_and(|data| data.join(STATE_DIR).join("truekeys.json").exists()) {
+        let why = notes.iter().rev().find(|n| n.starts_with("TrueKeys")).cloned();
+        outcome.problems.push(why.unwrap_or_else(|| "TrueKeys could not be removed.".to_owned()));
     }
 }
 
@@ -268,7 +263,9 @@ mod tests {
         config.launch.skip_intro = !config.launch.skip_intro;
         let root = at("root");
         let base = at("base");
-        super::super::save(&base, &Settings { kerosene: true, ..Settings::default() }).unwrap();
+        fs::write(root.join("tequila.exe"), "").unwrap();
+        config.paths.larp_exe = root.join("tequila.exe");
+        super::super::save(&base, &Settings { true_keys: true, ..Settings::default() }).unwrap();
         let places = Places { base: &base, root: Some(&root), config: &config };
         assert!(run(&places, Items::default(), &at("down"), "2026-12-28").is_err());
         assert!(!at("down").exists());
@@ -277,7 +274,7 @@ mod tests {
         assert_eq!((outcome.freed, outcome.problems.len()), (5, 0));
         assert!(at("down/Amer Backup 2026-12-28/7952987A/saves/u/t/SARC0001/0").is_file());
         assert!(!at("cache/shaders").exists() && at("cache/mine.txt").is_file() && at("base/logs").exists());
-        assert!(super::super::load(&base).kerosene);
+        assert!(super::super::load(&base).true_keys);
 
         let all = Items { cache: true, settings: true, mods: true, logs: true, saves: true };
         let outcome = run(&places, all, &at("down"), "2026-12-28").unwrap();

@@ -29,7 +29,7 @@ Commits: author `ZuanCrisp <165035502+ZuanCrisp@users.noreply.github.com>`, no p
 | Path | What |
 | --- | --- |
 | `scripts/tequila/prepare.py` | Puts `app/` into Tequila's source and changes what it must there. **Everything Amer changes in Tequila's code is here** |
-| `app/src-tauri/src/amer/` | Add-ons, Clean install, save backup; `update.rs` is the update channel, a child of Tequila's `updater.rs` |
+| `app/src-tauri/src/amer/` | Add-ons, Clean install, save backup. `library.rs` puts Kerosene and VI Emotes into Tequila's Mod Manager, as a child of its `mods/library.rs`; `update.rs` is the update channel, a child of `updater.rs`; `old.rs` takes out what v0.8.1 installed |
 | `app/ui/` | `amer.ts` (add-ons card, Clean install), `amer-name.ts` (which "Tequila" becomes "Amer Tequila"), `amer.css`, `splash.ts`, `texts.json` (translations), pictures |
 | `scripts/tequila/brand/` | `icon.svg`, and `make-art.cjs`, which draws the pictures and the icon |
 | `scripts/tequila/releases.py` | Which Tequila releases to build; downloads and checks source, package and add-ons |
@@ -40,12 +40,12 @@ Commits: author `ZuanCrisp <165035502+ZuanCrisp@users.noreply.github.com>`, no p
 
 ## A new Tequila release
 
-Actions → **Amer Tequila** → Run workflow, nothing to choose. It builds every stable Tequila release from v0.8.1 on that is missing here, and a
-preview newer than the newest stable one (published as a pre-release, which the launcher does not offer). A published release is never replaced, except with
+Actions → **Amer Tequila** → Run workflow, nothing to choose. It builds every stable Tequila release from v0.8.2 on that is missing here, and a
+preview newer than the newest stable one (published as a pre-release, which the launcher offers only with **Pre-releases** ticked). A published release is never replaced, except with
 `rebuild`, which builds the newest stable one again; launchers then see the newer build number and offer it. Then:
 
 ```bash
-bash scripts/tequila/verify-release.sh v0.8.1
+bash scripts/tequila/verify-release.sh v0.8.2
 ```
 
 There is no patch to port. New settings and pages of Tequila show up by themselves.
@@ -53,8 +53,8 @@ There is no patch to port. New settings and pages of Tequila show up by themselv
 ## Build and test here
 
 ```bash
-git clone --depth 1 --branch v0.8.1 https://github.com/recompdev/tequila.git /tmp/teq
-python3 scripts/tequila/prepare.py --source /tmp/teq --version v0.8.1
+git clone --depth 1 --branch v0.8.2 https://github.com/recompdev/tequila.git /tmp/teq
+python3 scripts/tequila/prepare.py --source /tmp/teq --version v0.8.2
 cd /tmp/teq/launcher && pnpm install && pnpm build && cd src-tauri && AMER_DUMP=/tmp/boot.json cargo test amer_
 node scripts/tequila/mockup/shots.cjs /tmp/teq/launcher/dist /tmp/boot.json /tmp/shots
 ```
@@ -84,10 +84,14 @@ An add-on whose new release does not fit keeps its old version, with a ⚠️ in
   because Tequila's launcher drops what it does not know from its own file.
 - The theme is still called `sunset` inside: `prepare.py` turns every pink and violet in the CSS blue. The panels in the game get the blue accent by
   `LARP_OVERLAY_THEME`; their name and logo are data in `tequila.exe` (rule 1).
-- Kerosene's and VISE's installers know Tequila, but their authors had not played with it when this was made (2026-12-28).
+- Kerosene's INSTALL.txt and VISE know Tequila, but their authors had not played with it when this was made (2026-12-28).
 - The window shows no `data:` pictures (`img-src` in Tequila's `tauri.conf.json`), and Vite puts small ones into the code that way: import them with
   `?no-inline`. `shots.cjs` applies the same rule.
-- With VI Emotes on, Kerosene runs through VISE in `plugins/`, not from `mods/`.
+- **VISE is Tequila's own** since v0.8.2 (a switch under Mods → Installed). While it is on, Kerosene is its plugin, in `plugins/` and `native/plugins/`; otherwise it stands in
+  `mods/` with its own `ViceHook.dll`. `library.rs` moves it, at the latest with the next Play.
+- Tequila's "Allow dev updates" fetches test builds from another person's repository and is on by default. In Amer that switch is **Pre-releases**, off by default, and stands
+  for Amer's own previews. No update may ever come from anywhere but this repository: `verify-release.sh` looks for the other address.
+- `amer_real_add_ons_go_in` puts the real Kerosene and VISE into the manager on Windows in every run. With `AMER_EMOTES=<its ZIP>` it takes VI Emotes too (slow).
 - **What upstream brings itself, Amer does not add.** `features.py` looks for that in each new release and puts a table in the run's summary. A ⚠️ there means
   that it has changed: take the add-on out of Amer (switch, bundle, pin and texts), or add the one that is gone, and correct `--mine` and `--theirs` in the workflow.
 - `Amer-Tequila.yml` on the branch `lmb` is only the button: it starts the file of the same name here (`workflow_call`). To build one version, for example an older

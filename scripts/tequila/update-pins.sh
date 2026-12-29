@@ -2,7 +2,7 @@
 # Move the pinned add-ons (addons/*/pin.json) to their newest official release.
 #
 #   update-pins.sh                 check all of them
-#   update-pins.sh <name>...       only these: kerosene truekeys vise emotes
+#   update-pins.sh <name>...       only these: kerosene truekeys emotes
 #
 # Needs: gh (GH_TOKEN), curl, jq, unzip, sha256sum. Run it from the repository root.
 # A pin changes only when the new release has the files the launcher needs and, where the project
@@ -73,20 +73,6 @@ truekeys() { # TrueKeys (FiveNine). It lists every file's SHA-256 in its release
   save TrueKeys addons/truekeys/pin.json --arg v "$latest" --arg a "$zip" --arg h "$sha" '.version=$v | .asset=$a | .sha256=$h'
 }
 
-vise() { # VISE runner bundle (letilav0), shipped under trainer/vise/
-  read_pin addons/vise/pin.json
-  gh api "repos/$repo/releases/latest" > "$tmp/vise.json"
-  latest=$(jq -r .tag_name "$tmp/vise.json")
-  [ "$latest" != "$pinned" ] || same VISE
-  local zip need; zip=$(jq -r '[.assets[].name | select(test("^VISE-Runner-Bundle-[0-9.]+-windows-x64\\.zip$"))][0] // empty' "$tmp/vise.json")
-  [ -n "$zip" ] && get "$zip" "$tmp/vise.zip" || keep VISE "$latest has no runner bundle yet"
-  for need in Install-VISE.cmd xinput1_4.dll vise_core.dll vise-bundle.json SHA256SUMS.txt; do
-    has "$tmp/vise.zip" "[^/]*/$need" || keep VISE "$latest has no $need"
-  done
-  fits vise "$tmp/vise.zip" || keep VISE "$latest: $why"
-  save VISE addons/vise/pin.json --arg v "$latest" --arg a "$zip" --arg h "$(hash "$tmp/vise.zip")" '.version=$v | .asset=$a | .sha256=$h'
-}
-
 emotes() { # VI Emotes (skicarver522). Only the pin ships; the launcher downloads the package (600 MB).
   read_pin addons/vi-emotes/pin.json
   gh api "repos/$repo/releases/latest" > "$tmp/em.json"
@@ -102,9 +88,9 @@ emotes() { # VI Emotes (skicarver522). Only the pin ships; the launcher download
 }
 
 if [ "${1:-}" = --one ]; then "$2"; exit; fi
-[ $# -gt 0 ] || set -- kerosene truekeys vise emotes
+[ $# -gt 0 ] || set -- kerosene truekeys emotes
 for name in "$@"; do
-  case "$name" in kerosene|truekeys|vise|emotes) ;; *) echo "unknown add-on $name" >&2; exit 1 ;; esac
+  case "$name" in kerosene|truekeys|emotes) ;; *) echo "unknown add-on $name" >&2; exit 1 ;; esac
   # A separate process each, so a network error in one keeps its pin and the rest go on.
   if ! bash "$0" --one "$name"; then
     echo "::warning::$name could not be checked; its pinned version stays."

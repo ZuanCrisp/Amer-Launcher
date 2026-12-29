@@ -47,17 +47,17 @@ and its first start can take half an hour or more.
 ## What Amer adds
 
 - The look, the name and the opening. **Settings → Game & Paths** has Tequila's other colour themes too.
-- **Mods → Amer add-ons.** All off until you turn them on. They are the official, unmodified releases:
+- **Mods → Amer add-ons.** All off until you turn them on, and turning one off keeps its files. They are the official, unmodified releases:
 
   | | |
   | --- | --- |
   | [Kerosene](https://github.com/ACDevkit/Kerosene) | Story-mode mod menu: F4, or RB + D-pad left |
-  | [VI Emotes](https://github.com/skicarver522/VI-Emotes) | 157 dances and emotes: hold B, or D-pad left + R3. Downloaded from its own release with the first Play. Runs on [VISE](https://github.com/letilav0/VISE) |
+  | [VI Emotes](https://github.com/skicarver522/VI-Emotes) | 157 dances and emotes: hold B, or D-pad left + R3. Downloaded from its own release when you turn it on, about 600 MB. Runs on [VISE](https://github.com/letilav0/VISE), which Tequila has built in |
   | [TrueKeys](https://github.com/FiveNine/truekeys) | The game's own keyboard and mouse controls, with key icons |
 
   They are made for Tequila's relatives, and their authors have not played them with Tequila yet. If the game does not start, turn them off.
 - **Settings → Game & Paths → Clean install** deletes what you tick, after copying your saves to Downloads and checking the copy.
-- **Updates** come from this page. Click the version at the top right. An update keeps your saves, settings and mods.
+- **Updates** come from this page. Click the version at the top right. Previews are offered only with **Settings → Game & Paths → Pre-releases** on. An update keeps your saves, settings and mods.
 
 ## Good to know
 

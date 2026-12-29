@@ -4,7 +4,7 @@ name: Amer Tequila
 # Run workflow. That button is on the default branch (lmb) and starts this file. It finds the newest versions by itself
 # and brings everything up to date; when nothing is new it builds nothing.
 #
-# 1. plan     Which Tequila releases to build: every stable one from v0.8.1 on, and a newer preview. GitHub and GTAHub
+# 1. plan     Which Tequila releases to build: every stable one from v0.8.2 on, and a newer preview. GitHub and GTAHub
 #             are read. The add-ons move to their newest official release (scripts/tequila/update-pins.sh), committed
 #             here. A published release is never replaced, unless "rebuild" is ticked: that is
 #             the newest stable one, or the one named in "tag".
@@ -116,7 +116,7 @@ jobs:
           tag=$TAG
           if git clone -q --depth 1 --branch "$tag" "https://github.com/recompdev/tequila.git" "$RUNNER_TEMP/upstream-now"; then
             { echo; python3 -I scripts/tequila/features.py "$RUNNER_TEMP/upstream-now/launcher" --name "Tequila" \
-                --mine kerosene,truekeys,vise,emotes --theirs "discord"; } >> "$GITHUB_STEP_SUMMARY" || echo "::warning::features.py could not read $tag"
+                --mine kerosene,truekeys,emotes --theirs "discord,vise"; } >> "$GITHUB_STEP_SUMMARY" || echo "::warning::features.py could not read $tag"
           else echo "::warning::$tag could not be read for the feature check"; fi
 
   test:
@@ -251,24 +251,12 @@ jobs:
           if ($p.HasExited) { throw "The launcher closed by itself: exit code $($p.ExitCode)" }
           Stop-Process -Id $p.Id
 
-      # As the launcher runs it for VI Emotes (app/src-tauri/src/amer/emotes.rs): it must know tequila.exe, and go again.
-      - name: Install and remove VISE in the package
-        timeout-minutes: 5
-        shell: pwsh
-        run: |
-          $root = Join-Path $env:RUNNER_TEMP 'Amer Tequila test'
-          $before = (Get-FileHash "$root\tequila.exe").Hash
-          $env:VISE_KEROSENE_ZIP = "$root\trainer\vise-kerosene.zip"
-          & "$root\trainer\vise\Install-VISE.cmd" /install $root --menu=kerosene
-          if ($LASTEXITCODE) { throw "VISE's installer ended with $LASTEXITCODE" }
-          foreach ($f in 'xinput1_4.dll', 'vise_core.dll', 'ViceHook.dll', 'plugins\vise-luau.asi', 'plugins\Kerosene.asi', 'scripts\lib\menu_bridge.luau', 'profiles\1.0.2.1.json') {
-            if (-not (Test-Path "$root\$f")) { throw "VISE's installer did not put $f there" }
-          }
-          & "$root\trainer\vise\Install-VISE.cmd" /uninstall $root
-          if ($LASTEXITCODE -notin 0, 4) { throw "VISE's uninstaller ended with $LASTEXITCODE" }
-          if (Test-Path "$root\vise_core.dll") { throw 'VISE is still there' }
-          if ((Get-FileHash "$root\tequila.exe").Hash -ne $before) { throw 'VISE changed tequila.exe' }
-          exit 0
+      # The official Kerosene in Tequila's Mod Manager, alone and then with Tequila's own VISE, which this downloads.
+      - name: Put the add-ons into the Mod Manager
+        env:
+          CARGO_PROFILE_DEV_DEBUG: 0
+          AMER_KEROSENE: ${{ github.workspace }}/work/stage/trainer/kerosene
+        run: cd work/source/launcher/src-tauri && cargo test --locked amer_real -- --ignored
 
       - name: Build Amer-Tequila-Setup.exe
         shell: pwsh

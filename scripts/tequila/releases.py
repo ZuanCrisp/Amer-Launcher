@@ -26,7 +26,7 @@ from pathlib import Path
 # Where Tequila lives: the place and its name there. If it moves, change it here.
 HOSTS = {"https://github.com": "recompdev/tequila", "https://git.gtahub.st": "github/recompdev--tequila"}
 ZIP, SUMS = "tequila-win64.zip", "SHA256SUMS.txt"
-FIRST = "v0.8.1"  # The first one Amer Tequila was made for.
+FIRST = "v0.8.2"  # app/ needs its Mod Manager. Amer Tequila v0.8.1 stays published as it is.
 ROOT = Path(__file__).resolve().parents[2]
 TAG = re.compile(r"v\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?")
 BUILD_ID = re.compile(rb"TEQUILA-BUILD-ID:([0-9a-f]{12}-\d{14});")
@@ -242,7 +242,7 @@ def fetch(args):
     if not commit.startswith(build_id[:12]):
         print(f"::warning::Tequila built {tag} from {build_id[:12]}, and its tag is at {commit[:12]}. The launcher comes from the tag")
 
-    for name in ("kerosene", "truekeys", "vise"):
+    for name in ("kerosene", "truekeys"):
         pin = json.loads((ROOT / "addons" / name / "pin.json").read_text())
         file = work / "dl" / f"{name}.zip"
         get(f"https://github.com/{pin['repo']}/releases/download/{pin['version']}/{pin['asset']}", file)

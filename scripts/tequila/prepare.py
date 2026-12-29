@@ -58,7 +58,7 @@ def rule(path, pattern, new, needed=True, count=None):
 def updater(launcher):
     """Update takes Amer Tequila's releases, and knows the files of its package."""
     file = launcher / RUST / "updater.rs"
-    rule(file, r'None => "recompdev/tequila"', f'None => "{REPO}"')
+    rule(file, r'pub const OFFICIAL_REPO: &str = "[^"]+"', f'pub const OFFICIAL_REPO: &str = "{REPO}"', count=1)
     rule(file, r'pub const ASSET_NAME: &str = "[^"]+"', f'pub const ASSET_NAME: &str = "{ZIP}"', count=1)
     rule(file, r"\btequila-win64\.zip\b", ZIP)
     rule(file, r"\btequila-launcher\.exe\b", LAUNCHER)
@@ -66,7 +66,13 @@ def updater(launcher):
     rule(file, r'"README\.md"(?=\s*\|)', '"README.md" | "README-Tequila.md"', count=1)
     # The add-ons' official releases, beside the launcher.
     rule(file, r'(\("scripts" \| "licenses" \| "docs")(, Some\(_\)\) => Some\(clean\))', lambda m: f'{m[1]} | "trainer"{m[2]}', count=1)
-    rule(file, r"(\n    )check_source\(Source::GitHub\)\n\}", lambda m: f"{m[1]}amer::check()\n}}", count=1)
+    # Tequila also offers test builds of another repository. Here "Allow dev updates" is Amer's own previews, off by default.
+    rule(file, r"\n    check_sources\(allow_dev_updates && PINNED_REPO\.is_none\(\), check_source\)\n\}", "\n    amer::check(allow_dev_updates)\n}", count=1)
+    rule(launcher / RUST / "config.rs", r"allow_dev_updates: true,", "allow_dev_updates: false,", count=1)
+    for name, test in (("config.rs", "dev_updates_default_on_and_round_trip"), ("main.rs", "dev_updates_are_allowed_unless_switched_off_or_unreadable")):
+        rule(launcher / RUST / name, rf"(#\[test\]\n)( *fn {test}\b)", lambda m: f'{m[1]}#[ignore = "Amer: off by default"]\n{m[2]}', needed=False)
+    rule(launcher / "src/controls.ts", r"(key: 'allowDevUpdates',\s*label: )'[^']*'(,\s*description: )'[^']*'",
+         lambda m: f"{m[1]}'Pre-releases'{m[2]}'Also offer previews of Amer Tequila. They can be unstable.'", count=1)
     text = read(file)
     write(file, text.rstrip() + '\n\n#[path = "amer/update.rs"]\nmod amer;\n')
 
@@ -76,7 +82,7 @@ def rust(launcher):
     shutil.copytree(APP / RUST / "amer", code / "amer", dirs_exist_ok=True)
     main = code / "main.rs"
     rule(main, r"\nmod audio;", "\nmod amer;\nmod audio;", count=1)
-    commands = ["amer_settings", "amer_save", "amer_truekeys_editor", "clean::amer_clean_sizes", "clean::amer_clean", "clean::amer_restart"]
+    commands = ["amer_settings", "amer_switch", "amer_truekeys_editor", "clean::amer_clean_sizes", "clean::amer_clean", "clean::amer_restart"]
     rule(main, r"\n( +)bootstrap,\n", lambda m: m[0] + "".join(f"{m[1]}amer::{c},\n" for c in commands), count=1)
     rule(main, r'(\n +)\("bmc", ', lambda m: f'{m[1]}("amer", "https://github.com/{REPO}"),{m[1]}("tequila", "https://github.com/recompdev/tequila"),{m[0]}', count=1)
     rule(main, r'\.title\("TEQUILA"\)', '.title("Amer Tequila")', needed=False)
@@ -87,9 +93,9 @@ def rust(launcher):
     rule(process, r"is set to tequila-launcher\.exe", f"is set to {LAUNCHER}", needed=False)
     # The add-ons start with the game, on the thread that watches it. TrueKeys may have come or gone with that.
     rule(process, r"(\n        let runner = self\.clone\(\);)(\n)", lambda m: f"{m[1]}\n        let base = base.to_owned();{m[2]}", count=1)
-    rule(process, r"\n( +)let result = runner\.run\(first, &config, &root, &mut output\);", lambda m: "\n" + "\n".join(m[1] + line for line in [
+    rule(process, r"\n( +)let named = if kind == Kind::Play && [^\n]*\n", lambda m: "\n" + "\n".join(m[1] + line for line in [
         "if kind == Kind::Play {",
-        "    crate::amer::before_play(&base, &config, &root, |line| {",
+        "    crate::amer::before_play(&base, &config, |line| {",
         "        crate::amer::tell(&output.app, &line);",
         "        output.note(line);",
         "    });",
@@ -99,6 +105,13 @@ def rust(launcher):
         "    }",
         "}",
     ]) + m[0], count=1)
+    # The add-ons go in through the Mod Manager.
+    write(code / "amer/version.rs", f'pub(crate) const KEROSENE: &str = "{json.loads(read(ROOT / "addons/kerosene/pin.json"))["version"]}";\n')
+    library = code / "mods/library.rs"
+    text = read(library)
+    if "\nmod assets;" not in text:
+        sys.exit("error: library.rs is not the Mod Manager that amer/library.rs is for")
+    write(library, text.replace("\nmod assets;", '\nmod assets;\n#[path = "../amer/library.rs"]\npub(crate) mod amer;', 1))
     # The panels in the game get this theme's accent.
     rule(process, rf'(\("accent", "|accent=){PINK}', lambda m: m[1] + BLUE, needed=False)
     # Discord's name and picture of the game stay Tequila's, so its file is asked for them, not one that is not there.
@@ -134,7 +147,7 @@ def page(launcher):
     rule(main, r'alt="Tequila"', 'alt="Amer Tequila"', needed=False)
     # The header keeps to the launcher itself. Tequila's own links are under About, with the credits.
     rule(main, r'\s*<button type="button" class="top-(?:fluxer|bmc)-btn"[\s\S]*?</button>', "", count=2)
-    rule(main, r"(\n  const frameEl = el\('app-frame'\))", lambda m: "\n  startAmer({ config: () => config, busy: () => isBusyProcess() || gameRuns(), notice: setNotice, esc, formatBytes })" + m[1], count=1)
+    rule(main, r"(\n  const frameEl = el\('app-frame'\))", lambda m: "\n  startAmer({ config: () => config, busy: () => isBusyProcess() || gameRuns(), notice: setNotice, esc, formatBytes, modsChanged: () => void modsPage.refresh() })" + m[1], count=1)
     rule(main, r"\$\{renderAbout\(\)\}`", "${amerClean()}\n      ${renderAbout()}`", count=1)
     rule(main, r'<span data-no-i18n>Tequila v(\$\{esc\(boot\?\.appVersion \|\| packageVersion\)\})</span>', lambda m:
          f'<span data-no-i18n>Amer Tequila v{m[1]}</span> <button type="button" class="link-btn" data-action="open-link" data-link="amer">GitHub</button>', count=1)
@@ -147,7 +160,7 @@ def page(launcher):
 
     mods = src / "mods/mods.ts"
     rule(mods, r"\nimport strings from '\./strings\.json'", "\nimport { amerAddons } from '../amer'\nimport strings from './strings.json'", count=1)
-    rule(mods, r"(\n +)\$\{renderCallouts\(\)\}", lambda m: f"{m[1]}${{amerAddons()}}{m[0]}", count=1)
+    rule(mods, r"\$\{renderCallouts\(\)\}<div class=\"v-list\">", "${renderCallouts()}${section === 'Installed' ? amerAddons() : ''}<div class=\"v-list\">", count=1)
 
     # The one place all texts go through, after the translation.
     i18n = src / "i18n.ts"
