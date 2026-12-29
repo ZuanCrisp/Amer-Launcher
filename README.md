@@ -1,13 +1,19 @@
-<p align="center"><img src="docs/amer-logo.png" width="128" alt="Amer"></p>
+<p align="center"><img src="docs/amer-logo.png" width="128" alt="Amer Vodka"></p>
 
-# Amer
+<p align="center">
+  <a href="https://github.com/ZuanCrisp/Amer-Launcher/tree/main">Amer Launcher</a>:
+  <b>🔴 Vodka</b> ·
+  <a href="https://github.com/ZuanCrisp/Amer-Launcher/tree/lmb">🟣 Larp</a> ·
+  <a href="https://github.com/ZuanCrisp/Amer-Launcher/tree/tequila">🔵 Tequila</a>
+</p>
+
+# Amer [Vodka]
 
 **Maintainer: [ZuanCrisp](https://github.com/ZuanCrisp)**
 
 > [!NOTE]
 > From **v1.1.2** on, Amer is built on [Vodka Continued](https://git.gtahub.st/ClemEsBot1/vodka-continued), which goes on from VODKA v0.9.2
-> after skuza stopped. If you have Amer v0.9.2, **Check for updates** in the launcher is enough. For larp-more-better there is
-> [Amer LARP](https://github.com/ZuanCrisp/Amer-Launcher/tree/lmb).
+> after skuza stopped. If you have Amer v0.9.2, **Check for updates** in the launcher is enough.
 
 Amer is a rebranded build of **[Vodka Continued](https://git.gtahub.st/ClemEsBot1/vodka-continued)** by ClemEsBot1 and its
 contributors, the maintained version of VODKA by skuza (a Windows D3D12 Xbox Series compatibility layer and desktop launcher), with GTA VI Discord Rich Presence and the
@@ -16,6 +22,8 @@ Kerosene trainer built in, and on Windows TrueKeys (native keyboard and mouse) a
 official files of the matching release. The only change in it is the name and logo on the F9 and F10 panels. Data only, no
 code ([`scripts/amer/overlay_title.py`](scripts/amer/overlay_title.py)).
 The launcher is rebuilt.
+
+![Play](docs/play.webp)
 
 **This repository and its releases contain no game files, game code, game assets, saves or caches.**
 Supply your own copy of the title. Not affiliated with the game's developer or publisher. Amer is an
@@ -76,7 +84,7 @@ Details: [vi-emotes/README.md](vi-emotes/README.md).
 
 ## Downloads
 
-Every [release](https://github.com/ZuanCrisp/Amer-Launcher/releases) called Amer v… has these files:
+Every [release](https://github.com/ZuanCrisp/Amer-Launcher/releases) called **Amer [Vodka]** has these files:
 
 | File | |
 | --- | --- |
@@ -100,9 +108,9 @@ workflow. It brings everything up to date by itself. A run with nothing new buil
   launcher changed too much, it opens an issue instead, and the current releases stay.
 - The add-ons (Rich Presence, Kerosene, TrueKeys, VISE, VI Emotes) move to their newest official release, checked
   against the project's own SHA-256 list where there is one.
-- A published release is never replaced, unless **Rebuild** is ticked together with its version. The launcher offers such a
+- A published release is never replaced, unless the box for building the newest version again is ticked. The launcher offers such a
   rebuild of the version it already is as an update.
-- Release descriptions are Vodka Continued's own after a few lines of Amer's; titles say Amer.
+- Release descriptions are Vodka Continued's own after a few lines of Amer's; titles say Amer [Vodka].
 - When a step fails, an issue has the failing step and the end of its log. [AGENTS.md](AGENTS.md) says how to fix it,
   for people and AI agents.
 
@@ -126,7 +134,7 @@ workflow. It brings everything up to date by itself. A run with nothing new buil
 | --- | --- |
 | [ZuanCrisp](https://github.com/ZuanCrisp) | Maintainer: Amer concept, branding and releases |
 | Claude (Anthropic) | Launcher patches, release and auto-update workflows |
-| [skuza](https://git.gtahub.st/skuza/vodka) and VODKA contributors | VODKA: the runtime and launcher Amer is built on, and all of the work that makes the game run |
+| skuza and VODKA contributors | VODKA: the runtime and launcher Amer is built on, and all of the work that makes the game run |
 | [michaelpopi1](https://github.com/michaelpopi1/GTA-VI-Rich-Presence) | GTA VI Discord Rich Presence |
 | [ACDevkit and the Kerosene contributors](https://github.com/ACDevkit/Kerosene) | Kerosene trainer (built on [ViceHook](https://github.com/0x000NULL/vicehook)) |
 | [FiveNine](https://github.com/FiveNine/truekeys) and ClearW0lf | TrueKeys native keyboard and mouse, and its bindings editor |
