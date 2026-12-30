@@ -40,12 +40,12 @@ Commits: author `ZuanCrisp <165035502+ZuanCrisp@users.noreply.github.com>`, no p
 
 ## A new Tequila release
 
-Actions → **Amer Tequila** → Run workflow, nothing to choose. It builds every stable Tequila release from v0.8.2 on that is missing here, and a
+Actions → **Amer Tequila** → Run workflow, nothing to choose. It builds every stable Tequila release from v1.0.0 on that is missing here, and a
 preview newer than the newest stable one (published as a pre-release, which the launcher offers only with **Pre-releases** ticked). A published release is never replaced, except with
 `rebuild`, which builds the newest stable one again; launchers then see the newer build number and offer it. Then:
 
 ```bash
-bash scripts/tequila/verify-release.sh v0.8.2
+bash scripts/tequila/verify-release.sh v1.0.0
 ```
 
 There is no patch to port. New settings and pages of Tequila show up by themselves.
@@ -53,8 +53,8 @@ There is no patch to port. New settings and pages of Tequila show up by themselv
 ## Build and test here
 
 ```bash
-git clone --depth 1 --branch v0.8.2 https://github.com/recompdev/tequila.git /tmp/teq
-python3 scripts/tequila/prepare.py --source /tmp/teq --version v0.8.2
+git clone --depth 1 --branch v1.0.0 https://github.com/recompdev/tequila.git /tmp/teq
+python3 scripts/tequila/prepare.py --source /tmp/teq --version v1.0.0
 cd /tmp/teq/launcher && pnpm install && pnpm build && cd src-tauri && AMER_DUMP=/tmp/boot.json cargo test amer_
 node scripts/tequila/mockup/shots.cjs /tmp/teq/launcher/dist /tmp/boot.json /tmp/shots
 ```
@@ -91,6 +91,7 @@ An add-on whose new release does not fit keeps its old version, with a ⚠️ in
   `mods/` with its own `ViceHook.dll`. `library.rs` moves it, at the latest with the next Play.
 - Tequila's "Allow dev updates" fetches test builds from another person's repository and is on by default. In Amer that switch is **Pre-releases**, off by default, and stands
   for Amer's own previews. No update may ever come from anywhere but this repository: `verify-release.sh` looks for the other address.
+- **Switch Version** (Settings → Advanced, since v1.0.0) lists and installs only `tequila-v` releases of this repository: `list` and `chosen` in `update.rs`.
 - `amer_real_add_ons_go_in` puts the real Kerosene and VISE into the manager on Windows in every run. With `AMER_EMOTES=<its ZIP>` it takes VI Emotes too (slow).
 - **What upstream brings itself, Amer does not add.** `features.py` looks for that in each new release and puts a table in the run's summary. A ⚠️ there means
   that it has changed: take the add-on out of Amer (switch, bundle, pin and texts), or add the one that is gone, and correct `--mine` and `--theirs` in the workflow.

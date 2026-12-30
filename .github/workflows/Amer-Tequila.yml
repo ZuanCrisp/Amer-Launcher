@@ -4,7 +4,7 @@ name: Amer Tequila
 # Run workflow. That button is on the default branch (lmb) and starts this file. It finds the newest versions by itself
 # and brings everything up to date; when nothing is new it builds nothing.
 #
-# 1. plan     Which Tequila releases to build: every stable one from v0.8.2 on, and a newer preview. GitHub and GTAHub
+# 1. plan     Which Tequila releases to build: every stable one from v1.0.0 on, and a newer preview. GitHub and GTAHub
 #             are read. The add-ons move to their newest official release (scripts/tequila/update-pins.sh), committed
 #             here. A published release is never replaced, unless "rebuild" is ticked: that is
 #             the newest stable one, or the one named in "tag".

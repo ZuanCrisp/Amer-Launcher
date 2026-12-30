@@ -9,14 +9,6 @@ const TAG: &str = "tequila-v";
 /// The build number of this launcher, 0 for one built by hand. A release that was built again has a higher one.
 const BUILD: Option<&str> = option_env!("AMER_BUILD");
 
-#[derive(Deserialize)]
-struct Listed {
-    #[serde(flatten)]
-    release: GitHubRelease,
-    #[serde(default)]
-    prerelease: bool,
-}
-
 fn version(tag: &str) -> Option<&str> {
     let version = tag.strip_prefix(TAG)?;
     let plain = version.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b, b'.' | b'-'));
@@ -29,14 +21,20 @@ fn build(notes: &str) -> u64 {
     number.and_then(|(number, _)| number.trim().parse().ok()).unwrap_or(0)
 }
 
-/// The newest finished release of this edition; its previews too where the player ticked **Pre-releases**.
-fn newest(list: Vec<Listed>, previews: bool) -> Option<GitHubRelease> {
-    list.into_iter()
-        .filter(|listed| !listed.release.draft && (previews || !listed.prerelease))
-        .map(|listed| listed.release)
+/// The finished releases of this edition, newest first; its previews too where the player ticked **Pre-releases**.
+fn ours(list: Vec<GitHubRelease>, previews: bool) -> Vec<GitHubRelease> {
+    let mut ours: Vec<_> = list
+        .into_iter()
+        .filter(|release| !release.draft && (previews || !release.prerelease))
         .filter(|release| version(&release.tag_name).is_some())
         .filter(|release| [ASSET_NAME, CHECKSUMS_NAME].iter().all(|name| release.assets.iter().any(|a| a.name == *name)))
-        .max_by_key(|release| version(&release.tag_name).and_then(parse_semver))
+        .collect();
+    ours.sort_by_key(|release| std::cmp::Reverse(version(&release.tag_name).and_then(parse_semver)));
+    ours
+}
+
+fn newest(list: Vec<GitHubRelease>, previews: bool) -> Option<GitHubRelease> {
+    ours(list, previews).into_iter().next()
 }
 
 fn info(release: GitHubRelease, current: &str, own_build: u64) -> UpdateInfo {
@@ -79,21 +77,62 @@ fn from_feed(feed: &str) -> Option<GitHubRelease> {
         html_url: format!("{page}{tag}"),
         assets: vec![file(ASSET_NAME), file(CHECKSUMS_NAME)],
         draft: false,
+        prerelease: false,
+        published_at: String::new(),
     })
 }
 
-pub(super) fn check(previews: bool) -> Result<UpdateInfo> {
-    let client = http_client(Duration::from_secs(20))?;
-    let answer = client
+fn releases(client: &Client) -> Result<Vec<GitHubRelease>> {
+    let body = client
         .get(format!("https://api.github.com/repos/{REPO}/releases?per_page=100"))
         .header("Accept", "application/vnd.github+json")
         .header("X-GitHub-Api-Version", "2022-11-28")
         .send()
         .and_then(Response::error_for_status)
         .and_then(Response::text)
-        .context("Checking GitHub for Amer Tequila updates");
-    let release = match answer {
-        Ok(body) => newest(serde_json::from_str(&body).context("Reading GitHub's list of releases")?, previews),
+        .context("Checking GitHub for Amer Tequila updates")?;
+    serde_json::from_str(&body).context("Reading GitHub's list of releases")
+}
+
+/// For **Switch Version**.
+fn entry(release: GitHubRelease, current: &str) -> Option<ReleaseEntry> {
+    let version = version(&release.tag_name)?.to_owned();
+    let (zip, sums) = (release.asset(ASSET_NAME)?, release.asset(CHECKSUMS_NAME)?);
+    let (asset_url, checksums_url) = (zip.browser_download_url.clone(), sums.browser_download_url.clone());
+    trusted(&release.tag_name, &asset_url, &checksums_url).then(|| ReleaseEntry {
+        is_current: version == current,
+        version,
+        name: if release.name.trim().is_empty() { release.tag_name.clone() } else { release.name.clone() },
+        published_at: release.published_at.clone(),
+        prerelease: release.prerelease,
+        asset_url,
+        asset_size: zip.size,
+        checksums_url,
+        source: MAIN.name.to_owned(),
+        tag: release.tag_name.clone(),
+    })
+}
+
+fn trusted(tag: &str, zip: &str, sums: &str) -> bool {
+    trusted_release_asset_url(MAIN, tag, ASSET_NAME, zip) && trusted_release_asset_url(MAIN, tag, CHECKSUMS_NAME, sums)
+}
+
+pub(super) fn list(previews: bool) -> Result<Vec<ReleaseEntry>> {
+    let all = releases(&http_client(Duration::from_secs(20))?)?;
+    Ok(ours(all, previews).into_iter().filter_map(|release| entry(release, CURRENT_VERSION)).collect())
+}
+
+/// The version and the place of a release the page asks for: only this edition's, from this repository.
+pub(super) fn chosen(tag: &str, zip: &str, sums: &str) -> Result<(String, Source)> {
+    let version = version(tag).context("This is no release of Amer Tequila")?;
+    ensure!(trusted(tag, zip, sums), "Refusing a download that is not from {REPO}");
+    Ok((version.to_owned(), MAIN))
+}
+
+pub(super) fn check(previews: bool) -> Result<UpdateInfo> {
+    let client = http_client(Duration::from_secs(20))?;
+    let release = match releases(&client) {
+        Ok(list) => newest(list, previews),
         Err(error) => {
             let feed = client
                 .get(format!("https://github.com/{REPO}/releases.atom"))
@@ -149,6 +188,24 @@ mod tests {
         assert_eq!(newest(all(), false).unwrap().tag_name, "tequila-v0.9.0");
         assert_eq!(newest(all(), true).unwrap().tag_name, "tequila-v1.0.0-beta.1");
         assert!(!crate::LaunchOptions::default().allow_dev_updates, "off until it is ticked");
+    }
+
+    #[test]
+    fn amer_switches_only_between_its_own_versions() {
+        let list = [listed("v1.1.4", ""), listed("tequila-v0.8.2", ""), listed("larp-v0.9.1", ""), listed("tequila-v1.0.0", ""), listed("tequila-v1.1.0-rc1", r#","prerelease":true"#)];
+        let entries = |previews| -> Vec<ReleaseEntry> {
+            let all = serde_json::from_str(&format!("[{}]", list.join(","))).unwrap();
+            ours(all, previews).into_iter().filter_map(|release| entry(release, "0.8.2")).collect()
+        };
+        let shown: Vec<_> = entries(false).into_iter().map(|e| (e.version, e.is_current)).collect();
+        assert_eq!(shown, [("1.0.0".to_owned(), false), ("0.8.2".to_owned(), true)]);
+        assert_eq!(entries(true)[0].tag, "tequila-v1.1.0-rc1");
+        let one = &entries(false)[0];
+        assert_eq!(chosen(&one.tag, &one.asset_url, &one.checksums_url).unwrap(), ("1.0.0".to_owned(), MAIN));
+        assert!(chosen("v1.1.4", &one.asset_url, &one.checksums_url).is_err(), "another edition");
+        for from in ["recompdev/tequila", DEV_REPO] {
+            assert!(chosen(&one.tag, &one.asset_url.replace(REPO, from), &one.checksums_url.replace(REPO, from)).is_err(), "{from}");
+        }
     }
 
     #[test]

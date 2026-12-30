@@ -68,6 +68,8 @@ def updater(launcher):
     rule(file, r'(\("scripts" \| "licenses" \| "docs")(, Some\(_\)\) => Some\(clean\))', lambda m: f'{m[1]} | "trainer"{m[2]}', count=1)
     # Tequila also offers test builds of another repository. Here "Allow dev updates" is Amer's own previews, off by default.
     rule(file, r"\n    check_sources\(allow_dev_updates && PINNED_REPO\.is_none\(\), check_source\)\n\}", "\n    amer::check(allow_dev_updates)\n}", count=1)
+    rule(file, r"(\npub fn list_releases\(allow_dev_updates: bool\) -> Result<Vec<ReleaseEntry>> \{\n)[\s\S]*?\n\}\n", lambda m: m[1] + "    amer::list(allow_dev_updates)\n}\n", count=1)
+    rule(file, r"validate_release_request\(&tag, &asset_url, &checksums_url, allow_dev_updates\)\?;", "amer::chosen(&tag, &asset_url, &checksums_url)?;\n    let _ = allow_dev_updates;", count=1)
     rule(launcher / RUST / "config.rs", r"allow_dev_updates: true,", "allow_dev_updates: false,", count=1)
     for name, test in (("config.rs", "dev_updates_default_on_and_round_trip"), ("main.rs", "dev_updates_are_allowed_unless_switched_off_or_unreadable")):
         rule(launcher / RUST / name, rf"(#\[test\]\n)( *fn {test}\b)", lambda m: f'{m[1]}#[ignore = "Amer: off by default"]\n{m[2]}', needed=False)
@@ -119,7 +121,7 @@ def rust(launcher):
     # Discord's name and picture of the game stay Tequila's, so its file is asked for them, not one that is not there.
     discord = code / "discord_rpc.rs"
     rule(discord, r"\bupdater::REPO\b", '"recompdev/tequila"', count=1)
-    rule(discord, r"(\n    process), updater,", lambda m: f"{m[1]},", count=1)
+    rule(discord, r"\bprocess, updater,", "process,", count=1)
     cargo = launcher / "src-tauri/Cargo.toml"
     rule(cargo, r'(\nwindows = \{[^\n]*features = \[)', lambda m: m[1] + '"Win32_System_Threading", "Win32_System_Diagnostics_ToolHelp", ', count=1)
     rule(launcher / "src-tauri/build.rs", r'(    println!\("cargo:rerun-if-env-changed=TEQUILA_BUILD_ID"\);)', lambda m: m[1] + '\n    println!("cargo:rerun-if-env-changed=AMER_BUILD");', count=1)
@@ -162,7 +164,8 @@ def page(launcher):
 
     mods = src / "mods/mods.ts"
     rule(mods, r"\nimport strings from '\./strings\.json'", "\nimport { amerAddons } from '../amer'\nimport strings from './strings.json'", count=1)
-    rule(mods, r"\$\{renderCallouts\(\)\}<div class=\"v-list\">", "${renderCallouts()}${section === 'Installed' ? amerAddons() : ''}<div class=\"v-list\">", count=1)
+    rule(mods, r"\$\{renderCallouts\(\)\}\$\{renderPreview\(\)\}<div class=\"v-list\">",
+         "${renderCallouts()}${renderPreview()}${section === 'Installed' ? amerAddons() : ''}<div class=\"v-list\">", count=1)
 
     # The one place all texts go through, after the translation.
     i18n = src / "i18n.ts"
