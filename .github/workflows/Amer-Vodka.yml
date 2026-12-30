@@ -480,8 +480,13 @@ jobs:
       - name: Publish release
         working-directory: art
         run: |
-          latest=false # "Latest" is Amer LARP's, the maintainer's choice. The launcher finds this release without it.
           case "$TAG" in *-*) pre=true ;; *) pre=false ;; esac
+          # Which edition has "Latest" is the maintainer's choice. Where it is this one, its newest stable release takes it over:
+          # launchers up to v1.1.4 look there, and would not be offered this release.
+          latest=false
+          now=$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name 2>/dev/null || true)
+          if [ "$pre" = false ] && [[ "$now" =~ ^v[0-9.]+$ ]] && [ "$(printf '%s\n' "$now" "$TAG" | sort -V | tail -1)" = "$TAG" ]; then latest=true; fi
+          echo "Latest was ${now:-none}; $TAG takes it: $latest"
           assets="$ASSETS"
           # The notes change after the files are uploaded, so the launcher never offers a half-published build.
           printf '\n\n<!-- amer-build: %s -->\n' "${{ needs.plan.outputs.build }}" >> notes.md

@@ -168,7 +168,8 @@ bash scripts/amer/dev.sh save <tag> /tmp/<tag>
 
 - `skuza/vodka` was gone on 2026-12-25. Builds use a copy on the same server (`VODKA_REPO` in the workflow and the scripts' defaults);
   `ORIGINAL` in `prepare.py` refuses a v0.9.2 that is not skuza's.
-- "Latest" on GitHub is Amer LARP. Launchers up to the first v0.9.2 build then say "Expected a stable release"; **Pre-releases** ticked still finds ours.
+- Launchers up to v1.1.4 on Stable offer what GitHub calls "Latest" when that is a Vodka release, so an old one there hides a newer one. The workflow
+  moves it along while it is on this edition, and never takes it from another one. Later launchers read the list of releases instead.
 - **Stable** and **Beta** are Vodka Continued's own since 1.1.4; Amer's **Pre-releases** tick is gone. Who had it ticked starts on Beta (`offered_prereleases`). `updater/amer.rs`
   stands in for the parts of `updater/history.rs` that ask for releases, and offers no version before v1.1.2: the installer does not take those.
 - Rust tests on Linux: `profiles::` has 2 failures on v0.8.x and 1 from v0.9.0 on. VODKA's own source has the same ones.

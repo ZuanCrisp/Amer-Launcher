@@ -5665,10 +5665,10 @@ index cb497bf..76bc491 100644
          UpdateChannel::for_version(CURRENT_VERSION),
 diff --git a/launcher/src-tauri/src/updater/amer.rs b/launcher/src-tauri/src/updater/amer.rs
 new file mode 100644
-index 0000000..b695e04
+index 0000000..e619dd4
 --- /dev/null
 +++ b/launcher/src-tauri/src/updater/amer.rs
-@@ -0,0 +1,610 @@
+@@ -0,0 +1,604 @@
 +//! Amer's releases: ZuanCrisp/Amer-Launcher on GitHub, and no other host.
 +//!
 +//! VODKA's updater asks VODKA's own server. That part of it changes often, so this file has a complete
@@ -5890,14 +5890,8 @@ index 0000000..b695e04
 +    matches!(Config::read_saved(base), Ok(Some(config)) if config.prereleases)
 +}
 +
++/// Never by GitHub's "Latest": it can be another launcher of this repository, or stay behind at an older version.
 +fn newest(channel: UpdateChannel) -> Result<Update> {
-+    if channel == UpdateChannel::Stable {
-+        let latest: Release = fetch("/latest")?;
-+        if latest.version().is_some() {
-+            return update(latest, None, channel);
-+        }
-+        // GitHub's "Latest" can be Amer LARP, another launcher in the same repository.
-+    }
 +    highest(fetch("?per_page=100")?, channel)
 +}
 +
