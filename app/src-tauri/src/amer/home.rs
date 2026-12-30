@@ -154,8 +154,11 @@ fn uninstall(root: &Path, local: Option<&Path>, keep: Option<Option<&Path>>, dat
     }
     if let Some(local) = local {
         go(&local.join(WEBVIEW));
-        go(&local.join(LAUNCHER));
         let _ = fs::remove_dir(local.join(SHADERS)); // Only when empty.
+        // With shaders there that are not Amer's, larp-more-better's own launcher is in use, and the other folder is its own too.
+        if !local.join(SHADERS).exists() {
+            go(&local.join(LAUNCHER));
+        }
     }
     Ok(left)
 }
@@ -290,6 +293,13 @@ mod tests {
         assert_eq!(names(&local), ["other"]);
         assert_eq!(fs::read_to_string(downloads.join("Amer Backup 2026-12-30/7952987A/saves/u/SARC0001/0")).unwrap(), "save");
         assert_eq!(rest(&root), [root.join("holiday.jpg")]);
+        // Those of larp-more-better's own launcher stay: Amer's shaders are beside it.
+        let root = installed(&temp.path().join("2"));
+        let local = temp.path().join("2/Local");
+        put(root.join("lmb.toml"), &format!("[meta]\ncache_dir = {:?}\n", root.join("cache-v07")));
+        put(local.join("larp-more-better/cache-v07/x"), "");
+        uninstall(&root, Some(&local), None, "2026-12-30").unwrap();
+        assert_eq!(names(&local), ["LarpLauncher", "larp-more-better", "other"]);
         put(root.join("a/b/Game_Scarlett_Master.exe"), "");
         assert!(rest(&root).is_empty() && rest(Path::new("/")).is_empty());
     }
