@@ -4363,10 +4363,10 @@ index 0000000..4be3751
 +}
 diff --git a/launcher/src-tauri/src/amer/home.rs b/launcher/src-tauri/src/amer/home.rs
 new file mode 100644
-index 0000000..2965886
+index 0000000..50187dc
 --- /dev/null
 +++ b/launcher/src-tauri/src/amer/home.rs
-@@ -0,0 +1,531 @@
+@@ -0,0 +1,542 @@
 +//! One folder for everything: settings, saves, shaders, logs and mods stand beside `Amer.exe`, as in Vodka Continued's own
 +//! portable mode, which a file beside the launcher turns on ([`MARK`], or the settings themselves).
 +//!
@@ -4585,7 +4585,7 @@ index 0000000..2965886
 +pub(crate) const UNINSTALL: &str = "--amer-uninstall";
 +/// What the launcher, vodka.exe, their runtimes and the add-ons put beside the launcher. Anything else there is the player's.
 +const FOLDERS: &[&str] = &[
-+    "D3D12", "addons", "benchmarks", "cache", "crashes", "data", "dlss", "docs", "fsr", "licenses", "linux", "logs", "mfg", "mods", "native", "packages", "plugins", "profiles",
++    "D3D12", "addons", "benchmarks", "cache", "crashes", "data", "dlss", "dlss-int8", "dlss-nr-compat", "docs", "fsr", "licenses", "linux", "logs", "mfg", "mods", "native", "packages", "plugins", "profiles",
 +    "reports", "rpc", "scripts", "sdk", "shader-replace", "stream", "streamline", "textures", "trainer", "vi_emotes", "webview", "xess",
 +];
 +const FILES: &[&str] = &[
@@ -4593,7 +4593,7 @@ index 0000000..2965886
 +    "vram-observed.json", "running.lock", "crashes.log", "runner.log", "runner-errors.log", "last-run.log", "bindings.ini", "vise.ini", "vise.log",
 +];
 +/// The start of names that have a number or a date in them.
-+const STARTS: &[&str] = &["webview-", "launcher-config.json.", "vise-", ".vise", "Kerosene", "xinput1_4.dll", "ViceHook.dll", "vise_core.dll", ".amer", ".vodka"];
++const STARTS: &[&str] = &["webview-", "SDL3.dll", "sdl3-license.txt", "launcher-config.json.", "vise-", ".vise", "Kerosene", "xinput1_4.dll", "ViceHook.dll", "vise_core.dll", ".amer", ".vodka"];
 +
 +struct Around {
 +    roaming: Option<PathBuf>,
@@ -4891,6 +4891,17 @@ index 0000000..2965886
 +        put(new.join("a/b/Game_Scarlett_Master.exe"), "game");
 +        assert!(rest(&new).is_empty());
 +        assert!(rest(Path::new("/")).is_empty());
++    }
++
++    /// Runtimes that the launcher downloads beside itself. A new one has to be known here too.
++    #[test]
++    fn every_runtime_goes_too() {
++        let code = include_str!("../runtimes.rs").split("#[cfg(test)]\nmod tests").next().unwrap();
++        let folders: Vec<_> = code.split("folder: \"").skip(1).filter_map(|rest| rest.split(['"', '/']).next()).filter(|name| !name.is_empty()).collect();
++        assert!(folders.len() > 8 && folders.contains(&"streamline"), "{folders:?}");
++        for name in folders {
++            assert!(FOLDERS.contains(&name), "{name}");
++        }
 +    }
 +
 +    #[test]
