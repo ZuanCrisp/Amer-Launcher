@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en" data-theme="amer" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Amer LARP</title>
+<link rel="stylesheet" href="launcher.css">
+<link rel="stylesheet" href="larp.css">
+</head>
+<body>
+<div id="app">
+  <div class="app-frame" id="app-frame">
+    <div class="titlebar" data-tauri-drag-region>
+      <div class="win-controls" role="group" aria-label="Window">
+        <button type="button" class="win-btn" data-win="min" title="Minimize" aria-label="Minimize"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" aria-hidden="true"><path d="M3.5 8.5h9"/></svg></button>
+        <button type="button" class="win-btn" data-win="max" title="Maximize" aria-label="Maximize"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.35" aria-hidden="true"><rect x="3.5" y="3.5" width="9" height="9" rx="1"/></svg></button>
+        <button type="button" class="win-btn close" data-win="close" title="Close" aria-label="Close"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" aria-hidden="true"><path d="m4 4 8 8M12 4l-8 8"/></svg></button>
+      </div>
+    </div>
+    <header class="top" data-tauri-drag-region>
+      <div class="brand" data-tauri-drag-region><svg class="brand-mark" xmlns="http://www.w3.org/2000/svg" viewBox="588 545 360 363" width="30" height="30" aria-hidden="true" data-tauri-drag-region><g class="mark" fill="var(--accent, #8b3df0)"><path class="dawn-sky" d="M588 630Q588 545 673 545H863Q948 545 948 630V823Q948 908 863 908H673Q588 908 588 823Z"></path><path class="dawn-gate" fill="var(--accent-fg, #fff)" d="M636 634Q649 799 758 804L764 844Q760 854 714 877L861 856Q811 847 804 838L798 798Q902 764 869 601L849 603L855 659Q816 683 787 630L768 558Q815 604 780 613Q744 614 768 558L787 630Q772 699 729 695Q688 693 668 716L655 631Z"></path></g></svg><b data-tauri-drag-region>AMER</b><span class="edition" data-tauri-drag-region>LARP</span></div>
+      <nav class="nav" role="tablist" aria-label="Pages" id="nav"></nav>
+    </header>
+    <main class="canvas" id="canvas" tabindex="-1"><div class="canvas-inner"><div id="notices"></div><div id="head"></div><div id="body"><p class="lm-empty" id="opening">Opening…</p></div></div></main>
+    <footer class="actionbar">
+      <button type="button" class="rail-update-btn" id="version" popovertarget="update-menu" title="Version and updates"><bdi class="rail-update-ver" id="version-number"></bdi><span class="rail-update-label" id="version-label">Check for updates</span></button>
+      <div class="action-menu" popover id="update-menu" role="group" aria-label="Updates"></div>
+      <div class="foot-status" id="status"><strong id="status-text"></strong><span id="status-detail"></span></div>
+      <div class="lm-task" id="task" role="status" hidden></div>
+      <div class="launch-group"><button type="button" class="btn primary btn-launch" id="play" disabled></button></div>
+    </footer>
+  </div>
+  <div class="lm-toasts"><div class="toast" id="toast" role="status" hidden></div><div class="toast" id="note" role="alert" hidden></div></div>
+  <div class="drawer-backdrop" id="palette-back"></div>
+  <aside class="palette-drawer" id="palette" role="dialog" aria-modal="true" aria-label="Palette Studio" inert>
+    <div class="drawer-head"><span class="drawer-head-title"><span>Palette Studio</span></span><button type="button" class="btn sm ghost" data-palette="close">Close</button></div>
+    <div class="drawer-body" id="palette-body"></div>
+    <div class="drawer-foot"><button type="button" class="btn sm" data-palette="reset">Back to the theme's colours</button></div>
+  </aside>
+</div>
+<script type="module" src="app.js"></script>
+</body>
+</html>
