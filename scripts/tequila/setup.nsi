@@ -114,6 +114,8 @@ Function un.SavesPage
   Pop $0
   ${NSD_CreateCheckbox} 0 50u 100% 12u "Keep a copy of my saves in Downloads (recommended)"
   Pop $KeepBox
+  ${NSD_CreateLabel} 0 74u 100% 24u "If you also use Tequila's own launcher from a ZIP: both may share one folder in AppData, with its saves. Then keep the copy."
+  Pop $0
   ${If} $Keep == "saves"
     ${NSD_Check} $KeepBox
   ${EndIf}

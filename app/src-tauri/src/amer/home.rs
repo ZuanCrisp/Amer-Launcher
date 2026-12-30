@@ -30,6 +30,31 @@ const LEFT: &str = "webview";
 /// The folder of settings from before, and the launcher's folder in `%LOCALAPPDATA%`.
 const APP: &str = "app.tequila.launcher";
 
+/// The original launcher, which keeps its data in the same folder of `%APPDATA%`: its installer's name, and its program.
+const ORIGINAL: (&str, &str) = ("TEQUILA", "tequila-launcher.exe");
+
+/// Whether the original launcher is installed on this PC too. Then that folder is also its own, and stays.
+#[cfg(windows)]
+fn original_installed() -> bool {
+    use windows::{
+        Win32::System::Registry::{HKEY_CURRENT_USER, RRF_RT_REG_SZ, RegGetValueW},
+        core::{HSTRING, w},
+    };
+    let mut dir = [0u16; 1024];
+    let mut bytes = size_of_val(&dir) as u32;
+    // SAFETY: `bytes` is the size of `dir`, which lives through the call.
+    let found = unsafe {
+        RegGetValueW(HKEY_CURRENT_USER, &HSTRING::from(format!("Software\\{}", ORIGINAL.0)), w!("InstallDir"), RRF_RT_REG_SZ, None, Some(dir.as_mut_ptr().cast()), Some(&mut bytes))
+    };
+    let len = dir.iter().position(|c| *c == 0).unwrap_or(0);
+    found.is_ok() && len > 0 && Path::new(&String::from_utf16_lossy(&dir[..len])).join(ORIGINAL.1).is_file()
+}
+
+#[cfg(not(windows))]
+fn original_installed() -> bool {
+    false
+}
+
 #[derive(Deserialize, Serialize)]
 struct Moved {
     from: PathBuf,
@@ -188,7 +213,8 @@ pub(crate) async fn amer_home_status(state: State<'_, Launcher>) -> Reply<Option
     let from = state.base.clone();
     async_runtime::spawn_blocking(move || {
         let to = launcher_dir().ok()?;
-        let split = cfg!(windows) && from != to && from.ends_with(APP) && from.join(CONFIG).is_file();
+        // (With the original launcher installed, the data is also its own, and is not taken away from it.)
+        let split = cfg!(windows) && !original_installed() && from != to && from.ends_with(APP) && from.join(CONFIG).is_file();
         (split && writable(&to)).then(|| Home { size: clean::size(&from), from, to })
     })
     .await
@@ -234,6 +260,8 @@ struct Around {
     roaming: Option<PathBuf>,
     local: Option<PathBuf>,
     downloads: Option<PathBuf>,
+    /// The original launcher is installed too.
+    original: bool,
 }
 
 /// The exit code: 0 done, 2 the saves could not be copied and nothing was deleted, 3 something still runs, 4 parts stayed, 5 there are
@@ -242,7 +270,7 @@ pub(crate) fn uninstall_main(args: &[std::ffi::OsString]) -> i32 {
     let what = args.first().and_then(|arg| arg.to_str()).unwrap_or("saves");
     let keep = what != "all";
     let var = |name: &str| std::env::var_os(name).map(PathBuf::from).filter(|p| p.is_absolute());
-    let around = Around { roaming: var("APPDATA"), local: var("LOCALAPPDATA"), downloads: downloads() };
+    let around = Around { roaming: var("APPDATA"), local: var("LOCALAPPDATA"), downloads: downloads(), original: original_installed() };
     let Ok(root) = launcher_dir() else { return 4 };
     if what.starts_with("rest") {
         let rest = rest(&root);
@@ -276,8 +304,17 @@ fn uninstall(root: &Path, around: &Around, keep: bool, date: &str) -> Result<Vec
     // The folder that has the settings now, and one that was left behind.
     let base = if root.join(CONFIG).is_file() || root.join(MARK).is_file() { Some(root.to_owned()) } else { roaming.clone().filter(|dir| dir.is_dir()) };
     let config = base.as_deref().and_then(saved);
+    // The folder in `%APPDATA%` is another launcher's when that is installed, or when Amer has its own folder and did not leave this one.
+    let home = base.as_deref() == Some(root);
+    let from = fs::read(root.join(MOVED)).ok().and_then(|bytes| serde_json::from_slice::<Moved>(&bytes).ok()).map(|moved| moved.from);
+    let spare = around.original || home && roaming.as_ref().is_some_and(|dir| dir.join(CONFIG).is_file() && from.as_ref() != Some(dir));
+    let spared: Vec<PathBuf> = if !spare {
+        Vec::new()
+    } else {
+        roaming.iter().cloned().chain(around.local.iter().flat_map(|dir| [dir.join(APP), dir.join("larp")])).collect()
+    };
     let mut datas: Vec<PathBuf> = config.iter().map(|c| c.paths.data_dir.clone()).collect();
-    datas.extend(base.iter().chain(&roaming).map(|base| base.join("data")));
+    datas.extend(base.iter().chain(roaming.iter().filter(|_| !spare)).map(|base| base.join("data")));
     datas.retain(|dir| dir.is_absolute() && dir.is_dir());
     datas.sort();
     datas.dedup();
@@ -289,6 +326,9 @@ fn uninstall(root: &Path, around: &Around, keep: bool, date: &str) -> Result<Vec
     }
     let mut left = Vec::new();
     let mut go = |path: &Path| {
+        if spared.iter().any(|dir| path.starts_with(dir)) {
+            return;
+        }
         if let Err(error) = delete(path) {
             left.push(format!("{error:#}"));
         }
@@ -478,7 +518,7 @@ mod tests {
             for name in ["mods/a.asi", "plugins/vise.asi", "dlss/x.dll", "trainer/pin.json", "vise.log", "webview-2/x"] {
                 put(new.join(name), "x");
             }
-            let around = Around { roaming: Some(at.join("Roaming")), local: Some(at.join("Local")), downloads: Some(at.join("Downloads")) };
+            let around = Around { roaming: Some(at.join("Roaming")), local: Some(at.join("Local")), downloads: Some(at.join("Downloads")), original: false };
             assert_eq!(uninstall(&new, &around, true, "2026-12-30").unwrap(), Vec::<String>::new());
             let mut rest: Vec<_> = fs::read_dir(&new).unwrap().map(|e| e.unwrap().file_name().into_string().unwrap()).collect();
             rest.sort();
@@ -491,11 +531,32 @@ mod tests {
     }
 
     #[test]
+    fn amer_the_original_launcher_keeps_its_data() {
+        // It is installed, and shares the folder; or Amer has its own, and the one in Roaming is another launcher's.
+        for home in [false, true] {
+            let temp = tempfile::tempdir().unwrap();
+            let at = temp.path();
+            let (old, new) = before(at);
+            if home {
+                put(new.join(MARK), "");
+                put(new.join("data/7952987A/saves/u/SARC0001/0"), "mine");
+            }
+            put(at.join("Local").join(APP).join("instance/lock"), "");
+            let around = Around { roaming: Some(at.join("Roaming")), local: Some(at.join("Local")), downloads: Some(at.join("Downloads")), original: !home };
+            assert_eq!(uninstall(&new, &around, true, "2026-12-30").unwrap(), Vec::<String>::new());
+            assert_eq!(read(old.join("data/7952987A/saves/u/SARC0001/0")), "save");
+            assert!(old.join(CONFIG).is_file() && old.join("cache/shaders/a.bin").is_file() && at.join("Local").join(APP).join("instance/lock").is_file());
+            assert!(!new.join("data").exists() && !new.join(MARK).exists());
+            assert_eq!(read(at.join("Downloads/Amer Backup 2026-12-30/7952987A/saves/u/SARC0001/0")), if home { "mine" } else { "save" });
+        }
+    }
+
+    #[test]
     fn amer_nothing_is_deleted_when_the_saves_cannot_be_copied() {
         let temp = tempfile::tempdir().unwrap();
         let (old, new) = before(temp.path());
         put(temp.path().join("Downloads"), "a file, not a folder");
-        let around = |downloads| Around { roaming: Some(temp.path().join("Roaming")), local: None, downloads };
+        let around = |downloads| Around { roaming: Some(temp.path().join("Roaming")), local: None, downloads, original: false };
         assert!(uninstall(&new, &around(Some(temp.path().join("Downloads"))), true, "2026-12-30").is_err());
         assert!(uninstall(&new, &around(None), true, "2026-12-30").is_err());
         assert!(old.join("data/7952987A/saves/u/SARC0001/0").is_file() && old.join("cache/shaders/a.bin").is_file());
@@ -511,7 +572,7 @@ mod tests {
         for name in ["game_scarlett_master.exe", "data/common.rpf", CONFIG] {
             put(root.join(name), "{}");
         }
-        let around = Around { roaming: None, local: None, downloads: None };
+        let around = Around { roaming: None, local: None, downloads: None, original: false };
         uninstall(&root, &around, false, "2026-12-30").unwrap();
         assert!(root.join("data/common.rpf").is_file() && !root.join(CONFIG).exists());
     }

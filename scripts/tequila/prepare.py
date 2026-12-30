@@ -133,7 +133,7 @@ def rust(launcher):
     rule(discord, r"\bupdater::REPO\b", '"recompdev/tequila"', count=1)
     rule(discord, r"\bprocess, updater,", "process,", count=1)
     cargo = launcher / "src-tauri/Cargo.toml"
-    rule(cargo, r'(\nwindows = \{[^\n]*features = \[)', lambda m: m[1] + '"Win32_System_Threading", "Win32_System_Diagnostics_ToolHelp", ', count=1)
+    rule(cargo, r'(\nwindows = \{[^\n]*features = \[)', lambda m: m[1] + '"Win32_System_Threading", "Win32_System_Diagnostics_ToolHelp", "Win32_System_Registry", ', count=1)
     rule(launcher / "src-tauri/build.rs", r'(    println!\("cargo:rerun-if-env-changed=TEQUILA_BUILD_ID"\);)', lambda m: m[1] + '\n    println!("cargo:rerun-if-env-changed=AMER_BUILD");', count=1)
     window = launcher / "src-tauri/tauri.conf.json"
     rule(window, r'"(productName|title)": "TEQUILA"', lambda m: f'"{m[1]}": "Amer Tequila"', count=2)

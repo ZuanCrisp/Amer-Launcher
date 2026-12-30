@@ -279,7 +279,7 @@ jobs:
       - name: Install, use and uninstall it
         shell: pwsh
         timeout-minutes: 10
-        run: ./amer/scripts/tequila/test-setup.ps1 -Setup dist/Amer-Tequila-Setup.exe -Name 'Amer Tequila' -Launcher Amer-Tequila.exe -Id app.tequila.launcher
+        run: ./amer/scripts/tequila/test-setup.ps1 -Setup dist/Amer-Tequila-Setup.exe -Name 'Amer Tequila' -Launcher Amer-Tequila.exe -Id app.tequila.launcher -Original 'TEQUILA' -OriginalExe tequila-launcher.exe
 
       - uses: actions/upload-artifact@v4
         with:
