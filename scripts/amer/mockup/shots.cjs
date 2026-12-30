@@ -28,12 +28,13 @@ const server = http.createServer((req, res) => {
 // Runs in the page: answers the commands the UI sends to the Tauri backend.
 function fakeBackend(boot) {
   let next = 0
+  let channel = 'stable'
   const release = extra => ({
+    channel, prerelease: false,
     currentVersion: boot.appVersion, latestVersion: boot.appVersion, updateAvailable: false, rebuild: false, build: null,
     releaseName: 'Amer v' + boot.appVersion, releaseUrl: '', notes: 'Example notes.', assetUrl: null, assetSize: 1,
     checksumsUrl: null, source: 'GitHub', ...extra,
   })
-  let prereleases = false
   window.__TAURI_INTERNALS__ = {
     metadata: { currentWindow: { label: 'main' }, currentWebview: { windowLabel: 'main', label: 'main' } },
     transformCallback: f => { const id = ++next; window['_' + id] = f; return id },
@@ -42,9 +43,10 @@ function fakeBackend(boot) {
     async invoke(cmd, args) {
       switch (cmd) {
         case 'bootstrap': return boot
-        case 'save_config': prereleases = !!args.config.prereleases; return null
+        case 'get_update_channel': return channel
+        case 'set_update_channel': return channel = args.channel
         case 'hardware_info': return { arch: 'blackwell', gpu: 'NVIDIA GeForce RTX 5060', vendorId: 4318, vramBytes: 8589934592, driverVersion: '621.47' }
-        case 'check_update': return prereleases ? release({ updateAvailable: true, rebuild: true, build: 6 }) : release()
+        case 'check_update': return channel === 'beta' ? release({ updateAvailable: true, prerelease: true, latestVersion: '1.2.0-beta.1', releaseName: 'Amer [Vodka] v1.2.0 Beta 1' }) : release()
         case 'clean_sizes': return { cache: 9019431321, settings: 42000, mods: 696254464, logs: 36700160, saves: 1156340, backupDir: 'C:\\Users\\Player\\Downloads' }
         case 'current_saves': return { dataDir: '', path: '', slots: 3, newest: 1798009140, label: 'Example save' }
         case 'list_save_backups': return []
@@ -98,6 +100,8 @@ function fakeBackend(boot) {
       return found.filter(t => /vodka|\barak\b/i.test(t))
     })) if (!seen.has(text)) { seen.add(text); console.log(`${name}: ${text.slice(0, 160)}`) }
   }
+  // Vodka Continued asks once whether to change to Native.
+  await page.locator('dialog.save-confirm button').first().click({ timeout: 3000 }).catch(() => {})
   await shot('play')
   await page.locator('#tab-Settings').click()
   await shot('settings-graphics')
@@ -111,7 +115,11 @@ function fakeBackend(boot) {
     await page.locator('#tab-' + tab).click()
     await shot(tab.toLowerCase())
   }
-  await page.locator('#prereleases').check()
+  await page.locator('#rail-update-btn').click()
+  await page.locator('#channel-beta').click()
+  await page.waitForTimeout(300)
+  await shot('channel')
+  await page.keyboard.press('Escape')
   await page.locator('.update-banner-actions .primary').click()
   await shot('update')
   console.log(errors.length ? 'PAGE ERRORS:\n' + errors.join('\n') : 'no page errors')

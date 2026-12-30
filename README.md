@@ -55,7 +55,7 @@ All the hard work, the program that makes the game run, is theirs: skuza's VODKA
 | Native keyboard and mouse (Windows) | VODKA's own keyboard mode | optional **Settings → Game → General → TrueKeys**, with **Key bindings** to remap |
 | Emote wheel (Windows) | – | optional **Settings → Game → General → VI Emotes**, on VISE (downloaded on first Play) |
 | Clean install | – | **System → Health → Clean install**: deletes the ticked caches, settings, mods, logs and saves; saves are copied to Downloads and verified first |
-| Pre-release updates | stable only | stable by default; tick **Pre-releases** beside *Check for updates* to be offered release candidates too |
+| Updates and other versions | Vodka Continued's releases | Amer's releases, with the same **Stable** and **Beta** choice under the version number |
 
 Discord Rich Presence is the official, unmodified release of
 [michaelpopi1/GTA-VI-Rich-Presence](https://github.com/michaelpopi1/GTA-VI-Rich-Presence)
