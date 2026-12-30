@@ -1,0 +1,154 @@
+/* What Amer Tequila adds to Tequila's look. The colours come from its theme "sunset", which scripts/tequila/prepare.py
+   turns blue. */
+
+/* ---- the name in the header */
+.brand-home {
+  gap: 9px;
+  color: var(--fg);
+}
+.amer-mark {
+  display: block;
+  width: 28px;
+  height: 28px;
+  pointer-events: none;
+}
+.amer-name {
+  font: 800 16px/1 var(--font-display);
+  letter-spacing: 0.01em;
+}
+.edition {
+  margin-inline-start: -2px;
+  padding: 4px 7px 3px;
+  border-radius: 5px;
+  background: color-mix(in srgb, var(--accent) 30%, var(--bg));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 80%, transparent);
+  color: var(--fg);
+  font: 800 10.5px/1 var(--font-sans);
+  letter-spacing: 0.07em;
+  white-space: nowrap;
+}
+.top-nav:is([data-dense="3"], [data-dense="4"]) .brand-home {
+  gap: 5px;
+  padding: 0;
+}
+.top-nav:is([data-dense="3"], [data-dense="4"]) .amer-name {
+  font-size: 14px;
+}
+.top-nav:is([data-dense="3"], [data-dense="4"]) .edition {
+  margin: 0;
+  padding: 4px 5px 3px;
+  font-size: 9.5px;
+}
+
+/* ---- the opening */
+.amer-splash-stage {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+}
+.amer-splash-logo {
+  position: relative;
+  display: block;
+  width: min(620px, 66vw);
+  height: auto;
+  animation: amerOpen 0.95s cubic-bezier(0.22, 1, 0.36, 1) 0.08s backwards;
+}
+.amer-splash-line {
+  position: relative;
+  width: min(300px, 34vw);
+  height: 3px;
+  margin-top: 26px;
+  border-radius: 3px;
+  background: linear-gradient(90deg, transparent, var(--accent), #fff, var(--accent), transparent);
+  animation: amerLine 1.25s cubic-bezier(0.22, 1, 0.36, 1) 0.45s backwards;
+}
+@keyframes amerOpen {
+  from { opacity: 0; clip-path: inset(0 74% 0 0); transform: translateX(37%) scale(0.94); }
+  32% { opacity: 1; clip-path: inset(0 74% 0 0); transform: translateX(37%) scale(1); }
+  to { opacity: 1; clip-path: inset(0); transform: none; }
+}
+@keyframes amerLine {
+  from { opacity: 0; transform: scaleX(0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .amer-splash-logo { animation: teqFadeIn 0.4s ease backwards; }
+  .amer-splash-line { display: none; }
+}
+
+/* ---- add-ons, on the Mods page */
+.amer-addons {
+  margin-bottom: 14px;
+}
+.amer-addons .card-title {
+  display: block;
+  padding: 16px 18px 6px;
+}
+.amer-addons .setting-control-cell {
+  gap: 10px;
+}
+
+/* ---- Clean install */
+.amer-dialog {
+  width: min(600px, 92vw);
+  padding: 22px 24px;
+  border: 1px solid var(--border-strong);
+  border-radius: 14px;
+  background: var(--bg-elevated);
+  color: var(--fg);
+}
+.amer-dialog::backdrop {
+  background: rgb(2 6 18 / 0.66);
+}
+.amer-dialog h2 {
+  margin: 0 0 6px;
+  font: 800 18px/1.3 var(--font-display);
+}
+.amer-dialog p {
+  margin: 6px 0;
+  color: var(--fg-muted);
+  overflow-wrap: anywhere;
+}
+.amer-clean-list {
+  margin: 12px 0;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+.amer-clean-list label {
+  display: grid;
+  grid-template-columns: 18px 1fr auto;
+  gap: 12px;
+  align-items: start;
+  padding: 10px 14px;
+  cursor: pointer;
+}
+.amer-clean-list label + label {
+  border-top: 1px solid var(--border);
+}
+.amer-clean-list label:has(input:disabled) {
+  opacity: 0.6;
+  cursor: default;
+}
+.amer-clean-list input {
+  width: 16px;
+  height: 16px;
+  margin: 2px 0 0;
+  accent-color: var(--accent);
+}
+.amer-clean-list small,
+.amer-clean-list em {
+  display: block;
+  color: var(--fg-muted);
+  font-size: 12.5px;
+  font-style: normal;
+}
+.amer-dialog .amer-warn {
+  color: var(--warn-ink, var(--warn));
+}
+.amer-dialog-foot {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 16px;
+}
