@@ -86,17 +86,19 @@ Details: [vi-emotes/README.md](vi-emotes/README.md).
 
 Iron Man is [VIronMan](https://github.com/ApolloVulpez/VIronMan) by ApolloVulpez, also on VISE. It is **closed source** and not part of
 Amer's releases: with the switch on, the first Play downloads the pinned release from its author's page (19 MB) and checks its SHA-256.
-Pick the arc reactor in the game's weapon wheel, then:
+**Pick the arc reactor in the game's weapon wheel first** (hold **Tab** or **LB**, the slot with the binoculars). Without it, the suit button does nothing. Then:
 
 | | Keyboard and mouse | Controller |
 | --- | --- | --- |
-| Suit on / off | **N** | **L3 + R3** |
-| Take off / land | double tap **Space**, or **F8** | double tap jump, or **D-pad down + R3** |
+| Suit on / off | **U** | **D-pad down + R3** |
+| Take off / land | double tap **Space**, or **O** | double tap jump, or **RB + D-pad down** |
 | Weapon wheel, aim, fire | **Tab**, right and left mouse | **LB**, **LT**, **RT** |
-| Scanner | middle mouse | **D-pad right + R3** |
+| Scanner | **P** | **D-pad right + R3** |
+| Helmet display | **F7** | not set |
 
-Amer sets the two D-pad buttons, because VIronMan's own (LB + RB and R3) belong to VISE and VI Emotes too. All of them are in
-`plugins/VIronMan.ini`, beside `vodka.exe`, and a file you changed is kept.
+These are Amer's, because VIronMan's own are taken: N is the horn, L3 + R3 is Focus, F8 is a camera switch of the runner, and LB + RB and R3 belong to VISE and VI Emotes.
+**Settings → Game → Iron Man → Buttons and help** changes them, says when a button is taken, and tells whether the mod ran in the last game.
+The rest is in `plugins/VIronMan.ini`, beside `vodka.exe`, and a file you changed is kept.
 
 ## Downloads
 

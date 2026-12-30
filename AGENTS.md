@@ -172,6 +172,8 @@ uninstalling leaves it alone.
   `*.amer-off` and leaves everything else, so its 594 MB package is downloaded once. Missing VISE files bring VISE's installer back.
   Only **Clean install** deletes (`emotes::uninstall`).
 - **Iron Man** shares VISE with it. While only one of them is on, what the other one starts with is in `plugins/.disabled` or `scripts/.disabled` (`switch_all`).
+  Its buttons are `BUTTONS` in `amer/ironman.rs`; the page is `src/iron-man.ts`. They go into `VIronMan.ini` at Play and at Save, while that file is as Amer left it or the player saves.
+  Without the arc reactor its suit button does nothing, which looks like a broken mod: the page tells it from `vise.log` (`last`).
 - **Kerosene** and **TrueKeys** are in our package: off takes their loader out (TrueKeys must give the game its own DLL back) and keeps the settings.
 - **Rich Presence** and TrueKeys' editor are programs: `amer/services.rs` ends what runs from their folder as soon as the switch is saved.
 - Files change at Play, never while the game runs. Lines of `note()` that start with "VI Emotes" or "Iron Man" also show in the launcher (`src/amer-notes.ts`).

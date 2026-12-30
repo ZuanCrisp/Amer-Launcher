@@ -48,6 +48,11 @@ function fakeBackend(boot) {
         case 'hardware_info': return { arch: 'blackwell', gpu: 'NVIDIA GeForce RTX 5060', vendorId: 4318, vramBytes: 8589934592, driverVersion: '621.47' }
         case 'check_update': return channel === 'beta' ? release({ updateAvailable: true, prerelease: true, latestVersion: '1.2.0-beta.1', releaseName: 'Amer [Vodka] v1.2.0 Beta 1' }) : release()
         case 'home_status': return { from: 'C:\\Users\\Player\\AppData\\Roaming\\app.skuza.vodka', to: 'C:\\Users\\Player\\AppData\\Local\\Amer', size: 9400000000 }
+        case 'iron_man_buttons': {
+          const defaults = { 'pc.ToggleSuit': 'U', 'pc.ToggleFlight': 'O', 'pc.ToggleScanner': 'P', 'pc.ToggleHUD': 'F7', 'pad.ToggleSuit': 'DPadDown+R3', 'pad.ToggleFlight': 'RB+DPadDown', 'pad.ToggleScanner': 'DPadRight+R3', 'pad.ToggleHUD': 'None' }
+          return { buttons: { ...defaults }, defaults, last: 'noReactor' }
+        }
+        case 'iron_man_save': return window.savedButtons = args.buttons
         case 'clean_sizes': return { cache: 9019431321, settings: 42000, mods: 696254464, logs: 36700160, saves: 1156340, backupDir: 'C:\\Users\\Player\\Downloads' }
         case 'current_saves': return { dataDir: '', path: '', slots: 3, newest: 1798009140, label: 'Example save' }
         case 'list_save_backups': return []
@@ -115,6 +120,20 @@ function fakeBackend(boot) {
     await page.locator('#tab-Settings').click() // to the top of the settings: all pages are one long page
     await shot('settings-' + tab.toLowerCase())
   }
+  // Iron Man: its row, its buttons, and one that the game has.
+  await page.getByRole('tab', { name: 'Game', exact: true }).click()
+  await page.waitForTimeout(400)
+  await page.locator('[data-action="iron-man"]').scrollIntoViewIfNeeded()
+  await shot('iron-man-row')
+  await page.locator('[data-action="iron-man"]').click()
+  await page.locator('.iron-dialog').waitFor()
+  await shot('iron-man')
+  await page.locator('[data-iron="pc.ToggleSuit"]').selectOption('N')
+  await page.locator('[data-iron="pad.ToggleSuit"]').selectOption('L3+R3')
+  await shot('iron-man-taken')
+  await page.locator('[data-iron-save]').click()
+  await page.waitForTimeout(300)
+  if ((await page.evaluate(() => window.savedButtons))?.['pc.ToggleSuit'] !== 'N') errors.push('the buttons are not saved')
   for (const tab of ['Saves', 'Mods', 'System']) {
     await page.locator('#tab-' + tab).click()
     await shot(tab.toLowerCase())
