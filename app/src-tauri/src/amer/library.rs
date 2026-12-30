@@ -109,13 +109,14 @@ fn put_kerosene(root: &Path, bundle: &Path, version: &str, vise: bool) -> Result
         version: version.into(),
         enabled: before.is_none_or(|p| p.enabled),
         manual: false,
+        defaults: files.iter().filter(|(rel, _)| install::has_extension(rel, &["ini"])).map(|(rel, hash)| (rel.clone(), hash.clone())).collect(),
         files,
     };
     if let Some(before) = new.packages.insert(KEROSENE.into(), package) {
         new.previous.insert(KEROSENE.into(), before);
     }
     new.last = KEROSENE.into();
-    apply(root, &old, &mut new)?;
+    apply(root, &old, &mut new, &Set::new())?;
     // The player's own files, such as the menu's settings, go along.
     let (gone, here) = if vise { ("mods/Kerosene", "plugins/Kerosene") } else { ("plugins/Kerosene", "mods/Kerosene") };
     let mut places = vec![here.to_owned()];

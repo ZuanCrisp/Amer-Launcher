@@ -26,7 +26,7 @@ from pathlib import Path
 # Where Tequila lives: the place and its name there. If it moves, change it here.
 HOSTS = {"https://github.com": "recompdev/tequila", "https://git.gtahub.st": "github/recompdev--tequila"}
 ZIP, SUMS = "tequila-win64.zip", "SHA256SUMS.txt"
-FIRST = "v0.8.2"  # app/ needs its Mod Manager. Amer Tequila v0.8.1 stays published as it is.
+FIRST = "v1.0.0"  # app/ follows its Mod Manager and updater. Older Amer Tequila releases stay published as they are.
 ROOT = Path(__file__).resolve().parents[2]
 TAG = re.compile(r"v\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?")
 BUILD_ID = re.compile(rb"TEQUILA-BUILD-ID:([0-9a-f]{12}-\d{14});")

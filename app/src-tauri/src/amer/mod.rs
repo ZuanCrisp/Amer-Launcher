@@ -239,6 +239,8 @@ mod tests {
             default_launch: crate::LaunchOptions::default(),
             definitions: crate::settings::definitions(),
             notice: None,
+            playtime: Default::default(),
+            auto_play: false,
         };
         fs::write(to, serde_json::to_vec_pretty(&boot).unwrap()).unwrap();
     }

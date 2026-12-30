@@ -68,6 +68,8 @@ def updater(launcher):
     rule(file, r'(\("scripts" \| "licenses" \| "docs")(, Some\(_\)\) => Some\(clean\))', lambda m: f'{m[1]} | "trainer"{m[2]}', count=1)
     # Tequila also offers test builds of another repository. Here "Allow dev updates" is Amer's own previews, off by default.
     rule(file, r"\n    check_sources\(allow_dev_updates && PINNED_REPO\.is_none\(\), check_source\)\n\}", "\n    amer::check(allow_dev_updates)\n}", count=1)
+    rule(file, r"(\npub fn list_releases\(allow_dev_updates: bool\) -> Result<Vec<ReleaseEntry>> \{\n)[\s\S]*?\n\}\n", lambda m: m[1] + "    amer::list(allow_dev_updates)\n}\n", count=1)
+    rule(file, r"validate_release_request\(&tag, &asset_url, &checksums_url, allow_dev_updates\)\?;", "amer::chosen(&tag, &asset_url, &checksums_url)?;\n    let _ = allow_dev_updates;", count=1)
     rule(launcher / RUST / "config.rs", r"allow_dev_updates: true,", "allow_dev_updates: false,", count=1)
     for name, test in (("config.rs", "dev_updates_default_on_and_round_trip"), ("main.rs", "dev_updates_are_allowed_unless_switched_off_or_unreadable")):
         rule(launcher / RUST / name, rf"(#\[test\]\n)( *fn {test}\b)", lambda m: f'{m[1]}#[ignore = "Amer: off by default"]\n{m[2]}', needed=False)
@@ -112,12 +114,14 @@ def rust(launcher):
     if "\nmod assets;" not in text:
         sys.exit("error: library.rs is not the Mod Manager that amer/library.rs is for")
     write(library, text.replace("\nmod assets;", '\nmod assets;\n#[path = "../amer/library.rs"]\npub(crate) mod amer;', 1))
+    for file in (library, code / "mods/library/assets.rs"):
+        write(file, take_turns(read(file)))
     # The panels in the game get this theme's accent.
     rule(process, rf'(\("accent", "|accent=){PINK}', lambda m: m[1] + BLUE, needed=False)
     # Discord's name and picture of the game stay Tequila's, so its file is asked for them, not one that is not there.
     discord = code / "discord_rpc.rs"
     rule(discord, r"\bupdater::REPO\b", '"recompdev/tequila"', count=1)
-    rule(discord, r"(\n    process), updater,", lambda m: f"{m[1]},", count=1)
+    rule(discord, r"\bprocess, updater,", "process,", count=1)
     cargo = launcher / "src-tauri/Cargo.toml"
     rule(cargo, r'(\nwindows = \{[^\n]*features = \[)', lambda m: m[1] + '"Win32_System_Threading", "Win32_System_Diagnostics_ToolHelp", ', count=1)
     rule(launcher / "src-tauri/build.rs", r'(    println!\("cargo:rerun-if-env-changed=TEQUILA_BUILD_ID"\);)', lambda m: m[1] + '\n    println!("cargo:rerun-if-env-changed=AMER_BUILD");', count=1)
@@ -160,7 +164,8 @@ def page(launcher):
 
     mods = src / "mods/mods.ts"
     rule(mods, r"\nimport strings from '\./strings\.json'", "\nimport { amerAddons } from '../amer'\nimport strings from './strings.json'", count=1)
-    rule(mods, r"\$\{renderCallouts\(\)\}<div class=\"v-list\">", "${renderCallouts()}${section === 'Installed' ? amerAddons() : ''}<div class=\"v-list\">", count=1)
+    rule(mods, r"\$\{renderCallouts\(\)\}\$\{renderPreview\(\)\}<div class=\"v-list\">",
+         "${renderCallouts()}${renderPreview()}${section === 'Installed' ? amerAddons() : ''}<div class=\"v-list\">", count=1)
 
     # The one place all texts go through, after the translation.
     i18n = src / "i18n.ts"
@@ -219,6 +224,16 @@ def colours(launcher):
     rule(palette, r"(id: 'sunset',[\s\S]*?name: ')[^']*(',\s*tagline: ')[^']*'", lambda m: f"{m[1]}Amer Blue{m[2]}Night blue glass & a clear blue light'", needed=False)
     if BLUE not in read(palette) or PINK in "".join(read(f) for f in (launcher / "src").rglob("*.css")):
         sys.exit("error: the theme is not blue: did Tequila rename 'sunset' or change its pink?")
+
+
+def take_turns(text: str) -> str:
+    """Tequila's tests that change mods take turns, because a second change at the same time is refused. Some that hold
+    the same lock do not, and then another test fails now and then."""
+    tests = re.split(r"(?=^    #\[test\]\n)", text, flags=re.M)
+    for i, test in enumerate(tests[1:], 1):
+        if re.search(r"\b(?:prepare|session)\(", test) and "turn()" not in test:
+            tests[i] = re.sub(r"^(    fn [^\n]*\{\n)", r"\1        let _turn = crate::mods::tests::turn();\n", test, count=1, flags=re.M)
+    return "".join(tests)
 
 
 def main():

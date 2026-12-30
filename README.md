@@ -57,7 +57,7 @@ and its first start can take half an hour or more.
 
   They are made for Tequila's relatives, and their authors have not played them with Tequila yet. If the game does not start, turn them off.
 - **Settings → Game & Paths → Clean install** deletes what you tick, after copying your saves to Downloads and checking the copy.
-- **Updates** come from this page. Click the version at the top right. Previews are offered only with **Settings → Game & Paths → Pre-releases** on. An update keeps your saves, settings and mods.
+- **Updates** come from this page. Click the version at the top right. Previews are offered only with **Settings → Game & Paths → Pre-releases** on. **Settings → Advanced → Switch Version** goes back to an earlier one. An update keeps your saves, settings and mods.
 
 ## Good to know
 

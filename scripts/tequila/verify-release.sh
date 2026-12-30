@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Checks published Amer Tequila releases from the outside, the way a player gets them.
 #
-#   verify-release.sh <Tequila tag>...      for example v0.8.2
+#   verify-release.sh <Tequila tag>...      for example v1.0.0
 #
 # Downloads the files, checks SHA256SUMS.txt, and compares its files with Tequila's own package.
 set -euo pipefail

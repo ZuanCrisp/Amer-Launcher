@@ -36,6 +36,7 @@ function fakeBackend([boot, update]) {
   let addons = { kerosene: true, trueKeys: false, viEmotes: false, viEmotesHere: false }
   // Tequila's Mod Manager with Amer's Kerosene in it.
   const library = { hosts: [], last: 'kerosene', rollback: [], presets: [], active: '', safe: false, crashed: false, good: false, feed: '', key: '', serial: 0, missing: {}, catalog: [], error: '',
+    warnings: {}, ignored: [], undo: null, configurable: [], off_inside: [], deleted: {}, gone: [], broken: [], marketplace: [],
     packages: [{ id: 'kerosene', title: 'Kerosene', version: 'v0.15.0-alpha', enabled: true, manual: false, files: { 'mods/Kerosene.asi': '', 'ViceHook.dll': '' } }],
     releases: [{ id: 'vise', name: 'VISE Runner', version: '1.2.0', url: 'https://github.com/x.zip', sha256: '' }] }
   const cpu = { subrenderWorkers: null }
@@ -50,6 +51,7 @@ function fakeBackend([boot, update]) {
       switch (cmd) {
         case 'bootstrap': return boot
         case 'hardware_info': return { displayWidth: 1920, displayHeight: 1080, gpu: 'NVIDIA GeForce RTX 5060', vramBytes: 8 * GB, vramBudgetBytes: 7.2 * GB, ramBytes: 16 * GB, logicalCores: 12, os: 'Windows 11', arch: 'blackwell', vendorId: 4318, driverVersion: '621.47', cpu: { name: 'Example CPU', hybrid: false, x3d: false, logicalCores: 12 }, cpuAuto: { profile: null, values: cpu, reason: '' }, cpuProfiles: [] }
+        case 'list_releases': return ['1.0.0', '0.8.2', '0.8.1'].map(v => ({ tag: 'tequila-v' + v, version: v, name: 'Amer [Tequila] v' + v, publishedAt: '2026-12-30T00:00:00Z', prerelease: false, assetUrl: 'x', assetSize: 1, checksumsUrl: 'x', source: 'GitHub', isCurrent: v === boot.appVersion }))
         case 'amer_settings': return addons
         case 'amer_switch': return addons = { ...addons, [args.addon]: args.on }
         case 'amer_clean_sizes': return { cache: 9019431321, settings: 42000, mods: 23000000, logs: 36700160, saves: 1156340, downloads: 'C:\\Users\\Player\\Downloads' }
