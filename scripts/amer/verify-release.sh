@@ -26,6 +26,7 @@ for tag in "$@"; do
   for f in Amer.exe vodka.exe README.md LICENSE rpc/gta6_rpc.exe trainer/kerosene trainer/truekeys/truekeys.exe trainer/vise/Install-VISE.cmd trainer/vi-emotes/pin.json shader-replace; do
     check "has $f" test -e "w/$f"
   done
+  check "VIronMan is not inside" bash -c '! find w -iname "VIronMan*" | grep -q .'
   check "Amer.exe updates from $repo" count -ge "$repo" w/Amer.exe
   check "vodka.exe says AMER in F9 and F10" count -eq "AMER   " w/vodka.exe
   check "Amer.exe cannot send crash reports" test "$(grep -aoF workers.dev w/Amer.exe | wc -l)" = 0

@@ -23,6 +23,9 @@ The game runs exactly as with VODKA. Amer rebuilds only the **launcher** and add
    (`%APPDATA%\app.skuza.vodka`: settings, shader cache, saves). Changing it makes players lose their saves.
 3. **Add-ons are official and unmodified**, pinned by version and SHA-256 in `*/pin.json`, and off by default.
    VI Emotes contains other people's music and animations: ship only its pin, never its files.
+   **VIronMan (Iron Man) is closed source and may not be passed on or changed.** It never goes into a package, a release or this repository. The launcher
+   fetches it from its author's page. Its pin is `amer/vironman.json` in the patch and moves only by hand: look at the new file first (no network library
+   among its imports, no web address, no other program started) and check that its INI still has the two lines of `buttons` in `amer/emotes.rs`.
 4. **One workflow**, `.github/workflows/Amer-Vodka.yml`, started by hand. Add no schedule and no second workflow. The file of the same name
    on the default branch, `lmb`, is only its button (`workflow_call`).
 5. **Do not rename the repository or the release files.** Installed launchers look for `ZuanCrisp/Amer-Launcher`,
@@ -156,9 +159,10 @@ bash scripts/amer/dev.sh save <tag> /tmp/<tag>
 - Off stops an add-on, it does not delete it. **VI Emotes**: `park()` in `amer/emotes.rs` renames the three files that start VISE to
   `*.amer-off` and leaves everything else, so its 594 MB package is downloaded once. Missing VISE files bring VISE's installer back.
   Only **Clean install** deletes (`emotes::uninstall`).
+- **Iron Man** shares VISE with it. While only one of them is on, what the other one starts with is in `plugins/.disabled` or `scripts/.disabled` (`switch_all`).
 - **Kerosene** and **TrueKeys** are in our package: off takes their loader out (TrueKeys must give the game its own DLL back) and keeps the settings.
 - **Rich Presence** and TrueKeys' editor are programs: `amer/services.rs` ends what runs from their folder as soon as the switch is saved.
-- Files change at Play, never while the game runs. Lines of `note()` that start with "VI Emotes" also show in the launcher (`src/amer-notes.ts`).
+- Files change at Play, never while the game runs. Lines of `note()` that start with "VI Emotes" or "Iron Man" also show in the launcher (`src/amer-notes.ts`).
 
 ## Known facts that look like bugs
 

@@ -2810,10 +2810,10 @@ S8kdJF05v5o#VUD=&;Jkp)VlZp
 
 diff --git a/launcher/src-tauri/src/amer/clean.rs b/launcher/src-tauri/src/amer/clean.rs
 new file mode 100644
-index 0000000..1f00b55
+index 0000000..f2273ab
 --- /dev/null
 +++ b/launcher/src-tauri/src/amer/clean.rs
-@@ -0,0 +1,477 @@
+@@ -0,0 +1,478 @@
 +//! Amer Launcher: **System → Clean install**.
 +//!
 +//! Deletes what the player ticks: the shader cache, settings, the mods
@@ -2973,7 +2973,7 @@ index 0000000..1f00b55
 +    outcome.freed += before.saturating_sub(mod_sizes(places));
 +    if let Some(data) = places.data() {
 +        // Each keeps its record while it is still installed.
-+        for (name, file) in [("VI Emotes", "vi-emotes.json"), ("TrueKeys", "truekeys.json")] {
++        for (name, file) in [("VI Emotes and Iron Man", "vi-emotes.json"), ("TrueKeys", "truekeys.json")] {
 +            if data.join("arak-bali").join(file).exists() {
 +                let why = notes.iter().rev().find(|n| n.starts_with(name)).cloned();
 +                outcome.problems.push(why.unwrap_or_else(|| format!("{name} could not be removed.")));
@@ -3003,6 +3003,7 @@ index 0000000..1f00b55
 +            launch.kerosene_trainer = false;
 +            launch.true_keys = false;
 +            launch.vi_emotes = false;
++            launch.iron_man = false;
 +        }
 +    }
 +    config
@@ -3411,11 +3412,11 @@ index 0000000..24b8c38
 +}
 diff --git a/launcher/src-tauri/src/amer/emotes.rs b/launcher/src-tauri/src/amer/emotes.rs
 new file mode 100644
-index 0000000..2a8bcec
+index 0000000..4be3751
 --- /dev/null
 +++ b/launcher/src-tauri/src/amer/emotes.rs
-@@ -0,0 +1,712 @@
-+//! Amer Launcher: optional VI Emotes (emote wheel), on VISE.
+@@ -0,0 +1,933 @@
++//! Amer Launcher: optional VI Emotes (emote wheel) and Iron Man (VIronMan), both on VISE.
 +//!
 +//! VI Emotes (skicarver522/VI-Emotes, MIT code) needs VISE (letilav0/VISE,
 +//! MIT), the script extender it runs on. `trainer/vise/` beside the launcher
@@ -3429,7 +3430,11 @@ index 0000000..2a8bcec
 +//! from VI Emotes' own GitHub release, checks its SHA-256 and unpacks it beside
 +//! vodka.exe, the way its README describes.
 +//!
-+//! The switch only starts and stops them. Off gives the three files that start VISE
++//! VIronMan (ApolloVulpez/VIronMan) is closed source and may not be passed on, so it goes the same way: the launcher
++//! fetches it from its author's own page. Its pin, `vironman.json`, is part of the launcher and only moves by hand,
++//! after a look at the file (AGENTS.md).
++//!
++//! The switches only start and stop them. Off gives the three files that start VISE
 +//! another name ([`park`]), so nothing of it loads, and leaves the rest in place; on
 +//! gives the names back. So the package is downloaded once. Only **Clean install**
 +//! deletes ([`uninstall`]). `arak-bali/vi-emotes.json` in the data folder records what
@@ -3454,8 +3459,46 @@ index 0000000..2a8bcec
 +const PIN: &str = "trainer/vi-emotes/pin.json";
 +const STATE_DIR: &str = "arak-bali";
 +const STATE: &str = "vi-emotes.json";
-+/// Player settings VI Emotes reads at every emote: never overwritten once there.
-+const KEEP: [&str; 1] = ["plugins/vi-emotes-pose.ini"];
++enum Pinned {
++    Beside(&'static str),
++    Here(&'static str),
++}
++/// What the launcher downloads for a switch.
++struct AddOn {
++    name: &'static str,
++    /// The pinned release: a file beside the launcher, or its text.
++    pin: Pinned,
++    /// Where its package may put files.
++    folders: &'static [&'static str],
++    /// What VISE loads. In `.disabled` beside it while only the other add-on is on.
++    starts: &'static [&'static str],
++    /// The player's settings: never overwritten once changed.
++    settings: &'static str,
++    /// Lines of it that change with the installation: buttons that another add-on has.
++    buttons: &'static [(&'static str, &'static str)],
++    on: &'static str,
++}
++const EMOTES: AddOn = AddOn {
++    name: "VI Emotes",
++    pin: Pinned::Beside(PIN),
++    folders: &["plugins/", "scripts/", "vi_emotes/"],
++    starts: &["plugins/vi-emotes-pose.asi", "scripts/vi_emotes.luau"],
++    settings: "plugins/vi-emotes-pose.ini",
++    buttons: &[],
++    on: "hold B (or D-pad left + R3) in the game for the emote wheel. Settings: Insert → Extensions & Custom Menus → VI Emotes",
++};
++const IRON_MAN: AddOn = AddOn {
++    name: "Iron Man",
++    pin: Pinned::Here(include_str!("vironman.json")),
++    folders: &["plugins/VIronMan"],
++    starts: &["plugins/VIronMan.asi"],
++    settings: "plugins/VIronMan.ini",
++    // R3 is in VI Emotes' D-pad left + R3 and R3 + D-pad up, and LB + RB opens VISE's hub.
++    buttons: &[("ToggleScanner = R3", "ToggleScanner = DPadRight+R3"), ("ToggleFlight = LB+RB", "ToggleFlight = DPadDown+R3")],
++    on: "pick the arc reactor in the game's weapon wheel, then press N (or L3 + R3)",
++};
++/// VIronMan makes this file itself.
++const IRON_ICON: &str = "plugins/VIronMan.ttpf";
 +/// What starts VISE, the one vodka.exe loads first. Nothing in `plugins/` or `scripts/` runs without them.
 +/// The core goes last: it shows whether the others still have to go ([`vise_present`]).
 +const STARTERS: [&str; 3] = ["xinput1_4.dll", "ViceHook.dll", "vise_core.dll"];
@@ -3471,9 +3514,8 @@ index 0000000..2a8bcec
 +    "scripts/lib/menu_bridge.luau",
 +    "profiles/1.0.2.1.json",
 +];
-+/// Kerosene as VISE's installer places it, and where VISE keeps a plugin that is off.
++/// Kerosene as VISE's installer places it.
 +const KEROSENE: &str = "plugins/Kerosene.asi";
-+const KEROSENE_OFF: &str = "plugins/.disabled/Kerosene.asi";
 +/// What VISE's installer records beside vodka.exe.
 +const VISE_RECORD: &str = ".vise-install-manifest.json";
 +
@@ -3500,6 +3542,36 @@ index 0000000..2a8bcec
 +    version: String,
 +    /// The files VI Emotes put there, relative to `root`, with their SHA-256.
 +    files: BTreeMap<String, String>,
++    #[serde(default)]
++    iron_man: Installed,
++}
++
++/// The same for VIronMan.
++#[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq)]
++struct Installed {
++    version: String,
++    files: BTreeMap<String, String>,
++}
++
++impl State {
++    fn all_files(&self) -> impl Iterator<Item = (&String, &String)> {
++        self.files.iter().chain(&self.iron_man.files)
++    }
++}
++
++/// The switches at this Play.
++#[derive(Clone, Copy, Default)]
++pub(crate) struct Wanted {
++    pub(crate) emotes: bool,
++    pub(crate) iron_man: bool,
++    /// The Kerosene trainer, which runs through VISE while VISE is on.
++    pub(crate) kerosene: bool,
++}
++
++impl Wanted {
++    pub(crate) fn vise(self) -> bool {
++        self.emotes || self.iron_man
++    }
 +}
 +
 +fn launcher_dir() -> Result<PathBuf> {
@@ -3527,10 +3599,10 @@ index 0000000..2a8bcec
 +    }
 +}
 +
-+/// Every file VI Emotes put beside vodka.exe, for **Clean install** to size.
++/// Every file the two put beside vodka.exe, for **Clean install** to size.
 +pub(crate) fn installed_files(data_dir: &Path) -> Vec<PathBuf> {
 +    read_state(&data_dir.join(STATE_DIR))
-+        .map(|state| state.files.keys().map(|rel| state.root.join(rel)).collect())
++        .map(|state| state.all_files().map(|(rel, _)| state.root.join(rel)).collect())
 +        .unwrap_or_default()
 +}
 +
@@ -3592,9 +3664,10 @@ index 0000000..2a8bcec
 +    Ok(all)
 +}
 +
-+/// Turns the Kerosene that runs through VISE on or off.
-+fn switch_kerosene(root: &Path, on: bool) -> Result<()> {
-+    let (active, off) = (root.join(KEROSENE), root.join(KEROSENE_OFF));
++/// Turns one plugin or script of VISE on or off, as VISE and **Mods** do: off, it is in `.disabled` beside its place.
++fn switch(root: &Path, rel: &str, on: bool) -> Result<()> {
++    let (dir, name) = rel.rsplit_once('/').unwrap_or(("", rel));
++    let (active, off) = (root.join(rel), root.join(dir).join(".disabled").join(name));
 +    let (from, to) = if on { (off, active) } else { (active, off) };
 +    if from.is_file() {
 +        if let Some(dir) = to.parent() {
@@ -3605,21 +3678,28 @@ index 0000000..2a8bcec
 +    Ok(())
 +}
 +
-+/// Starts (`enabled`) or stops VISE and VI Emotes beside vodka.exe (`root`) for this
-+/// play session, and installs them the first time. `kerosene`: the Kerosene trainer
-+/// toggle, which then runs through VISE.
-+pub(crate) fn apply(enabled: bool, kerosene: bool, root: &Path, data_dir: &Path, mut note: impl FnMut(String)) {
-+    let result = if enabled {
-+        turn_on(kerosene, root, data_dir, &mut note)
-+    } else {
-+        turn_off(root, data_dir, &mut note)
-+    };
++fn switch_all(root: &Path, on: Wanted) -> Result<()> {
++    switch(root, KEROSENE, on.kerosene)?;
++    for (add_on, on) in [(&EMOTES, on.emotes), (&IRON_MAN, on.iron_man)] {
++        for rel in add_on.starts {
++            switch(root, rel, on)?;
++        }
++    }
++    Ok(())
++}
++const EVERYTHING: Wanted = Wanted { emotes: true, iron_man: true, kerosene: true };
++
++/// Starts or stops VISE, VI Emotes and Iron Man beside vodka.exe (`root`) for this play session, and installs what is
++/// on the first time.
++pub(crate) fn apply(on: Wanted, root: &Path, data_dir: &Path, mut note: impl FnMut(String)) {
++    let result = if on.vise() { turn_on(on, root, data_dir, &mut note) } else { turn_off(root, data_dir, &mut note) };
 +    if let Err(error) = result {
-+        note(format!("VI Emotes: {error:#}. {}", if enabled { FAILED } else { "It may still load." }));
++        let name = if on.iron_man && !on.emotes { IRON_MAN.name } else { EMOTES.name };
++        note(format!("{name}: {error:#}. {}", if on.vise() { FAILED } else { "It may still load." }));
 +    }
 +}
 +
-+/// How a line ends that says VI Emotes could not be started.
++/// How a line ends that says one could not be started.
 +pub(crate) const FAILED: &str = "Playing without it.";
 +
 +fn turn_off(root: &Path, data_dir: &Path, note: &mut impl FnMut(String)) -> Result<()> {
@@ -3630,15 +3710,15 @@ index 0000000..2a8bcec
 +        parked += park(dir)?;
 +    }
 +    if parked > 0 {
-+        note("VI Emotes is off: VISE and VI Emotes do not start. Their files stay, so turning it on again downloads nothing.".to_owned());
++        note("VI Emotes and Iron Man are off: VISE does not start. Their files stay, so turning one on again downloads nothing.".to_owned());
 +    } else if vise_present(root) && !ours {
-+        note("VI Emotes is off. The VISE beside vodka.exe is not from Amer, so it stays on.".to_owned());
++        note("VI Emotes and Iron Man are off. The VISE beside vodka.exe is not from Amer, so it stays on.".to_owned());
 +    }
 +    Ok(())
 +}
 +
-+fn turn_on(kerosene: bool, root: &Path, data_dir: &Path, note: &mut impl FnMut(String)) -> Result<()> {
-+    anyhow::ensure!(cfg!(windows), "VI Emotes is only bundled for Windows");
++fn turn_on(on: Wanted, root: &Path, data_dir: &Path, note: &mut impl FnMut(String)) -> Result<()> {
++    anyhow::ensure!(cfg!(windows), "VISE is only bundled for Windows");
 +    let dir = state_dir(data_dir)?;
 +    let mut state = match read_state(&dir) {
 +        Some(s) if s.root == root => s,
@@ -3646,47 +3726,93 @@ index 0000000..2a8bcec
 +        None => State::default(),
 +    };
 +    let own = unpark(root)?;
-+    switch_kerosene(root, true)?;
++    switch_all(root, EVERYTHING)?;
 +    // Kerosene stays installed once it was, and is only switched.
-+    let with_kerosene = kerosene || state.vise_menu == "kerosene";
++    let with_kerosene = on.kerosene || state.vise_menu == "kerosene";
 +    let menu = if with_kerosene { "kerosene" } else { "vise" };
 +    // A newer Amer brings a newer VISE or Kerosene: VISE's installer upgrades in place, and repairs.
 +    let build = vise_build(&launcher_dir()?, with_kerosene)?;
 +    let whole = own && NEEDED.iter().chain(with_kerosene.then_some(&KEROSENE)).all(|rel| there(root, rel));
 +    if state.vise_menu != menu || state.vise_build != build || !whole {
-+        note("VI Emotes: installing VISE, which it runs on.".to_owned());
++        note(format!("{}: installing VISE, which it runs on.", if on.emotes { EMOTES.name } else { IRON_MAN.name }));
 +        vise_installer(&["/install", &format!("--menu={menu}")], root, note)?;
 +        state.root = root.to_owned();
 +        state.vise_menu = menu.to_owned();
 +        state.vise_build = build;
 +        write_state(&dir, Some(&state))?;
 +    }
-+    if !kerosene {
-+        switch_kerosene(root, false)?;
-+    }
-+    let pin = read_pin()?;
-+    let complete = state.version == pin.version && state.files.keys().all(|rel| root.join(rel).is_file());
-+    if !complete {
-+        let zip = download(&pin, &dir, note)?;
-+        note(format!("VI Emotes {}: unpacking.", pin.version));
-+        let unpacked = unpack(&zip, root, &state.files);
-+        let _ = fs::remove_file(&zip);
-+        state.files = unpacked?;
-+        state.version = pin.version.clone();
++    // One that fails does not hold back the other.
++    if on.emotes {
++        let mut own = Installed { version: std::mem::take(&mut state.version), files: std::mem::take(&mut state.files) };
++        let done = install(&EMOTES, &mut own, root, &dir, note);
++        (state.version, state.files) = (own.version, own.files);
 +        write_state(&dir, Some(&state))?;
-+        note(format!("VI Emotes {}: {} files in place.", pin.version, state.files.len()));
++        report(&EMOTES, done, note);
 +    }
-+    note(format!(
-+        "VI Emotes is on: hold B (or D-pad left + R3) in the game for the emote wheel. Settings: Insert → Extensions & Custom Menus → VI Emotes.{}",
-+        if kerosene { " Kerosene runs through VISE (F4)." } else { "" }
-+    ));
++    if on.iron_man {
++        let done = install(&IRON_MAN, &mut state.iron_man, root, &dir, note);
++        write_state(&dir, Some(&state))?;
++        report(&IRON_MAN, done, note);
++    }
++    switch_all(root, on)?;
++    if on.kerosene {
++        note("Kerosene runs through VISE (F4).".to_owned());
++    }
 +    Ok(())
 +}
 +
-+/// The player uses another folder now: VI Emotes' files come along, so they are not downloaded again.
++fn report(add_on: &AddOn, done: Result<()>, note: &mut impl FnMut(String)) {
++    note(match done {
++        Ok(()) => format!("{} is on: {}.", add_on.name, add_on.on),
++        Err(error) => format!("{}: {error:#}. {FAILED}", add_on.name),
++    });
++}
++
++/// Downloads and unpacks the pinned release, unless all of it is there.
++fn install(add_on: &AddOn, own: &mut Installed, root: &Path, dir: &Path, note: &mut impl FnMut(String)) -> Result<()> {
++    let pin = read_pin(add_on)?;
++    if own.version == pin.version && own.files.keys().all(|rel| root.join(rel).is_file()) {
++        return Ok(());
++    }
++    let zip = download(add_on.name, &pin, dir, note)?;
++    note(format!("{} {}: unpacking.", add_on.name, pin.version));
++    let unpacked = unpack(add_on, &zip, root, &own.files);
++    let _ = fs::remove_file(&zip);
++    own.files = unpacked?;
++    set_buttons(add_on, own, root)?;
++    own.version = pin.version;
++    note(format!("{} {}: {} files in place.", add_on.name, own.version, own.files.len()));
++    Ok(())
++}
++
++/// Only in a settings file that was just unpacked: one that the player has changed stays as it is.
++fn set_buttons(add_on: &AddOn, own: &mut Installed, root: &Path) -> Result<()> {
++    let path = root.join(add_on.settings);
++    let Some(sha) = own.files.get_mut(add_on.settings) else { return Ok(()) };
++    let text = fs::read_to_string(&path).with_context(|| format!("Reading {}", path.display()))?;
++    let lines = text.split_inclusive('\n').map(|line| {
++        let plain = line.trim_end_matches(['\r', '\n']);
++        let new = add_on.buttons.iter().find(|(old, _)| *old == plain);
++        new.map_or_else(|| line.to_owned(), |(_, new)| format!("{new}{}", &line[plain.len()..]))
++    });
++    fs::write(&path, lines.collect::<String>()).with_context(|| format!("Writing {}", path.display()))?;
++    *sha = file_sha256(&path)?.unwrap_or_default();
++    Ok(())
++}
++
++/// The player uses another folder now: the files come along, so they are not downloaded again.
 +fn move_here(old: State, root: &Path, dir: &Path, note: &mut impl FnMut(String)) -> Result<State> {
-+    let mut state = State { root: root.to_owned(), version: old.version.clone(), files: old.files.clone(), ..State::default() };
-+    for (rel, sha) in &old.files {
++    let mut state = State {
++        root: root.to_owned(),
++        version: old.version.clone(),
++        files: old.files.clone(),
++        iron_man: old.iron_man.clone(),
++        ..State::default()
++    };
++    if old.root.is_dir() {
++        switch_all(&old.root, EVERYTHING)?;
++    }
++    for (rel, sha) in old.all_files() {
 +        let (from, to) = (old.root.join(rel), root.join(rel));
 +        if to.is_file() || !matches!(file_sha256(&from), Ok(Some(now)) if &now == sha) {
 +            continue;
@@ -3699,12 +3825,15 @@ index 0000000..2a8bcec
 +    if !state.files.keys().all(|rel| root.join(rel).is_file()) {
 +        state.version.clear();
 +    }
++    if !state.iron_man.files.keys().all(|rel| root.join(rel).is_file()) {
++        state.iron_man.version.clear();
++    }
 +    remove(old, dir, note)?;
 +    write_state(dir, Some(&state))?;
 +    Ok(state)
 +}
 +
-+/// Deletes VISE and VI Emotes, for **Clean install**.
++/// Deletes VISE, VI Emotes and Iron Man, for **Clean install**.
 +pub(crate) fn uninstall(root: &Path, data_dir: &Path, mut note: impl FnMut(String)) {
 +    let result = (|| -> Result<()> {
 +        let dir = state_dir(data_dir)?;
@@ -3725,11 +3854,14 @@ index 0000000..2a8bcec
 +    let root = &state.root;
 +    if root.is_dir() {
 +        unpark(root)?;
-+        switch_kerosene(root, true)?;
++        switch_all(root, EVERYTHING)?;
++        if !state.iron_man.version.is_empty() && root.join(IRON_ICON).is_file() {
++            fs::remove_file(root.join(IRON_ICON))?;
++        }
 +    }
 +    let mut kept = 0;
 +    let mut parents = std::collections::BTreeSet::new();
-+    for (rel, sha) in &state.files {
++    for (rel, sha) in state.all_files() {
 +        let path = root.join(rel);
 +        match file_sha256(&path) {
 +            Ok(Some(now)) if &now == sha => {
@@ -3755,24 +3887,28 @@ index 0000000..2a8bcec
 +    }
 +    write_state(dir, None)?;
 +    note(format!(
-+        "VI Emotes: its files and VISE are removed{}.",
++        "VI Emotes and Iron Man: their files and VISE are removed{}.",
 +        if kept > 0 { format!(" ({kept} file(s) you changed were kept)") } else { String::new() }
 +    ));
 +    Ok(())
 +}
 +
-+fn read_pin() -> Result<Pin> {
-+    let path = launcher_dir()?.join(PIN);
-+    let pin: Pin = serde_json::from_slice(&fs::read(&path).with_context(|| {
-+        format!("{} is missing. Reinstall Amer from its release", path.display())
-+    })?)?;
++fn read_pin(add_on: &AddOn) -> Result<Pin> {
++    let text = match add_on.pin {
++        Pinned::Here(text) => text.to_owned(),
++        Pinned::Beside(at) => {
++            let path = launcher_dir()?.join(at);
++            fs::read_to_string(&path).with_context(|| format!("{} is missing. Reinstall Amer from its release", path.display()))?
++        }
++    };
++    let pin: Pin = serde_json::from_str(&text)?;
 +    anyhow::ensure!(
 +        pin.sha256.len() == 64
 +            && pin.asset.ends_with(".zip")
 +            && pin.asset.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b, b'.' | b'-' | b'_'))
 +            && pin.repo.split('/').count() == 2,
-+        "{} is not valid",
-+        path.display()
++        "the pinned release of {} is not valid",
++        add_on.name
 +    );
 +    Ok(pin)
 +}
@@ -3866,7 +4002,7 @@ index 0000000..2a8bcec
 +}
 +
 +/// Downloads the pinned release into the data folder and checks its SHA-256.
-+fn download(pin: &Pin, dir: &Path, note: &mut impl FnMut(String)) -> Result<PathBuf> {
++fn download(name: &str, pin: &Pin, dir: &Path, note: &mut impl FnMut(String)) -> Result<PathBuf> {
 +    let downloads = dir.join("downloads");
 +    fs::create_dir_all(&downloads).with_context(|| format!("Creating {}", downloads.display()))?;
 +    let zip = downloads.join(&pin.asset);
@@ -3875,7 +4011,7 @@ index 0000000..2a8bcec
 +    }
 +    let url = format!("https://github.com/{}/releases/download/{}/{}", pin.repo, pin.version, pin.asset);
 +    note(format!(
-+        "VI Emotes {}: downloading {} MB from github.com/{} (first time only; the game starts when it is done).",
++        "{name} {}: downloading {} MB from github.com/{} (first time only; the game starts when it is done).",
 +        pin.version,
 +        pin.size / 1_000_000,
 +        pin.repo
@@ -3893,14 +4029,14 @@ index 0000000..2a8bcec
 +        .timeout(Duration::from_secs(60 * 60))
 +        .user_agent("Amer-Launcher")
 +        .build()?;
-+    let mut response = client.get(&url).send().and_then(|r| r.error_for_status()).context("Downloading VI Emotes")?;
++    let mut response = client.get(&url).send().and_then(|r| r.error_for_status()).with_context(|| format!("Downloading {name}"))?;
 +    let part = downloads.join(format!("{}.part", pin.asset));
 +    let mut out = fs::File::create(&part).with_context(|| format!("Creating {}", part.display()))?;
 +    let mut hasher = Sha256::new();
 +    let mut buf = vec![0u8; 1 << 20];
 +    let (mut done, mut shown) = (0u64, 0u64);
 +    loop {
-+        let n = response.read(&mut buf).context("Downloading VI Emotes")?;
++        let n = response.read(&mut buf).with_context(|| format!("Downloading {name}"))?;
 +        if n == 0 {
 +            break;
 +        }
@@ -3910,7 +4046,7 @@ index 0000000..2a8bcec
 +        anyhow::ensure!(done <= pin.size, "the download is larger than the pinned release");
 +        if done * 20 / pin.size.max(1) > shown {
 +            shown = done * 20 / pin.size.max(1);
-+            note(format!("VI Emotes: {} of {} MB", done / 1_000_000, pin.size / 1_000_000));
++            note(format!("{name}: {} of {} MB", done / 1_000_000, pin.size / 1_000_000));
 +        }
 +    }
 +    out.flush()?;
@@ -3938,10 +4074,9 @@ index 0000000..2a8bcec
 +        })
 +}
 +
-+/// Unpacks the release beside vodka.exe. Only `plugins/`, `scripts/` and `vi_emotes/`
-+/// are accepted, as its README lays out. Returns every file written with its SHA-256.
-+fn unpack(zip: &Path, root: &Path, before: &BTreeMap<String, String>) -> Result<BTreeMap<String, String>> {
-+    let mut archive = zip::ZipArchive::new(fs::File::open(zip)?).context("Opening the VI Emotes package")?;
++/// Unpacks the release beside vodka.exe. Only the folders its README lays out are accepted. Returns every file written with its SHA-256.
++fn unpack(add_on: &AddOn, zip: &Path, root: &Path, before: &BTreeMap<String, String>) -> Result<BTreeMap<String, String>> {
++    let mut archive = zip::ZipArchive::new(fs::File::open(zip)?).with_context(|| format!("Opening the {} package", add_on.name))?;
 +    let mut files = BTreeMap::new();
 +    for i in 0..archive.len() {
 +        let mut entry = archive.by_index(i)?;
@@ -3951,14 +4086,15 @@ index 0000000..2a8bcec
 +        }
 +        anyhow::ensure!(
 +            safe_relative(&name)
-+                && ["plugins/", "scripts/", "vi_emotes/"].iter().any(|top| name.starts_with(top))
++                && add_on.folders.iter().any(|top| name.starts_with(top))
 +                && !name.to_ascii_lowercase().starts_with("plugins/vise")
 +                && !name.to_ascii_lowercase().ends_with(".dll"),
-+            "unexpected file in the VI Emotes package: {name}"
++            "unexpected file in the {} package: {name}",
++            add_on.name
 +        );
 +        let dest = root.join(&name);
 +        // Keep the player's own tuning file.
-+        if KEEP.contains(&name.as_str()) && dest.is_file() {
++        if name == add_on.settings && dest.is_file() {
 +            if let Some(sha) = file_sha256(&dest)? {
 +                if before.get(&name) != Some(&sha) {
 +                    continue;
@@ -3981,7 +4117,8 @@ index 0000000..2a8bcec
 +        }
 +        files.insert(name, format!("{:x}", hasher.finalize()));
 +    }
-+    anyhow::ensure!(files.contains_key("plugins/vi-emotes-pose.asi"), "the VI Emotes package has no plugins/vi-emotes-pose.asi");
++    let first = add_on.starts[0];
++    anyhow::ensure!(files.contains_key(first), "the {} package has no {first}", add_on.name);
 +    Ok(files)
 +}
 +
@@ -4010,13 +4147,13 @@ index 0000000..2a8bcec
 +        put(&root, &["plugins/vi-emotes-pose.asi", "scripts/vi_emotes.luau", KEROSENE]);
 +        record(&data, &root);
 +        let mut notes = Vec::new();
-+        apply(false, false, &root, &data, |line| notes.push(line));
++        apply(Wanted::default(), &root, &data, |line| notes.push(line));
 +        assert!(notes[0].contains("downloads nothing"), "{notes:?}");
 +        assert!(STARTERS.iter().all(|rel| !root.join(rel).exists() && named(&root, rel, PARKED).is_file()));
 +        assert!(root.join("plugins/vi-emotes-pose.asi").is_file() && root.join("scripts/vi_emotes.luau").is_file());
 +        // The Kerosene trainer puts its own loader there. Another Play with VI Emotes off leaves it alone.
 +        fs::write(root.join("xinput1_4.dll"), "kerosene").unwrap();
-+        apply(false, false, &root, &data, |line| panic!("{line}"));
++        apply(Wanted::default(), &root, &data, |line| panic!("{line}"));
 +        assert_eq!(fs::read(root.join("xinput1_4.dll")).unwrap(), b"kerosene");
 +        fs::remove_file(root.join("xinput1_4.dll")).unwrap();
 +        assert!(unpark(&root).unwrap());
@@ -4026,9 +4163,9 @@ index 0000000..2a8bcec
 +        fs::write(root.join("xinput1_4.dll"), "other").unwrap();
 +        assert!(!unpark(&root).unwrap());
 +        assert!(!named(&root, "xinput1_4.dll", PARKED).exists());
-+        switch_kerosene(&root, false).unwrap();
++        switch(&root, KEROSENE, false).unwrap();
 +        assert!(!root.join(KEROSENE).exists() && there(&root, KEROSENE));
-+        switch_kerosene(&root, true).unwrap();
++        switch(&root, KEROSENE, true).unwrap();
 +        assert!(root.join(KEROSENE).is_file());
 +    }
 +
@@ -4039,10 +4176,10 @@ index 0000000..2a8bcec
 +        put(&root, &NEEDED);
 +        fs::write(root.join(VISE_RECORD), r#"{"bundle_name": "VISE-Runner-Bundle-1.0.0-windows-x64"}"#).unwrap();
 +        let mut notes = Vec::new();
-+        apply(false, false, &root, &data, |line| notes.push(line));
++        apply(Wanted::default(), &root, &data, |line| notes.push(line));
 +        assert!(vise_present(&root) && notes[0].contains("not from Amer"), "{notes:?}");
 +        fs::write(root.join(VISE_RECORD), "\u{feff}{\"bundle_name\": \"vise\"}").unwrap();
-+        apply(false, false, &root, &data, |_| ());
++        apply(Wanted::default(), &root, &data, |_| ());
 +        assert!(!vise_present(&root));
 +    }
 +
@@ -4057,6 +4194,91 @@ index 0000000..2a8bcec
 +        let moved = move_here(state, &root, &data, &mut |_| ()).unwrap();
 +        assert_eq!((moved.version.as_str(), moved.root.as_path()), ("v1", root.as_path()));
 +        assert!(root.join("scripts/vi_emotes.luau").is_file() && !old.join("scripts/vi_emotes.luau").exists());
++    }
++
++    #[test]
++    fn each_switch_starts_only_its_own() {
++        let dir = tempfile::tempdir().unwrap();
++        let root = dir.path();
++        put(root, &["plugins/vi-emotes-pose.asi", "scripts/vi_emotes.luau", "plugins/VIronMan.asi", "plugins/VIronMan.ini", KEROSENE]);
++        let on = |rel: &str| root.join(rel).is_file();
++        switch_all(root, Wanted { iron_man: true, ..Wanted::default() }).unwrap();
++        assert!(on("plugins/VIronMan.asi") && !on("plugins/vi-emotes-pose.asi") && !on("scripts/vi_emotes.luau") && !on(KEROSENE));
++        assert!(on("plugins/.disabled/vi-emotes-pose.asi") && on("scripts/.disabled/vi_emotes.luau") && there(root, KEROSENE));
++        switch_all(root, Wanted { emotes: true, kerosene: true, ..Wanted::default() }).unwrap();
++        assert!(!on("plugins/VIronMan.asi") && on("plugins/VIronMan.ini") && on("scripts/vi_emotes.luau") && on(KEROSENE));
++        switch_all(root, EVERYTHING).unwrap();
++        assert!(on("plugins/VIronMan.asi") && on("plugins/vi-emotes-pose.asi"));
++    }
++
++    #[test]
++    fn iron_man_gets_buttons_that_no_other_add_on_has_unless_the_player_chose_some() {
++        let dir = tempfile::tempdir().unwrap();
++        let root = dir.path();
++        let ini = root.join(IRON_MAN.settings);
++        fs::create_dir_all(ini.parent().unwrap()).unwrap();
++        fs::write(&ini, "ToggleScanner = MiddleMouse\r\nToggleSuit = L3+R3\r\nToggleFlight = LB+RB\r\nToggleScanner = R3\r\n").unwrap();
++        let mut own = Installed::default();
++        own.files.insert(IRON_MAN.settings.into(), file_sha256(&ini).unwrap().unwrap());
++        set_buttons(&IRON_MAN, &mut own, root).unwrap();
++        let text = fs::read_to_string(&ini).unwrap();
++        assert_eq!(text, "ToggleScanner = MiddleMouse\r\nToggleSuit = L3+R3\r\nToggleFlight = DPadDown+R3\r\nToggleScanner = DPadRight+R3\r\n");
++        // Recorded as it now is: not taken for the player's own, and gone with Clean install.
++        assert_eq!(own.files[IRON_MAN.settings], file_sha256(&ini).unwrap().unwrap());
++        // Kept by unpack, so not in the list: not touched.
++        fs::write(&ini, "ToggleScanner = R3").unwrap();
++        set_buttons(&IRON_MAN, &mut Installed::default(), root).unwrap();
++        assert_eq!(fs::read_to_string(&ini).unwrap(), "ToggleScanner = R3");
++    }
++
++    #[test]
++    #[ignore = "downloads VIronMan from its author's page"]
++    fn the_real_iron_man_goes_in() {
++        let dir = tempfile::tempdir().unwrap();
++        let (root, data) = (dir.path().join("root"), dir.path().join("data"));
++        let mut own = Installed::default();
++        install(&IRON_MAN, &mut own, &root, &data, &mut |line| println!("{line}")).unwrap();
++        assert_eq!(own.files.len(), 2);
++        let ini = fs::read_to_string(root.join(IRON_MAN.settings)).unwrap();
++        for (old, new) in IRON_MAN.buttons {
++            assert!(ini.lines().any(|line| line == *new) && !ini.lines().any(|line| line == *old), "{new}");
++        }
++        // All there: nothing is downloaded again.
++        install(&IRON_MAN, &mut own, &root, &data, &mut |line| panic!("{line}")).unwrap();
++    }
++
++    #[test]
++    fn iron_man_is_its_two_files_and_goes_with_everything_it_made() {
++        let dir = tempfile::tempdir().unwrap();
++        let zip_path = dir.path().join("i.zip");
++        let pack = |names: &[&str]| {
++            let mut w = zip::ZipWriter::new(fs::File::create(&zip_path).unwrap());
++            for name in names {
++                w.start_file(*name, zip::write::SimpleFileOptions::default()).unwrap();
++                w.write_all(name.as_bytes()).unwrap();
++            }
++            w.finish().unwrap();
++        };
++        let (root, data) = (dir.path().join("root"), dir.path().join("data"));
++        for bad in ["plugins/other.asi", "scripts/x.luau", "vodka.exe", "plugins/VIronMan.dll"] {
++            pack(&["plugins/VIronMan.asi", bad]);
++            assert!(unpack(&IRON_MAN, &zip_path, &root, &BTreeMap::new()).is_err(), "{bad}");
++        }
++        pack(&["plugins/VIronMan.asi", "plugins/VIronMan.ini"]);
++        let files = unpack(&IRON_MAN, &zip_path, &root, &BTreeMap::new()).unwrap();
++        assert_eq!(files.len(), 2);
++        let state = State { root: root.clone(), iron_man: Installed { version: "v0.3.0".into(), files }, ..State::default() };
++        write_state(&data.join(STATE_DIR), Some(&state)).unwrap();
++        assert_eq!(installed_files(&data).len(), 2);
++        put(&root, &[IRON_ICON]);
++        switch_all(&root, Wanted::default()).unwrap();
++        uninstall(&root, &data, |_| ());
++        assert!(!root.join("plugins/VIronMan.asi").exists() && !root.join(IRON_ICON).exists() && installed_files(&data).is_empty());
++        let pin = read_pin(&IRON_MAN).unwrap();
++        assert_eq!((pin.repo.as_str(), pin.asset.as_str()), ("ApolloVulpez/VIronMan", "VIronMan-0.3.0.zip"));
++        // One from before Iron Man.
++        let old: State = serde_json::from_str(r#"{"root":"x","viseMenu":"vise","version":"v2","files":{}}"#).unwrap();
++        assert_eq!(old.iron_man, Installed::default());
 +    }
 +
 +    #[test]
@@ -4119,10 +4341,10 @@ index 0000000..2a8bcec
 +            w.finish().unwrap();
 +        }
 +        let root = dir.path().join("root");
-+        let first = unpack(&zip_path, &root, &BTreeMap::new()).unwrap();
++        let first = unpack(&EMOTES, &zip_path, &root, &BTreeMap::new()).unwrap();
 +        assert_eq!(first.len(), 3);
 +        fs::write(root.join("plugins/vi-emotes-pose.ini"), "mine").unwrap();
-+        let second = unpack(&zip_path, &root, &first).unwrap();
++        let second = unpack(&EMOTES, &zip_path, &root, &first).unwrap();
 +        assert_eq!(fs::read_to_string(root.join("plugins/vi-emotes-pose.ini")).unwrap(), "mine");
 +        assert!(!second.contains_key("plugins/vi-emotes-pose.ini"));
 +    }
@@ -4539,10 +4761,10 @@ index 0000000..9c758ff
 +}
 diff --git a/launcher/src-tauri/src/amer/mod.rs b/launcher/src-tauri/src/amer/mod.rs
 new file mode 100644
-index 0000000..1b622dd
+index 0000000..f13e814
 --- /dev/null
 +++ b/launcher/src-tauri/src/amer/mod.rs
-@@ -0,0 +1,97 @@
+@@ -0,0 +1,98 @@
 +//! What Amer adds to VODKA's launcher. It lives here so that VODKA's own files only need a line that
 +//! calls it: the fewer lines the patch touches, the more VODKA releases it ports to by itself.
 +
@@ -4558,7 +4780,7 @@ index 0000000..1b622dd
 +mod truekeys;
 +
 +/// Amer's launch options, which belong to this PC and never to a profile.
-+pub(crate) const LOCAL_OPTIONS: [&str; 4] = ["discordRpc", "keroseneTrainer", "trueKeys", "viEmotes"];
++pub(crate) const LOCAL_OPTIONS: [&str; 5] = ["discordRpc", "keroseneTrainer", "trueKeys", "viEmotes", "ironMan"];
 +
 +/// Whether this is a launcher, not a VODKA core.
 +pub(crate) fn is_launcher(name: &OsStr) -> bool {
@@ -4583,7 +4805,7 @@ index 0000000..1b622dd
 +/// Shows the add-on lines the player waits for, or should know about, in the launcher. All of them are in the log.
 +pub(crate) fn tell(app: &tauri::AppHandle, line: &str) {
 +    use tauri::Emitter;
-+    if line.starts_with("VI Emotes") {
++    if ["VI Emotes", "Iron Man"].iter().any(|name| line.starts_with(name)) {
 +        let _ = app.emit("amer-note", (line, line.ends_with(emotes::FAILED)));
 +    }
 +}
@@ -4596,13 +4818,14 @@ index 0000000..1b622dd
 +    }
 +    let launch = &config.launch;
 +    let session = launch.discord_rpc.then(|| discord_rpc::start(&mut note));
-+    // With VI Emotes on, Kerosene runs through VISE (its installer puts it in plugins/), so ours steps aside.
++    // With VI Emotes or Iron Man on, Kerosene runs through VISE (its installer puts it in plugins/), so ours steps aside.
 +    let data_dir = &config.paths.data_dir;
-+    if launch.vi_emotes {
++    let on = emotes::Wanted { emotes: launch.vi_emotes, iron_man: launch.iron_man, kerosene: launch.kerosene_trainer };
++    if on.vise() {
 +        kerosene::apply(false, root, &mut note);
-+        emotes::apply(true, launch.kerosene_trainer, root, data_dir, &mut note);
++        emotes::apply(on, root, data_dir, &mut note);
 +    } else {
-+        emotes::apply(false, false, root, data_dir, &mut note);
++        emotes::apply(on, root, data_dir, &mut note);
 +        kerosene::apply(launch.kerosene_trainer, root, &mut note);
 +    }
 +    session
@@ -5002,11 +5225,24 @@ index 0000000..e871487
 +        assert_eq!(read_state(dir.path()), None);
 +    }
 +}
+diff --git a/launcher/src-tauri/src/amer/vironman.json b/launcher/src-tauri/src/amer/vironman.json
+new file mode 100644
+index 0000000..61cbc73
+--- /dev/null
++++ b/launcher/src-tauri/src/amer/vironman.json
+@@ -0,0 +1,7 @@
++{
++  "repo": "ApolloVulpez/VIronMan",
++  "version": "v0.3.0",
++  "asset": "VIronMan-0.3.0.zip",
++  "sha256": "940b5c434fcf4f54a90545ee98faec18110a08d267232ad672961b719a3cb9b2",
++  "size": 18831823
++}
 diff --git a/launcher/src-tauri/src/config.rs b/launcher/src-tauri/src/config.rs
-index 6980bcc..7ef3f77 100644
+index 6980bcc..0577652 100644
 --- a/launcher/src-tauri/src/config.rs
 +++ b/launcher/src-tauri/src/config.rs
-@@ -64,6 +64,14 @@ mod ds_input {
+@@ -64,6 +64,16 @@ mod ds_input {
  #[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
  #[serde(default, rename_all = "camelCase")]
  pub struct LaunchOptions {
@@ -5018,10 +5254,12 @@ index 6980bcc..7ef3f77 100644
 +    pub true_keys: bool,
 +    /// Amer: install VISE and download VI Emotes (emote wheel) beside the runner on Play.
 +    pub vi_emotes: bool,
++    /// Amer: install VISE and download VIronMan beside the runner on Play.
++    pub iron_man: bool,
      pub console: String,
      pub renderer: String,
      /// Of this computer: off where it causes trouble. What the firmware has off stays off.
-@@ -169,6 +177,10 @@ impl LaunchOptions {
+@@ -169,6 +179,11 @@ impl LaunchOptions {
      pub(crate) fn portable(&self) -> Self {
          let defaults = Self::default();
          Self {
@@ -5029,10 +5267,11 @@ index 6980bcc..7ef3f77 100644
 +            kerosene_trainer: defaults.kerosene_trainer,
 +            true_keys: defaults.true_keys,
 +            vi_emotes: defaults.vi_emotes,
++            iron_man: defaults.iron_man,
              mfg_unlocker: defaults.mfg_unlocker,
              ultimate_edition: defaults.ultimate_edition,
              vice_city_pack: defaults.vice_city_pack,
-@@ -194,6 +206,10 @@ impl LaunchOptions {
+@@ -194,6 +209,11 @@ impl LaunchOptions {
      /// overwrites local paths.
      pub(crate) fn with_local_from(&self, local: &Self) -> Self {
          Self {
@@ -5040,10 +5279,11 @@ index 6980bcc..7ef3f77 100644
 +            kerosene_trainer: local.kerosene_trainer,
 +            true_keys: local.true_keys,
 +            vi_emotes: local.vi_emotes,
++            iron_man: local.iron_man,
              mfg_unlocker: local.mfg_unlocker.clone(),
              ultimate_edition: local.ultimate_edition,
              vice_city_pack: local.vice_city_pack,
-@@ -218,6 +234,10 @@ impl LaunchOptions {
+@@ -218,6 +238,11 @@ impl LaunchOptions {
  impl Default for LaunchOptions {
      fn default() -> Self {
          Self {
@@ -5051,10 +5291,11 @@ index 6980bcc..7ef3f77 100644
 +            kerosene_trainer: false,
 +            true_keys: false,
 +            vi_emotes: false,
++            iron_man: false,
              console: "series-x".into(),
              renderer: RENDERERS[0].into(),
              resizable_bar: true,
-@@ -340,6 +360,9 @@ impl SettingsProfile {
+@@ -340,6 +365,9 @@ impl SettingsProfile {
  #[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
  #[serde(default)]
  pub struct Config {
@@ -5064,7 +5305,7 @@ index 6980bcc..7ef3f77 100644
      #[cfg(target_os = "linux")]
      pub(crate) linux: crate::platform::Options,
      pub paths: Paths,
-@@ -364,6 +387,7 @@ pub struct Config {
+@@ -364,6 +392,7 @@ pub struct Config {
  impl Default for Config {
      fn default() -> Self {
          Self {
@@ -5072,7 +5313,7 @@ index 6980bcc..7ef3f77 100644
              #[cfg(target_os = "linux")]
              linux: Default::default(),
              paths: Paths::default(),
-@@ -934,6 +958,7 @@ fn check_runner_names(path: &Path, resolved: Option<&Path>) -> Result<()> {
+@@ -934,6 +963,7 @@ fn check_runner_names(path: &Path, resolved: Option<&Path>) -> Result<()> {
          "That is the launcher itself. Check the VODKA core in Settings → Launcher → Folders.";
      for candidate in std::iter::once(path).chain(resolved) {
          if let Some(name) = candidate.file_name() {
@@ -5080,7 +5321,7 @@ index 6980bcc..7ef3f77 100644
              ensure!(
                  !name.eq_ignore_ascii_case(GAME_EXE),
                  "Check the VODKA core in Settings → Launcher → Folders."
-@@ -1170,6 +1195,8 @@ mod tests {
+@@ -1170,6 +1200,8 @@ mod tests {
          assert!(check_runner_names(game, Some(alias)).is_err());
          assert!(check_runner_names(alias, Some(launcher)).is_err());
          assert!(check_runner_names(launcher, None).is_err());
@@ -5351,7 +5592,7 @@ index 0000000..cc2c761
 +    }
 +}
 diff --git a/launcher/src-tauri/src/tests_contract.rs b/launcher/src-tauri/src/tests_contract.rs
-index 47b825e..7a81e68 100644
+index 47b825e..4ff86ab 100644
 --- a/launcher/src-tauri/src/tests_contract.rs
 +++ b/launcher/src-tauri/src/tests_contract.rs
 @@ -75,11 +75,13 @@ fn empty_config_has_the_windows_wire_defaults() {
@@ -5364,7 +5605,7 @@ index 47b825e..7a81e68 100644
              "bindings": "", "shaderReplace": "", "modsDir": ""
          },
          "launch": {
-+            "discordRpc": false, "keroseneTrainer": false, "trueKeys": false, "viEmotes": false,
++            "discordRpc": false, "keroseneTrainer": false, "trueKeys": false, "viEmotes": false, "ironMan": false,
              "console": "series-x", "renderer": "normal", "resizableBar": true, "pathTracing": false, "resolution": "default", "skipIntro": true,
              "streamBudget": null, "cardBudget": null, "keptMipsMb": null,
              "ultimateEdition": false, "viceCityPack": false,
@@ -6147,7 +6388,7 @@ index e7eaf09..522047c 100644
  }
 diff --git a/launcher/src/clean-install.ts b/launcher/src/clean-install.ts
 new file mode 100644
-index 0000000..5bf6ce2
+index 0000000..8515284
 --- /dev/null
 +++ b/launcher/src/clean-install.ts
 @@ -0,0 +1,186 @@
@@ -6180,7 +6421,7 @@ index 0000000..5bf6ce2
 +const cleanItems: { key: CleanItem, label: string, note: string, on: boolean }[] = [
 +  { key: 'cache', label: 'Shader and pipeline cache', note: 'Shaders compile again the next time you play.', on: true },
 +  { key: 'settings', label: 'Game and launcher settings', note: 'Back to defaults. Your folders and key bindings stay.', on: true },
-+  { key: 'mods', label: 'Mods installed by Amer', note: 'Kerosene, TrueKeys, VI Emotes, VISE', on: true },
++  { key: 'mods', label: 'Mods installed by Amer', note: 'Kerosene, TrueKeys, VI Emotes, Iron Man, VISE', on: true },
 +  { key: 'logs', label: 'Logs and leftover downloads', note: '', on: true },
 +  { key: 'saves', label: 'Save games', note: 'Deleted only after the backup is verified.', on: false },
 +]
@@ -6338,10 +6579,10 @@ index 0000000..5bf6ce2
 +
 +export { clearShaderCache, renderCleanDialog, renderCleanDone, renderCleanInstall, startCleanInstall }
 diff --git a/launcher/src/controls.ts b/launcher/src/controls.ts
-index 9881f83..7b472a0 100644
+index 9881f83..1eee31b 100644
 --- a/launcher/src/controls.ts
 +++ b/launcher/src/controls.ts
-@@ -81,6 +81,31 @@ export interface LaunchFieldMeta {
+@@ -81,6 +81,37 @@ export interface LaunchFieldMeta {
  const pairChoices = (...values: string[]): [string, string][] => values.map(v => [v, v])
  
  export const launchFields: LaunchFieldMeta[] = [
@@ -6362,6 +6603,12 @@ index 9881f83..7b472a0 100644
 +    key: 'viEmotes',
 +    label: 'VI Emotes (emote wheel)',
 +    description: 'Adds VI Emotes: 157 dances and emotes with music on an emote wheel (hold B, or D-pad left + R3), group emotes and a conga line, on the VISE script extender. The first Play downloads its package (about 600 MB) from its own GitHub release; later Plays start right away. Kerosene then runs through VISE. Turning this off only stops it: the files stay, so nothing is downloaded again.',
++    control: 'toggle',
++  },
++  {
++    key: 'ironMan',
++    label: 'Iron Man (VIronMan)',
++    description: "Adds VIronMan, an Iron Man suit with flight, weapons and a helmet display. Pick the arc reactor in the game's weapon wheel, then press N (or L3 + R3). It is closed source, by ApolloVulpez: the first Play downloads it (19 MB) from its author's GitHub page. It runs on VISE and is not tested with this runner yet. Turning this off only stops it.",
 +    control: 'toggle',
 +  },
 +  {
@@ -6453,7 +6700,7 @@ index 48f5d99..984f9cf 100644
      }).join('')
    }
 diff --git a/launcher/src/pages/settings/sections.ts b/launcher/src/pages/settings/sections.ts
-index 88a4778..c206644 100644
+index 88a4778..e8b8ec3 100644
 --- a/launcher/src/pages/settings/sections.ts
 +++ b/launcher/src/pages/settings/sections.ts
 @@ -34,7 +34,8 @@ export const groups: Partial<Record<SettingsTab, Group[]>> = {
@@ -6462,7 +6709,7 @@ index 88a4778..c206644 100644
    game: [
 -    ['General', ['gameLanguage', 'skipIntro', 'quitGame']],
 +    // Amer: its two add-ons sit with the game's general options.
-+    ['General', ['gameLanguage', 'skipIntro', 'quitGame', 'discordRpc', 'keroseneTrainer', 'trueKeys', 'viEmotes']],
++    ['General', ['gameLanguage', 'skipIntro', 'quitGame', 'discordRpc', 'keroseneTrainer', 'trueKeys', 'viEmotes', 'ironMan']],
      ['Camera', ['first_person', 'first_person_fov']],
      ['Fixes', ['steadierSound', 'weatherFix', 'rainFix', 'rain_fix']],
      ['Owned content', ['ultimateEdition', 'viceCityPack']],
@@ -6500,10 +6747,10 @@ index abeef92..18e98eb 100644
  
  export function isValidHex(value: string): boolean {
 diff --git a/launcher/src/persistence.ts b/launcher/src/persistence.ts
-index 70cb341..cfb4d0c 100644
+index 70cb341..d90c7cf 100644
 --- a/launcher/src/persistence.ts
 +++ b/launcher/src/persistence.ts
-@@ -37,6 +37,10 @@ function forkDefaultProfile(): void {
+@@ -37,6 +37,11 @@ function forkDefaultProfile(): void {
  function saveConfig(flashLabel?: string, edit?: ConfigEdit, retryEdit?: () => Promise<void>): Promise<void> {
    if (state.boot?.platform?.importPath) return Promise.reject(t('Review the previous settings before saving or playing.'))
    const localLaunchKeys = new Set<string>([
@@ -6511,6 +6758,7 @@ index 70cb341..cfb4d0c 100644
 +    'keroseneTrainer',
 +    'trueKeys',
 +    'viEmotes',
++    'ironMan',
      'mfgUnlocker',
      'ultimateEdition',
      'viceCityPack',
@@ -6559,10 +6807,10 @@ index c9916d0..e55f843 100644
        await invoke<void>('open_logs')
        break
 diff --git a/launcher/src/types.ts b/launcher/src/types.ts
-index 66a78e7..18626e9 100644
+index 66a78e7..c84cfbb 100644
 --- a/launcher/src/types.ts
 +++ b/launcher/src/types.ts
-@@ -37,6 +37,10 @@ export interface Paths {
+@@ -37,6 +37,11 @@ export interface Paths {
  }
  
  export interface LaunchOptions {
@@ -6570,10 +6818,11 @@ index 66a78e7..18626e9 100644
 +  keroseneTrainer: boolean
 +  trueKeys: boolean
 +  viEmotes: boolean
++  ironMan: boolean
    console: string
    renderer: 'normal' | 'native'
    resizableBar: boolean
-@@ -180,6 +184,8 @@ export interface Bootstrap {
+@@ -180,6 +185,8 @@ export interface Bootstrap {
  }
  
  export interface UpdateInfo {
@@ -6685,7 +6934,7 @@ index 3f8a7c7..45ad5fc 100644
      <p>${tx('Your settings, saves and shader cache are kept.')}</p>
 diff --git a/launcher/tests/amer.test.mjs b/launcher/tests/amer.test.mjs
 new file mode 100644
-index 0000000..75c1bd6
+index 0000000..0ec43cc
 --- /dev/null
 +++ b/launcher/tests/amer.test.mjs
 @@ -0,0 +1,81 @@
@@ -6731,7 +6980,7 @@ index 0000000..75c1bd6
 +})
 +
 +test('the add-ons have a switch under Settings, Game, General and a text in every language', async () => {
-+  const keys = ['discordRpc', 'keroseneTrainer', 'trueKeys', 'viEmotes']
++  const keys = ['discordRpc', 'keroseneTrainer', 'trueKeys', 'viEmotes', 'ironMan']
 +  const general = groups.game.find(([name]) => name === 'General')[1]
 +  const catalogs = await Promise.all(readdirSync(new URL('../src/locales/', import.meta.url))
 +    .map(async file => [file, (await import('../src/locales/' + file)).default]))

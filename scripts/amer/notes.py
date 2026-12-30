@@ -34,6 +34,9 @@ Maintained by [ZuanCrisp](https://github.com/ZuanCrisp). Not made or supported b
   mouse, [FiveNine/truekeys](https://github.com/FiveNine/truekeys)) with a **Key bindings** editor and **VI Emotes**
   (emote wheel on VISE; its package is downloaded from [VI-Emotes](https://github.com/skicarver522/VI-Emotes) on first
   Play); all off by default.
+- New on Windows, off by default: **Iron Man** ([VIronMan](https://github.com/ApolloVulpez/VIronMan) by ApolloVulpez, closed
+  source). It is not in this download: the launcher fetches it from its author's page on first Play. Not tested with this
+  runner yet.
 
 **Downloads**
 - `Amer-Setup.exe`: per-user Windows installer (no administrator rights), installs to `%LOCALAPPDATA%\\Amer`.

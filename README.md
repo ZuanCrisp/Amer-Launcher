@@ -34,7 +34,7 @@ Amer problems here, not to them.
 
 Amer sends nothing about you. The crash reports that Vodka Continued's own launcher can send are not in Amer's. The game itself can only
 reach your own PC: the program blocks every other connection it tries. The launcher goes online to look for updates here on GitHub, and
-to download what you ask for: runtimes, VI Emotes, updates of your mods. Discord Rich Presence talks to Discord while it is on.
+to download what you ask for: runtimes, VI Emotes, Iron Man, updates of your mods. Discord Rich Presence talks to Discord while it is on.
 
 ## Credits
 
@@ -54,6 +54,7 @@ All the hard work, the program that makes the game run, is theirs: skuza's VODKA
 | Trainer / mod menu | – | **Settings → Game → General → Kerosene trainer (mod menu)**, F4 in game |
 | Native keyboard and mouse (Windows) | VODKA's own keyboard mode | optional **Settings → Game → General → TrueKeys**, with **Key bindings** to remap |
 | Emote wheel (Windows) | – | optional **Settings → Game → General → VI Emotes**, on VISE (downloaded on first Play) |
+| Iron Man suit (Windows) | – | optional **Settings → Game → General → Iron Man (VIronMan)**, on VISE (downloaded on first Play). Not tested with this runner yet |
 | Clean install | – | **System → Health → Clean install**: deletes the ticked caches, settings, mods, logs and saves; saves are copied to Downloads and verified first |
 | Updates and other versions | Vodka Continued's releases | Amer's releases, with the same **Stable** and **Beta** choice under the version number |
 
@@ -81,6 +82,20 @@ and emotes with music, on [VISE](https://github.com/letilav0/VISE) (MIT), which 
 package (music and animation clips that belong to others) is **not** in Amer's releases: the launcher downloads
 the pinned release from VI Emotes' GitHub the first time you play with it on, and checks its SHA-256.
 Details: [vi-emotes/README.md](vi-emotes/README.md).
+
+Iron Man is [VIronMan](https://github.com/ApolloVulpez/VIronMan) by ApolloVulpez, also on VISE. It is **closed source** and not part of
+Amer's releases: with the switch on, the first Play downloads the pinned release from its author's page (19 MB) and checks its SHA-256.
+Pick the arc reactor in the game's weapon wheel, then:
+
+| | Keyboard and mouse | Controller |
+| --- | --- | --- |
+| Suit on / off | **N** | **L3 + R3** |
+| Take off / land | double tap **Space**, or **F8** | double tap jump, or **D-pad down + R3** |
+| Weapon wheel, aim, fire | **Tab**, right and left mouse | **LB**, **LT**, **RT** |
+| Scanner | middle mouse | **D-pad right + R3** |
+
+Amer sets the two D-pad buttons, because VIronMan's own (LB + RB and R3) belong to VISE and VI Emotes too. All of them are in
+`plugins/VIronMan.ini`, beside `vodka.exe`, and a file you changed is kept.
 
 ## Downloads
 
@@ -139,6 +154,7 @@ workflow. It brings everything up to date by itself. A run with nothing new buil
 | [ACDevkit and the Kerosene contributors](https://github.com/ACDevkit/Kerosene) | Kerosene trainer (built on [ViceHook](https://github.com/0x000NULL/vicehook)) |
 | [FiveNine](https://github.com/FiveNine/truekeys) and ClearW0lf | TrueKeys native keyboard and mouse, and its bindings editor |
 | [letilav0](https://github.com/letilav0/VISE) and [skicarver522](https://github.com/skicarver522/VI-Emotes) | VISE script extender, VI Emotes |
+| [ApolloVulpez](https://github.com/ApolloVulpez/VIronMan) | VIronMan (Iron Man) |
 
 ## License
 

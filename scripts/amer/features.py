@@ -20,6 +20,7 @@ SIGNS = {
     "truekeys": ("TrueKeys", r"FiveNine/truekeys/releases|\"truekeys\.exe\""),
     "vise": ("VISE", r"vise-bundle\.json"),  # its whole bundle; Vodka's Quit Game takes one part of it
     "emotes": ("VI Emotes", r"skicarver522/VI-Emotes"),
+    "ironman": ("Iron Man (VIronMan)", r"ApolloVulpez/VIronMan"),
 }
 CODE = {".rs", ".ts", ".js", ".json"}
 SKIP = {"node_modules", "target", "dist", "tests", "locales", ".git"}
