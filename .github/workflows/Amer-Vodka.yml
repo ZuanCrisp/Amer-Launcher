@@ -373,6 +373,10 @@ jobs:
           if ((Get-Item $out).Length -lt 1MB) { throw "Installer is unexpectedly small" }
           Remove-Item dist/uninstall-files.nsh
 
+      - name: Install, use and uninstall it
+        timeout-minutes: 10
+        run: ./amer/scripts/amer/test-setup.ps1 -Setup dist/Amer-Setup.exe -Name Amer -Launcher Amer.exe -Id app.skuza.vodka
+
       - name: Release notes (the VODKA release description)
         run: |
           # No GH_TOKEN here: the description comes from VODKA's own server, which must never see it.
