@@ -54,6 +54,7 @@ function fakeBackend([boot, update]) {
         case 'list_releases': return ['1.0.0', '0.8.2', '0.8.1'].map(v => ({ tag: 'tequila-v' + v, version: v, name: 'Amer [Tequila] v' + v, publishedAt: '2026-12-30T00:00:00Z', prerelease: false, assetUrl: 'x', assetSize: 1, checksumsUrl: 'x', source: 'GitHub', isCurrent: v === boot.appVersion }))
         case 'amer_settings': return addons
         case 'amer_switch': return addons = { ...addons, [args.addon]: args.on }
+        case 'amer_home_status': return window.oneFolder ? { from: 'C:\\Users\\Player\\AppData\\Roaming\\app.tequila.launcher', to: 'C:\\Users\\Player\\AppData\\Local\\Amer Tequila', size: 9400000000 } : null
         case 'amer_clean_sizes': return { cache: 9019431321, settings: 42000, mods: 23000000, logs: 36700160, saves: 1156340, downloads: 'C:\\Users\\Player\\Downloads' }
         case 'amer_clean': return { freed: 9100000000, backup: { path: 'C:\\Users\\Player\\Downloads\\Amer Backup 2026-12-28', files: 12 }, problems: [] }
         case 'list_mods': return { dir: 'C:\\Game\\Amer Tequila\\mods', allOff: false, envOff: false, gameFolder: null, mods: [], library }
@@ -82,11 +83,12 @@ function fakeBackend([boot, update]) {
   const url = `http://127.0.0.1:${server.address().port}/`
   const browser = await chromium.launch()
   const errors = []
-  const open = async (options = {}, language = 'en', update = false) => {
+  const open = async (options = {}, language = 'en', update = false, oneFolder = false) => {
     const page = await browser.newPage({ viewport: { width: 1280, height: 720 }, deviceScaleFactor: Number(scale), ...options })
     page.on('pageerror', e => errors.push(e.message))
     page.on('console', m => { if (/Content Security Policy/.test(m.text())) errors.push(m.text().slice(0, 200)) })
     await page.addInitScript(language => { try { localStorage.setItem('tequila.setupSeen', '1'); localStorage.setItem('tequila.language', language) } catch {} }, language)
+    await page.addInitScript(on => { window.oneFolder = on }, oneFolder)
     await page.addInitScript(fakeBackend, [boot, update])
     await page.goto(url)
     return page
@@ -139,6 +141,14 @@ function fakeBackend([boot, update]) {
   const last = name => calls.filter(([cmd]) => cmd === name).at(-1)?.[1]
   if (last('amer_switch')?.addon !== 'viEmotes' || last('amer_switch').on !== true) errors.push('the add-on switch does nothing')
   if (last('amer_clean')?.items.saves !== false || !last('amer_clean').items.cache || !calls.some(([c]) => c === 'amer_restart')) errors.push('Clean install sends something else')
+  await page.close()
+  // The question of an installation from before.
+  page = await open({}, 'en', false, true)
+  await page.locator('.amer-dialog [value="move"]').waitFor({ timeout: 9000 })
+  await page.screenshot({ path: path.join(out, 'home.png') })
+  await page.locator('.amer-dialog [value="move"]').click()
+  await page.waitForTimeout(300)
+  if (!await page.evaluate(() => window.calls.some(([c]) => c === 'amer_home_move'))) errors.push('Move now moves nothing')
   await page.close()
   // The header in every width and in long languages.
   for (const language of ['en', 'de', 'fr', 'ru', 'ja']) for (const width of [1920, 1280, 1024]) {

@@ -20,7 +20,7 @@ use crate::{
 };
 
 /// What `tequila.exe` creates in the cache folder (`Config::cache_subdir` in its source).
-const CACHE: [&str; 4] = ["shaders", "pipelines", "images", "dstorage"];
+const CACHE: [&str; 5] = ["shaders", "pipelines", "images", "dstorage", "native"];
 
 #[derive(Debug, Default, Clone, Copy, PartialEq, Deserialize)]
 #[serde(deny_unknown_fields, default)]
@@ -88,7 +88,7 @@ impl Places<'_> {
 }
 
 /// Bytes at `path`, without following links.
-fn size(path: &Path) -> u64 {
+pub(crate) fn size(path: &Path) -> u64 {
     let Ok(meta) = fs::symlink_metadata(path) else { return 0 };
     if linked(&meta) {
         return 0;
@@ -103,7 +103,7 @@ fn total(paths: &[PathBuf]) -> u64 {
     paths.iter().map(|p| size(p)).sum()
 }
 
-fn delete(path: &Path) -> Result<()> {
+pub(crate) fn delete(path: &Path) -> Result<()> {
     let meta = match fs::symlink_metadata(path) {
         Ok(meta) => meta,
         Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(()),
@@ -140,6 +140,18 @@ fn remove_mods(places: &Places, outcome: &mut Outcome) {
         let why = notes.iter().rev().find(|n| n.starts_with("TrueKeys")).cloned();
         outcome.problems.push(why.unwrap_or_else(|| "TrueKeys could not be removed.".to_owned()));
     }
+}
+
+/// For the uninstaller: every add-on goes, TrueKeys out of the game's folder too.
+pub(crate) fn take_add_ons_out(root: &Path, config: &Config) {
+    remove_mods(&Places { base: root, root: Some(root), config }, &mut Outcome::default());
+}
+
+/// What the launcher and the game made in the data and cache folders of these settings.
+pub(crate) fn made_in(config: &Config) -> Vec<PathBuf> {
+    let places = Places { base: Path::new(""), root: None, config };
+    let data = places.data().into_iter().flat_map(|dir| [dir.join(TITLE), dir.join(STATE_DIR)]);
+    data.chain(places.cache()).collect()
 }
 
 /// Defaults, but the folders and the look of the launcher stay, so saves in a folder the player chose are still found.

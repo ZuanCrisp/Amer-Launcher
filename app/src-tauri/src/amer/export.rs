@@ -21,7 +21,7 @@ pub(crate) struct Exported {
 type Contents = BTreeMap<PathBuf, (u64, String)>;
 
 /// Every file below `root` with its size and SHA-256. A link is an error: what it leads to is not a save.
-fn contents(root: &Path) -> Result<Contents> {
+pub(crate) fn contents(root: &Path) -> Result<Contents> {
     let mut found = Contents::new();
     let mut pending = vec![root.to_owned()];
     while let Some(dir) = pending.pop() {

@@ -17,6 +17,7 @@ use crate::{Launcher, Reply, config::Config, mods::library::amer as library, nat
 pub(crate) mod clean;
 mod emotes;
 mod export;
+pub(crate) mod home;
 mod old;
 mod services;
 mod truekeys;

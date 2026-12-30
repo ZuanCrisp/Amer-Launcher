@@ -142,6 +142,14 @@
   font-size: 12.5px;
   font-style: normal;
 }
+.amer-dialog .amer-paths {
+  color: var(--fg-muted);
+  font-size: 12.5px;
+  overflow-wrap: anywhere;
+}
+#amer-home[hidden] {
+  display: none;
+}
 .amer-dialog .amer-warn {
   color: var(--warn-ink, var(--warn));
 }

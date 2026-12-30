@@ -62,7 +62,8 @@ and its first start can take half an hour or more.
 ## Good to know
 
 - The panels inside the game (F1, F9 and F10) are Tequila's own and say so.
-- Settings, saves and the shader cache are in Tequila's own folder (`%APPDATA%\app.tequila.launcher`), so both launchers use the same.
+- **One folder.** Settings, saves, shaders, logs and mods stand beside `Amer-Tequila.exe`. Data that is still in `%APPDATA%\app.tequila.launcher` is found, and moved there when you say so.
+- **Uninstalling** removes all of it, with a copy of your saves in Downloads if you want one. Your game folder is not touched.
 
 ## Privacy
 

@@ -123,12 +123,64 @@ async function turn(key: Addon, on: boolean): Promise<void> {
   if (key !== 'trueKeys') host.modsChanged()
 }
 
+/* ---- one folder ---- */
+
+interface Home { from: string; to: string; size: number }
+let home: Home | null = null
+const ASKED = 'amer.homeAsked'
+
+/** Once at the start, behind Tequila's own questions. A new installation has everything in one folder already. */
+async function offerHome(): Promise<void> {
+  home = await invoke<Home | null>('amer_home_status').catch(() => null)
+  document.getElementById('amer-home')?.toggleAttribute('hidden', !home)
+  if (!home || localStorage.getItem(ASKED) === '1') return
+  for (let open = document.querySelector<HTMLDialogElement>('dialog[open]'); open; open = document.querySelector<HTMLDialogElement>('dialog[open]')) {
+    const dialog = open
+    await new Promise(done => dialog.addEventListener('close', done, { once: true }))
+  }
+  if (host.busy()) return
+  localStorage.setItem(ASKED, '1')
+  await moveHome()
+}
+
+async function moveHome(): Promise<void> {
+  if (!home) return
+  const { esc, formatBytes } = host
+  const answer = await ask(`<h2>Everything of Amer in one folder</h2>
+    <p>${esc(t('Your settings, saves, shaders and logs ({0}) are in a hidden Windows folder. Amer can move them next to the launcher: one tidy folder, and uninstalling leaves nothing behind.', formatBytes(home.size)))}</p>
+    <p class="amer-paths" data-no-i18n>${esc(home.from)}<br>→ ${esc(home.to)}</p>
+    <p>Saves are copied and compared before the old ones are deleted. Then Amer restarts.</p>
+    <div class="amer-dialog-foot"><button class="btn" value="">Later</button><button class="btn primary" value="move">Move now</button></div>`)
+  if (answer !== 'move') return
+  if (host.busy()) return host.notice(t('Wait for the current task to finish first.'), true)
+  const wait = document.createElement('dialog')
+  wait.className = 'amer-dialog'
+  wait.innerHTML = '<h2>Everything of Amer in one folder</h2><p role="status">Moving… Please keep Amer open.</p>'
+  wait.addEventListener('cancel', event => event.preventDefault())
+  document.body.append(wait)
+  translateDom(wait)
+  wait.showModal()
+  try {
+    await invoke('amer_home_move')
+    await invoke('amer_restart')
+  } catch (error) {
+    wait.close()
+    wait.remove()
+    host.notice(error, true)
+  }
+}
+
 /* ---- Clean install ---- */
 
 export function amerClean(): string {
   return `<div class="adv-section" id="amer-clean">
         <h3 class="adv-section-title">Clean install</h3>
-        <div class="flat-rows"><div class="setting-row">
+        <div class="flat-rows"><div class="setting-row" id="amer-home"${home ? '' : ' hidden'}>
+          <div class="setting-info">
+            <p class="setting-desc">Settings, saves, shaders and logs are in another folder. Amer can keep everything in its own.</p>
+          </div>
+          <div class="setting-control-cell"><button type="button" class="btn sm" data-amer="home">Move into one folder</button></div>
+        </div><div class="setting-row">
           <div class="setting-info">
             <p class="setting-desc">Delete caches, settings and mods to start fresh. Your saves are backed up to Downloads first.</p>
           </div>
@@ -209,8 +261,10 @@ export function startAmer(from: Host): void {
   document.addEventListener('click', event => {
     const what = (event.target as Element).closest<HTMLElement>('[data-amer]')?.dataset.amer
     if (what === 'clean') void clean().catch(say)
+    if (what === 'home') void moveHome().catch(say)
     if (what === 'keys') void invoke('amer_truekeys_editor', { config: host.config() }).catch(say)
   })
+  window.setTimeout(() => void offerHome().catch(say), 5000)
   // The Mod Manager has switches for the same mods, and the game or its folder can be another one now.
   document.addEventListener('click', event => {
     if ((event.target as Element).closest('[data-tab="Mods"], [data-action="mods-refresh"], [data-work], [data-vtoggle], [data-vise]')) window.setTimeout(() => void read(), 600)

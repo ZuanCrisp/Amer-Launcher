@@ -23,6 +23,28 @@ fn end(_: &Path) -> usize {
     0 // The helper is a script there: its session ends it.
 }
 
+#[cfg(windows)]
+fn end(dir: &Path) -> usize {
+    each(dir, |_| true)
+}
+
+/// For the uninstaller: ends the add-ons' programs in Amer's folder, and says whether the launcher or the game runs from there.
+pub(crate) fn running(root: &Path) -> bool {
+    end(&root.join("trainer"));
+    #[cfg(windows)]
+    {
+        let found = std::cell::Cell::new(false);
+        each(root, |name| {
+            // (The uninstaller itself runs from a copy in the temporary folder.)
+            found.set(found.get() || !name.to_lowercase().ends_with("\\uninstall.exe"));
+            false
+        });
+        found.get()
+    }
+    #[cfg(not(windows))]
+    false
+}
+
 /// Whether `program` is in `dir`, the way Windows compares names.
 #[cfg_attr(not(windows), allow(dead_code))]
 fn inside(program: &str, dir: &str) -> bool {
@@ -30,8 +52,9 @@ fn inside(program: &str, dir: &str) -> bool {
     plain(program).starts_with(&(plain(dir).trim_end_matches('\\').to_owned() + "\\"))
 }
 
+/// Ends the programs from `dir` that `which` picks by their path. Returns how many.
 #[cfg(windows)]
-fn end(dir: &Path) -> usize {
+fn each(dir: &Path, which: impl Fn(&str) -> bool) -> usize {
     use windows::Win32::Foundation::{CloseHandle, HANDLE};
     use windows::Win32::System::Diagnostics::ToolHelp::{
         CreateToolhelp32Snapshot, PROCESSENTRY32W, Process32FirstW, Process32NextW, TH32CS_SNAPPROCESS,
@@ -65,6 +88,7 @@ fn end(dir: &Path) -> usize {
                 let mut len = name.len() as u32;
                 if QueryFullProcessImageNameW(process.0, PROCESS_NAME_WIN32, PWSTR(name.as_mut_ptr()), &mut len).is_ok()
                     && inside(&String::from_utf16_lossy(&name[..len as usize]), &dir)
+                    && which(&String::from_utf16_lossy(&name[..len as usize]))
                     && TerminateProcess(process.0, 0).is_ok()
                 {
                     ended += 1;

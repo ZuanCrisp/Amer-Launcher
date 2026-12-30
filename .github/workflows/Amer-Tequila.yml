@@ -276,6 +276,11 @@ jobs:
           if ((Get-Item "$dist\Amer-Tequila-Setup.exe").Length -lt 40MB) { throw "The installer is unexpectedly small" }
           Remove-Item "$dist\uninstall-files.nsh"
 
+      - name: Install, use and uninstall it
+        shell: pwsh
+        timeout-minutes: 10
+        run: ./amer/scripts/tequila/test-setup.ps1 -Setup dist/Amer-Tequila-Setup.exe -Name 'Amer Tequila' -Launcher Amer-Tequila.exe -Id app.tequila.launcher
+
       - uses: actions/upload-artifact@v4
         with:
           name: tequila-${{ matrix.tag }}

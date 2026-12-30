@@ -85,9 +85,18 @@ def rust(launcher):
     shutil.copytree(APP / RUST / "amer", code / "amer", dirs_exist_ok=True)
     main = code / "main.rs"
     rule(main, r"\nmod audio;", "\nmod amer;\nmod audio;", count=1)
-    commands = ["amer_settings", "amer_switch", "amer_truekeys_editor", "clean::amer_clean_sizes", "clean::amer_clean", "clean::amer_restart"]
+    commands = ["amer_settings", "amer_switch", "amer_truekeys_editor", "clean::amer_clean_sizes", "clean::amer_clean", "clean::amer_restart",
+                "home::amer_home_status", "home::amer_home_move"]
     rule(main, r"\n( +)bootstrap,\n", lambda m: m[0] + "".join(f"{m[1]}amer::{c},\n" for c in commands), count=1)
     rule(main, r'(\n +)\("bmc", ', lambda m: f'{m[1]}("amer", "https://github.com/{REPO}"),{m[1]}("tequila", "https://github.com/recompdev/tequila"),{m[0]}', count=1)
+    # Everything stands in the launcher's own folder (amer/home.rs), and the uninstaller asks the launcher to clean up.
+    rule(main, r"\n( +)app\.path\(\)\.app_config_dir\(\)\?\n", lambda m: f"\n{m[1]}amer::home::usual(&std::env::current_exe()?, app.path().app_config_dir()?)\n", count=1)
+    rule(main, r"\n( +)let webview_data = base\.join\(\"webview\"\);", lambda m: f"\n{m[1]}amer::home::finish(&base);{m[0]}", count=1)
+    rule(main, r"\n    let play = wants_play\(std::env::args_os\(\)\);", lambda m: """
+    if std::env::args_os().nth(1).as_deref() == Some(amer::home::UNINSTALL.as_ref()) {
+        let args: Vec<_> = std::env::args_os().skip(2).collect();
+        std::process::exit(amer::home::uninstall_main(&args));
+    }""" + m[0], count=1)
     rule(main, r'\.title\("TEQUILA"\)', '.title("Amer Tequila")', needed=False)
     config = code / "config.rs"
     rule(config, r'(\n +)n\.eq_ignore_ascii_case\("tequila-launcher\.exe"\)', lambda m: f'{m[0]}{m[1]}    || n.eq_ignore_ascii_case("{LAUNCHER}")', count=1)
