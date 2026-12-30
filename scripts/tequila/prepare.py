@@ -63,6 +63,7 @@ def updater(launcher):
     rule(file, r"\btequila-win64\.zip\b", ZIP)
     rule(file, r"\btequila-launcher\.exe\b", LAUNCHER)
     rule(file, r"TEQUILA-Launcher/", "Amer-Tequila/")
+    rule(file, r"github\.com(:8443)?/recompdev/tequila\b", lambda m: f"github.com{m[1] or ''}/{REPO}", needed=False)
     rule(file, r'"README\.md"(?=\s*\|)', '"README.md" | "README-Tequila.md"', count=1)
     # The add-ons' official releases, beside the launcher.
     rule(file, r'(\("scripts" \| "licenses" \| "docs")(, Some\(_\)\) => Some\(clean\))', lambda m: f'{m[1]} | "trainer"{m[2]}', count=1)
