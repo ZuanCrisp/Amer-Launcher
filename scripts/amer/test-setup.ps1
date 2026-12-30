@@ -1,7 +1,7 @@
 # Installs the finished Setup, uses it, and uninstalls it, as a player does. Nothing of Amer may stay on the PC but the copy of the saves.
 #
 #   test-setup.ps1 -Setup dist\Amer-Setup.exe -Name Amer -Launcher Amer.exe -Id app.skuza.vodka
-param([string]$Setup, [string]$Name, [string]$Launcher, [string]$Id)
+param([string]$Setup, [string]$Name, [string]$Launcher, [string]$Id, [string]$Original, [string]$OriginalExe)
 $ErrorActionPreference = 'Stop'
 $title = '7952987A'
 $key = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\$Name"
@@ -56,3 +56,19 @@ Put "$old\data\$title\saves\user\SARC0001\0" 'my save'
 Put "$old\cache\shaders\a.bin" 'x'
 Put "$($locals[0])\instance\x" 'x'
 Uninstall 'data in Roaming'
+
+# With the original launcher installed, the folder in Roaming is also its own.
+if ($Original) {
+  $theirs = Join-Path $env:RUNNER_TEMP 'the original'
+  Put "$theirs\$OriginalExe" 'x'
+  New-Item "HKCU:\Software\$Original" -Force | New-ItemProperty -Name InstallDir -Value $theirs | Out-Null
+  Install
+  Put "$old\launcher-config.json" '{}'
+  Put "$old\data\$title\saves\user\SARC0001\0" 'my save'
+  Start-Process "$dir\Uninstall.exe" -ArgumentList '/S' -Wait
+  foreach ($i in 1..90) { if (-not (Test-Path $key)) { break }; Start-Sleep 1 }
+  Start-Sleep 2
+  if ((Test-Path $dir) -or (Test-Path $key)) { Fail 'beside the original: not uninstalled' }
+  if (-not (Test-Path "$old\data\$title\saves\user\SARC0001\0") -or -not (Test-Path "$old\launcher-config.json")) { Fail 'beside the original: its data is gone' }
+  Write-Host 'ok  beside the original launcher'
+}
