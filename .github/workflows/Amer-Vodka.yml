@@ -375,7 +375,7 @@ jobs:
 
       - name: Install, use and uninstall it
         timeout-minutes: 10
-        run: ./amer/scripts/amer/test-setup.ps1 -Setup dist/Amer-Setup.exe -Name Amer -Launcher Amer.exe -Id app.skuza.vodka
+        run: ./amer/scripts/amer/test-setup.ps1 -Setup dist/Amer-Setup.exe -Name Amer -Launcher Amer.exe -Id app.skuza.vodka -Original 'Vodka Continued' -OriginalExe vodka-continued-launcher.exe
 
       - name: Release notes (the VODKA release description)
         run: |

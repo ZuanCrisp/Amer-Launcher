@@ -163,6 +163,9 @@ saves are copied and compared, the rest is renamed, an error puts everything bac
 beside the launcher belongs in `FOLDERS` or `FILES` there. `test-setup.ps1` installs, uses and uninstalls the finished Setup in every run, and stops it when anything stays.
 Not removed: the game's folder, and driver caches that other games share.
 
+That folder in `%APPDATA%` is Vodka Continued's own too. When its launcher is installed (or, once Amer has its own folder, when somebody else uses that one), nothing is moved from there and
+uninstalling leaves it alone.
+
 ### The add-on switches
 
 - Off stops an add-on, it does not delete it. **VI Emotes**: `park()` in `amer/emotes.rs` renames the three files that start VISE to
