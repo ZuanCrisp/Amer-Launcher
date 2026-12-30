@@ -5665,10 +5665,10 @@ index cb497bf..76bc491 100644
          UpdateChannel::for_version(CURRENT_VERSION),
 diff --git a/launcher/src-tauri/src/updater/amer.rs b/launcher/src-tauri/src/updater/amer.rs
 new file mode 100644
-index 0000000..e619dd4
+index 0000000..9537750
 --- /dev/null
 +++ b/launcher/src-tauri/src/updater/amer.rs
-@@ -0,0 +1,604 @@
+@@ -0,0 +1,619 @@
 +//! Amer's releases: ZuanCrisp/Amer-Launcher on GitHub, and no other host.
 +//!
 +//! VODKA's updater asks VODKA's own server. That part of it changes often, so this file has a complete
@@ -5684,6 +5684,10 @@ index 0000000..e619dd4
 +/// launcher changes. Each build carries its number (Unix time); a local build has none.
 +const CURRENT_BUILD: Option<&str> = option_env!("AMER_BUILD");
 +const BUILD_MARK: &str = "<!-- amer-build:";
++/// Says in the launcher's bytes which release it is: an installed launcher refuses an update without it
++/// ([`verify_release`]). Vodka Continued has the same text in `history.rs`, but the part that keeps it in the program is
++/// not used here, so the compiler left it out up to the first v1.1.4.
++static RELEASE_MARK: &str = concat!("VODKA-CONTINUED-RELEASE:", env!("CARGO_PKG_VERSION"), ";");
 +/// The first Amer on Vodka Continued. Older ones hold programs that its installer does not take.
 +const FIRST: &str = "1.1.2";
 +
@@ -5734,6 +5738,7 @@ index 0000000..e619dd4
 +}
 +
 +pub(super) fn http_client(timeout: Duration) -> Result<Client> {
++    std::hint::black_box(RELEASE_MARK);
 +    Client::builder()
 +        .https_only(true)
 +        .referer(false)
@@ -6263,6 +6268,16 @@ index 0000000..e619dd4
 +        ] {
 +            assert!(allowed_release_entry(path).is_none(), "{path}");
 +        }
++    }
++
++    /// As an installed launcher does it before it replaces anything. In every run of the workflow, on the finished ZIP.
++    #[test]
++    #[ignore = "needs AMER_ZIP, a built amer-win64.zip of this version"]
++    fn the_built_package_passes_every_check_of_an_update() {
++        let zip = std::env::var_os("AMER_ZIP").expect("AMER_ZIP");
++        shader_inventory(File::open(&zip).unwrap()).unwrap();
++        let package = install::unpack(File::open(&zip).unwrap(), Some(CURRENT_VERSION)).unwrap();
++        verify_release(CURRENT_VERSION, package.launcher().expect("no launcher in the package")).unwrap();
 +    }
 +
 +    #[test]

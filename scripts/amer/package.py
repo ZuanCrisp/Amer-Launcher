@@ -186,6 +186,7 @@ def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--stage", type=Path, required=True, help="extracted official vodka-continued-win64.zip, after prepare.py")
     ap.add_argument("--launcher", type=Path, required=True)
+    ap.add_argument("--tag", required=True, help="the release, such as v1.1.4")
     ap.add_argument("--rpc-zip", type=Path, required=True, help="official gta6-discord-rpc-windows-x64.zip")
     ap.add_argument("--kerosene-zip", type=Path, required=True, help="official Kerosene-<version>-larp.zip")
     ap.add_argument("--truekeys-zip", type=Path, required=True, help="official truekeys-<version>-windows.zip")
@@ -204,6 +205,9 @@ def main() -> int:
     # Vodka Continued's own builds can send crash reports to its developers. Amer's must not know the address.
     if b"workers.dev" in a.launcher.read_bytes():
         sys.exit("this launcher can send crash reports: build it without VODKA_REPORT_URL")
+    # An installed launcher takes no update without this: "The download is not Amer v1.1.4".
+    if f"VODKA-CONTINUED-RELEASE:{a.tag.removeprefix('v')};".encode() not in a.launcher.read_bytes():
+        sys.exit(f"this launcher does not say that it is {a.tag}, so no launcher would update to it (RELEASE_MARK in updater/amer.rs)")
     shutil.copy2(a.launcher, stage / LAUNCHER)
 
     if (stage / "README.md").exists():

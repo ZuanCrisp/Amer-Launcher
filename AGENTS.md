@@ -168,6 +168,8 @@ bash scripts/amer/dev.sh save <tag> /tmp/<tag>
 
 - `skuza/vodka` was gone on 2026-12-25. Builds use a copy on the same server (`VODKA_REPO` in the workflow and the scripts' defaults);
   `ORIGINAL` in `prepare.py` refuses a v0.9.2 that is not skuza's.
+- `RELEASE_MARK` in `updater/amer.rs` has to stay in the finished `Amer.exe`: installed launchers refuse an update without it. v1.1.3, v1.1.4 Beta 1 to 3 and the
+  first build of v1.1.4 lack it, so nobody could update to them from the launcher.
 - Launchers up to v1.1.4 on Stable offer what GitHub calls "Latest" when that is a Vodka release, so an old one there hides a newer one. The workflow
   moves it along while it is on this edition, and never takes it from another one. Later launchers read the list of releases instead.
 - **Stable** and **Beta** are Vodka Continued's own since 1.1.4; Amer's **Pre-releases** tick is gone. Who had it ticked starts on Beta (`offered_prereleases`). `updater/amer.rs`

@@ -314,6 +314,7 @@ jobs:
         run: |
           python -I amer/scripts/amer/package.py `
             --stage stage `
+            --tag $env:TAG `
             --launcher upstream/launcher/src-tauri/target/release/larp-launcher.exe `
             --rpc-zip "dl/gta6-discord-rpc-windows-x64.zip" `
             --kerosene-zip "dl/kerosene-larp.zip" `
@@ -323,6 +324,15 @@ jobs:
             --readme amer/README.md `
             --out dist
           if ($LASTEXITCODE) { throw "packaging failed" }
+
+      # The checks of an installed launcher before it updates, on the finished package.
+      - name: Try the package as an update
+        working-directory: upstream/launcher/src-tauri
+        env:
+          AMER_ZIP: ${{ github.workspace }}/dist/amer-win64.zip
+        run: |
+          cargo test --release --locked the_built_package -- --ignored
+          if ($LASTEXITCODE) { throw "no launcher could update to this package" }
 
       - name: Try VISE's installer the way the launcher runs it
         timeout-minutes: 10
