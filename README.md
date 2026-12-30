@@ -1,78 +1,86 @@
-<p align="center"><img src="docs/logo.png" width="420" alt="Amer Tequila"></p>
+<p align="center"><img src="docs/logo.png" width="112" alt="Amer Larp"></p>
 
 <p align="center">
   <a href="https://github.com/ZuanCrisp/Amer-Launcher/tree/main">Amer Launcher</a>:
   <a href="https://github.com/ZuanCrisp/Amer-Launcher/tree/vodka">🔴 Vodka</a> ·
-  <a href="https://github.com/ZuanCrisp/Amer-Launcher/tree/lmb">🟣 Larp</a> ·
-  <b>🔵 Tequila</b>
+  <b>🟣 Larp</b> ·
+  <a href="https://github.com/ZuanCrisp/Amer-Launcher/tree/tequila">🔵 Tequila</a>
 </p>
 
-# Amer [Tequila]
+# Amer [Larp]
 
 **Maintainer: [ZuanCrisp](https://github.com/ZuanCrisp)**
 
-Amer's launcher, in blue, for **[Tequila](https://github.com/recompdev/tequila)** by recompdev and its contributors. The game runs
-exactly as with Tequila: `tequila.exe`, its native version and its shaders are the official files, unchanged and checked by SHA-256.
+Amer's launcher for **[larp-more-better](https://github.com/larp-more-better/larp-more-better)**. The game runs exactly as with
+larp-more-better: everything that makes and runs it is its official files, unchanged and checked by SHA-256.
+Amer brings the launcher around it.
 
-![Play](docs/home.png)
+![Home](docs/home.png)
 
 **This repository and its releases contain no game files, saves or caches.** Bring your own copy of the game. Amer is an
-independent fan build, not made or supported by Tequila or the game's makers. Problems with Amer belong
+independent fan build, not made or supported by larp-more-better or the game's makers. Problems with Amer belong
 [here](https://github.com/ZuanCrisp/Amer-Launcher/issues), not with them.
 
 ## Download
 
-From [Releases](https://github.com/ZuanCrisp/Amer-Launcher/releases), the ones called **Amer [Tequila]**:
+From [Releases](https://github.com/ZuanCrisp/Amer-Launcher/releases), the ones called **Amer [Larp]**:
 
 | File | |
 | --- | --- |
-| `Amer-Tequila-Setup.exe` | Installs for your Windows user, without administrator rights |
-| `Amer-Tequila-win64.zip` | Unpack into a folder of its own and start `Amer-Tequila.exe` |
+| `Amer-LARP-Setup.exe` | Installs for your Windows user, without administrator rights |
+| `Amer-LARP-win64.zip` | Unpack anywhere and start `Amer-LARP.exe` |
 
-Windows 10 or 11, 64-bit. Tequila is made for NVIDIA RTX cards. The files are not signed, so Windows may say "Unknown publisher". Do
-not unpack it into the game's folder or over another Amer.
+Windows 10 or 11, 64-bit. The files are not signed, so Windows may say "Unknown publisher". Use a folder of its own: do not
+unpack it over another Amer or over larp-more-better.
 
 ## The first start
 
-1. **PC Setup** opens. Choose the game's folder; `tequila.exe` is found by itself.
-2. Install what is missing under **Runtimes**.
-3. Press **Prepare Shaders**, or **Play**.
+From v0.9 on, larp-more-better makes the game's files on your own PC, from the title files you own. Open **Native Setup**, choose the
+folder with those files and press **Prepare to play**. It needs about 65 GB free on the drive where Amer LARP is, takes a while, and can be
+paused. You do it once. After an update from Amer LARP v0.8.1 you can keep playing that version's game until the setup is done.
 
-Already played? **PC Setup** brings your saves and settings over: **Import from VK** reads Amer [Vodka], and
-**Saves** takes any other folder. They are copied, and yours are backed up first.
+## What it does
 
-**Experimental: Native PC renderer** on the Play page makes a Windows program from your own copy of the game. It needs about 10 GB free,
-and its first start can take half an hour or more.
+| Page | |
+| --- | --- |
+| **Home** | Play, Native Setup, quality presets, your trophies, and a check of your PC with one-click fixes |
+| **Graphics, Display & HDR, Overlay & HUD, Experimental, Pre-Launch** | Every setting of larp-more-better, with search |
+| **Controls** | The settings, and **Button layout**: what each controller button does, with keys you can change |
+| **Mods** | Amer's add-ons, VISE, and your own mods. Drop files anywhere in the window |
+| **Tools** | Saves, shader cache, snapshots, Steam and desktop shortcuts, bug reports, themes, Clean install |
 
-## What Amer adds
+**One folder.** Settings, saves, shaders, logs and mods all stand beside `Amer-LARP.exe`. Uninstalling removes all of it, with a copy of your saves in Downloads if you want one.
+Your title files are not touched.
 
-- The look, the name and the opening. **Settings → Game & Paths** has Tequila's other colour themes too.
-- **Mods → Amer add-ons.** All off until you turn them on, and turning one off keeps its files. They are the official, unmodified releases:
+- **Saves.** Saves of Amer [Vodka], larp and larp-more-better are found by themselves. For anything else, **Pick folder**: any
+  folder around the saves will do. Your own saves are backed up before every import and restore, and Undo brings them back.
+- **Check for updates** is at the bottom left of the window. An update keeps your saves, settings and mods.
+- **Clean install** deletes what you tick, after copying your saves to Downloads and checking the copy.
+- **Themes.** Violet by default, nine more, and your own colours in Palette Studio.
 
-  | | |
-  | --- | --- |
-  | [Kerosene](https://github.com/ACDevkit/Kerosene) | Story-mode mod menu: F4, or RB + D-pad left |
-  | [VI Emotes](https://github.com/skicarver522/VI-Emotes) | 157 dances and emotes: hold B, or D-pad left + R3. Downloaded from its own release when you turn it on, about 600 MB. Runs on [VISE](https://github.com/letilav0/VISE), which Tequila has built in |
-  | [TrueKeys](https://github.com/FiveNine/truekeys) | The game's own keyboard and mouse controls, with key icons |
+## Add-ons
 
-  They are made for Tequila's relatives, and their authors have not played them with Tequila yet. If the game does not start, turn them off.
-- **Settings → Game & Paths → Clean install** deletes what you tick, after copying your saves to Downloads and checking the copy.
-- **Updates** come from this page. Click the version at the top right. Previews are offered only with **Settings → Game & Paths → Pre-releases** on. **Settings → Advanced → Switch Version** goes back to an earlier one. An update keeps your saves, settings and mods.
+All off until you turn them on. They are the official, unmodified releases.
+
+| | |
+| --- | --- |
+| [Discord Rich Presence](https://github.com/michaelpopi1/GTA-VI-Rich-Presence) | Your region, vehicle and radio station on Discord |
+| [Kerosene](https://github.com/ACDevkit/Kerosene) | Story-mode mod menu: F4, or RB + D-pad left |
+| [TrueKeys](https://github.com/FiveNine/truekeys) | The game's own keyboard and mouse controls, with key icons |
+| [VI Emotes](https://github.com/skicarver522/VI-Emotes) | 157 dances and emotes, downloaded from its own release when you turn it on |
+| [VISE](https://github.com/letilav0/VISE) | Script and plugin loader, installed by larp-more-better's own code |
 
 ## Good to know
 
-- The panels inside the game (F1, F9 and F10) are Tequila's own and say so.
-- **One folder.** Settings, saves, shaders, logs and mods stand beside `Amer-Tequila.exe`. Data that is still in `%APPDATA%\app.tequila.launcher` is found, and moved there when you say so.
-- **Uninstalling** removes all of it, with a copy of your saves in Downloads if you want one. Your game folder is not touched.
-
-## Privacy
-
-Amer sends nothing about you. The launcher goes online for updates here on GitHub, and for what you ask it to download: runtimes, mods,
-VI Emotes. Its report of a problem is a file on your own PC. Discord Rich Presence is off until you turn it on. The game's own network
-calls are answered on your PC, as in Tequila.
+- The menus inside the game (F9 and F10) are larp-more-better's own and say so.
+- `larp.exe` has no setting to swap controller buttons. Use Steam Input for that. Keyboard keys can be changed in **Button layout**.
+- The launcher is in English.
 
 ## Thanks and licence
 
-The hard work is that of [Tequila](https://github.com/recompdev/tequila)'s makers and of the projects it stands on, which
-`ATTRIBUTION.md` in the package lists. If you like it, [support them](https://buymeacoffee.com/recompdev). All of it, and Amer, is under
-the [GPL-3.0](LICENSE). The add-ons keep their own licences, which are in the package.
+The runner and the launcher's engine are the work of the
+[larp-more-better](https://git.gtahub.st/larp-more-better/larp-more-better) contributors. The look comes from Amer's earlier launcher,
+which grew out of VODKA by skuza. All of it, and Amer, is under the
+[GPL-3.0](LICENSE). The add-ons keep their own licences, which are in the package.
+
+To build it or change it, start with [AGENTS.md](AGENTS.md).
