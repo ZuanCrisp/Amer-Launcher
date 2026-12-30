@@ -23,7 +23,7 @@ supported by the runners' projects or the game's makers.
 <p align="center"><img src="docs/vodka.webp" width="860" alt="Amer Vodka, the Play page"></p>
 
 Built on [Vodka Continued](https://git.gtahub.st/ClemEsBot1/vodka-continued) by ClemEsBot1, which goes on from VODKA by skuza. The first
-Amer, for Windows and Linux. Its betas are there too, for those who tick **Pre-releases**.
+Amer, for Windows and Linux. Its betas are there too, for those who choose **Beta** under the version number.
 
 [More about it](https://github.com/ZuanCrisp/Amer-Launcher/tree/vodka) · releases called **Amer [Vodka]**
 
@@ -67,6 +67,7 @@ All off until you turn them on, and all official, unmodified releases. VI Emotes
 | --- | :-: | :-: | :-: | --- |
 | [Kerosene](https://github.com/ACDevkit/Kerosene) | ✓ | ✓ | ✓ | Story-mode mod menu, F4 in the game |
 | [VI Emotes](https://github.com/skicarver522/VI-Emotes) | ✓ | ✓ | ✓ | 157 dances and emotes, on [VISE](https://github.com/letilav0/VISE) |
+| [Iron Man (VIronMan)](https://github.com/ApolloVulpez/VIronMan) | ✓ | – | – | A suit with flight and weapons, on VISE. Closed source, fetched from its author's page. Not tested with this runner yet |
 | [TrueKeys](https://github.com/FiveNine/truekeys) | ✓ | ✓ | ✓ | The game's own keyboard and mouse controls |
 | Discord presence | ✓ | ✓ | built in | [GTA VI Rich Presence](https://github.com/michaelpopi1/GTA-VI-Rich-Presence); Tequila has its own |
 
