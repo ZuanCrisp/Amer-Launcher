@@ -47,6 +47,7 @@ function fakeBackend(boot) {
         case 'set_update_channel': return channel = args.channel
         case 'hardware_info': return { arch: 'blackwell', gpu: 'NVIDIA GeForce RTX 5060', vendorId: 4318, vramBytes: 8589934592, driverVersion: '621.47' }
         case 'check_update': return channel === 'beta' ? release({ updateAvailable: true, prerelease: true, latestVersion: '1.2.0-beta.1', releaseName: 'Amer [Vodka] v1.2.0 Beta 1' }) : release()
+        case 'home_status': return { from: 'C:\\Users\\Player\\AppData\\Roaming\\app.skuza.vodka', to: 'C:\\Users\\Player\\AppData\\Local\\Amer', size: 9400000000 }
         case 'clean_sizes': return { cache: 9019431321, settings: 42000, mods: 696254464, logs: 36700160, saves: 1156340, backupDir: 'C:\\Users\\Player\\Downloads' }
         case 'current_saves': return { dataDir: '', path: '', slots: 3, newest: 1798009140, label: 'Example save' }
         case 'list_save_backups': return []
@@ -101,6 +102,9 @@ function fakeBackend(boot) {
     })) if (!seen.has(text)) { seen.add(text); console.log(`${name}: ${text.slice(0, 160)}`) }
   }
   // Vodka Continued asks once whether to change to Native.
+  await page.locator('dialog.save-confirm button').first().click({ timeout: 3000 }).catch(() => {})
+  await page.waitForTimeout(400)
+  await shot('home')
   await page.locator('dialog.save-confirm button').first().click({ timeout: 3000 }).catch(() => {})
   await shot('play')
   await page.locator('#tab-Settings').click()

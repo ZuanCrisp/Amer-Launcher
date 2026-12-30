@@ -9,6 +9,8 @@
 Unicode True
 
 !include "MUI2.nsh"
+!include "LogicLib.nsh"
+!include "nsDialogs.nsh"
 
 !ifndef VERSION
   !error "VERSION must be defined (/DVERSION=x.y.z)"
@@ -53,7 +55,7 @@ ShowUnInstDetails show
 !insertmacro MUI_PAGE_INSTFILES
 !insertmacro MUI_PAGE_FINISH
 
-!insertmacro MUI_UNPAGE_CONFIRM
+UninstPage custom un.SavesPage un.SavesLeave
 !insertmacro MUI_UNPAGE_INSTFILES
 !insertmacro MUI_UNPAGE_FINISH
 
@@ -102,25 +104,79 @@ Section "Install" SecInstall
   CreateShortCut "$DESKTOP\${APP_NAME}.lnk" "$INSTDIR\${LAUNCHER}" "" "$INSTDIR\${LAUNCHER}" 0
 SectionEnd
 
+; ---- uninstalling: nothing of Amer stays on the PC, but for a copy of the saves in Downloads if that is wanted ----
+; The launcher does the work (amer/home.rs): it knows its folders, gives the game's folder its own files back, and is tested.
+
+Var Keep ; "saves" or "all"
+Var KeepBox
+
+Function un.onInit
+  StrCpy $Keep "saves" ; also for /S
+FunctionEnd
+
+Function un.SavesPage
+  !insertmacro MUI_HEADER_TEXT "Uninstall ${APP_NAME}" "Everything of ${APP_NAME} is removed from this PC."
+  nsDialogs::Create 1018
+  Pop $0
+  ${NSD_CreateLabel} 0 0 100% 40u "This removes the launcher, its settings, saves, shaders, logs, mods and shortcuts.$\r$\n$\r$\nYour game folder is not touched."
+  Pop $0
+  ${NSD_CreateCheckbox} 0 50u 100% 12u "Keep a copy of my saves in Downloads (recommended)"
+  Pop $KeepBox
+  ${If} $Keep == "saves"
+    ${NSD_Check} $KeepBox
+  ${EndIf}
+  nsDialogs::Show
+FunctionEnd
+
+Function un.SavesLeave
+  ${NSD_GetState} $KeepBox $0
+  ${If} $0 == ${BST_CHECKED}
+    StrCpy $Keep "saves"
+  ${Else}
+    StrCpy $Keep "all"
+    MessageBox MB_YESNO|MB_ICONEXCLAMATION|MB_DEFBUTTON2 "Delete your saves too, without a copy?" IDYES +2
+    Abort
+  ${EndIf}
+FunctionEnd
+
 Section "Uninstall"
-  ; Remove shortcuts
+  SetOutPath "$TEMP" ; a folder in use cannot be removed
+  ${If} ${FileExists} "$INSTDIR\${LAUNCHER}"
+    again:
+    DetailPrint "Removing settings, shaders, logs and mods..."
+    ExecWait '"$INSTDIR\${LAUNCHER}" --amer-uninstall $Keep' $0
+    ${If} $0 == 3
+      MessageBox MB_RETRYCANCEL|MB_ICONEXCLAMATION "${APP_NAME} or the game is still running. Close it, then choose Retry." /SD IDCANCEL IDRETRY again
+      SetErrorLevel 3
+      Abort "${APP_NAME} is still running. Nothing was removed."
+    ${ElseIf} $0 == 2
+      MessageBox MB_OK|MB_ICONSTOP "Your saves could not be copied to Downloads, so nothing was removed." /SD IDOK
+      SetErrorLevel 2
+      Abort "The saves could not be copied. Nothing was removed."
+    ${EndIf}
+  ${EndIf}
+
+  ; Shortcuts
   Delete "$DESKTOP\${APP_NAME}.lnk"
   Delete "$SMPROGRAMS\${APP_NAME}\${APP_NAME}.lnk"
   Delete "$SMPROGRAMS\${APP_NAME}\Uninstall ${APP_NAME}.lnk"
   RMDir "$SMPROGRAMS\${APP_NAME}"
 
-  ; Remove only files/folders installed by Amer (preserve user files if any)
+  ; The files of the release, all but the launcher
   !include "${UNINSTALL_FILES}"
+
+  ; What is left is not ours: only gone when the player says so. (The launcher lists nothing where the game itself is.)
+  ${If} ${FileExists} "$INSTDIR\${LAUNCHER}"
+    ExecWait '"$INSTDIR\${LAUNCHER}" --amer-uninstall rest' $0
+    ${If} $0 == 5
+      MessageBox MB_YESNO|MB_ICONQUESTION|MB_DEFBUTTON2 "$INSTDIR$\r$\n$\r$\nstill has files that ${APP_NAME} did not make. Delete them too?" /SD IDNO IDNO +2
+      ExecWait '"$INSTDIR\${LAUNCHER}" --amer-uninstall rest-delete' $0
+    ${EndIf}
+  ${EndIf}
+  Delete "$INSTDIR\${LAUNCHER}"
   Delete "$INSTDIR\Uninstall.exe"
-  RMDir "$INSTDIR\shader-replace"
-  RMDir "$INSTDIR\scripts"
-  RMDir "$INSTDIR\linux"
-  RMDir "$INSTDIR\licenses"
-  RMDir "$INSTDIR\rpc\scripts"
-  RMDir "$INSTDIR\rpc"
   RMDir "$INSTDIR"
 
-  ; Clean registry entries
   DeleteRegKey HKCU "${UNINSTALL_KEY}"
   DeleteRegKey HKCU "${APP_KEY}"
 SectionEnd

@@ -256,6 +256,8 @@ def main() -> int:
     for n in sorted(names):
         if not re.fullmatch(r"[A-Za-z0-9_. /-]+", n) or ".." in n:
             sys.exit(f"unexpected package name: {n}")
+        if n == LAUNCHER:
+            continue  # last of all: it does the rest of the work
         lines.append('Delete "$INSTDIR\\' + n.replace("/", "\\") + '"')
     if "shader-replace/nvidia-od" in {n.rsplit("/", 1)[0] for n in names}:
         lines.append('RMDir "$INSTDIR\\shader-replace\\nvidia-od"')

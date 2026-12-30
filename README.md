@@ -49,7 +49,8 @@ All the hard work, the program that makes the game run, is theirs: skuza's VODKA
 | Runtime (`vodka.exe`, `shader-replace`) | official | **the same official files**; only F9 and F10 show AMER and the wine glass logo |
 | Logo and themes | theirs, 6 themes | Amer wine glass, black and maroon by default, 9 themes |
 | Updates | git.gtahub.st | this repository, so the launcher always matches the bundled runtime |
-| Data folder (saves, `settings.ini`, shader cache, launcher settings) | `%APPDATA%\app.skuza.vodka` | **the same folder**: switching keeps everything |
+| Data folder (saves, `settings.ini`, shader cache, launcher settings) | `%APPDATA%\app.skuza.vodka` | **beside `Amer.exe`**: one folder for everything. Data in the old folder is found, and moved there when you say so |
+| Uninstalling | the program | everything, with a copy of your saves in Downloads if you want one |
 | Discord Rich Presence | – | **Settings → Game → General → Discord Rich Presence (GTA VI)** |
 | Trainer / mod menu | – | **Settings → Game → General → Kerosene trainer (mod menu)**, F4 in game |
 | Native keyboard and mouse (Windows) | VODKA's own keyboard mode | optional **Settings → Game → General → TrueKeys**, with **Key bindings** to remap |

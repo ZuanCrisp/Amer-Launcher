@@ -154,6 +154,15 @@ bash scripts/amer/dev.sh save <tag> /tmp/<tag>
   `EMBER` in the patch's `src-tauri/src/amer/mod.rs`, which sends it to F9 and F10. `brand.py` checks that they agree.
 - Icon: `scripts/amer/brand/icon.svg`, then `make-icons.cjs`. One-colour logo: `wine_glyph.py`, then `GLASS` in `brand.py` and `overlay_title.py`.
 
+### One folder
+
+Everything stands beside `Amer.exe`: settings, saves (`data/`), shaders (`cache/`), logs, mods and WebView2's files. That is Vodka Continued's own portable mode; `amer/home.rs`
+only decides it. A new installation writes `vodka-portable.txt` there. One with data in `%APPDATA%\app.skuza.vodka` is asked once (`src/home.ts`), and System keeps a button:
+saves are copied and compared, the rest is renamed, an error puts everything back, and the old folder goes at the start after the restart. The folder names are Vodka's.
+**The uninstaller lets the launcher do the work** (`Amer.exe --amer-uninstall saves|all|rest|rest-delete`; the exit codes are in `home.rs`). A new file or folder that something makes
+beside the launcher belongs in `FOLDERS` or `FILES` there. `test-setup.ps1` installs, uses and uninstalls the finished Setup in every run, and stops it when anything stays.
+Not removed: the game's folder, and driver caches that other games share.
+
 ### The add-on switches
 
 - Off stops an add-on, it does not delete it. **VI Emotes**: `park()` in `amer/emotes.rs` renames the three files that start VISE to

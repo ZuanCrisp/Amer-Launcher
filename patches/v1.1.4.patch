@@ -2810,10 +2810,10 @@ S8kdJF05v5o#VUD=&;Jkp)VlZp
 
 diff --git a/launcher/src-tauri/src/amer/clean.rs b/launcher/src-tauri/src/amer/clean.rs
 new file mode 100644
-index 0000000..f2273ab
+index 0000000..c687b1d
 --- /dev/null
 +++ b/launcher/src-tauri/src/amer/clean.rs
-@@ -0,0 +1,478 @@
+@@ -0,0 +1,490 @@
 +//! Amer Launcher: **System → Clean install**.
 +//!
 +//! Deletes what the player ticks: the shader cache, settings, the mods
@@ -2840,8 +2840,8 @@ index 0000000..f2273ab
 +};
 +
 +/// What vodka.exe creates in the cache folder (`Config::cache_subdir`, and
-+/// `pipelines` beside `shaders`).
-+const CACHE: [&str; 4] = ["shaders", "pipelines", "images", "dstorage"];
++/// `pipelines` beside `shaders`), and what Native makes there.
++const CACHE: [&str; 5] = ["shaders", "pipelines", "images", "dstorage", "native"];
 +
 +#[derive(Debug, Default, Clone, Copy, PartialEq, Deserialize)]
 +#[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -2911,7 +2911,7 @@ index 0000000..f2273ab
 +}
 +
 +/// Bytes under `path`, without following links. Unreadable entries count as 0.
-+fn size(path: &Path) -> u64 {
++pub(crate) fn size(path: &Path) -> u64 {
 +    let Ok(meta) = fs::symlink_metadata(path) else { return 0 };
 +    if is_link(&meta) {
 +        return 0;
@@ -2927,7 +2927,7 @@ index 0000000..f2273ab
 +}
 +
 +/// Deletes one file or folder. A link is refused, so nothing outside goes.
-+fn delete(path: &Path) -> Result<u64> {
++pub(crate) fn delete(path: &Path) -> Result<u64> {
 +    let meta = match fs::symlink_metadata(path) {
 +        Ok(meta) => meta,
 +        Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(0),
@@ -2980,6 +2980,18 @@ index 0000000..f2273ab
 +            }
 +        }
 +    }
++}
++
++/// For the uninstaller: every add-on goes, TrueKeys out of the game's folder too.
++pub(crate) fn take_add_ons_out(root: &Path, config: &Config) {
++    remove_mods(&Places { base: root, root, config }, &mut Outcome::default());
++}
++
++/// What the launcher and the game made in the data and cache folders of these settings.
++pub(crate) fn made_in(config: &Config) -> Vec<PathBuf> {
++    let places = Places { base: Path::new(""), root: Path::new(""), config };
++    let data = places.data().into_iter().flat_map(|dir| [dir.join(TITLE), dir.join("arak-bali")]);
++    data.chain(places.cache()).collect()
 +}
 +
 +/// The settings after the clean: defaults, but the folders stay, so saves in
@@ -4349,6 +4361,543 @@ index 0000000..4be3751
 +        assert!(!second.contains_key("plugins/vi-emotes-pose.ini"));
 +    }
 +}
+diff --git a/launcher/src-tauri/src/amer/home.rs b/launcher/src-tauri/src/amer/home.rs
+new file mode 100644
+index 0000000..2965886
+--- /dev/null
++++ b/launcher/src-tauri/src/amer/home.rs
+@@ -0,0 +1,531 @@
++//! One folder for everything: settings, saves, shaders, logs and mods stand beside `Amer.exe`, as in Vodka Continued's own
++//! portable mode, which a file beside the launcher turns on ([`MARK`], or the settings themselves).
++//!
++//! A new installation starts that way ([`usual`]). One with its data still in `%APPDATA%\app.skuza.vodka` is asked once, and
++//! [`move_in`] takes the data along: saves are copied and compared before anything of the old ones goes, and any
++//! error puts everything back. [`uninstall`] is what the uninstaller runs, so that nothing of Amer stays on the PC.
++
++use std::{
++    fs,
++    path::{Path, PathBuf},
++};
++
++use anyhow::{Context, Result, ensure};
++use serde::{Deserialize, Serialize};
++use tauri::{State, async_runtime};
++
++use super::clean::{self, delete};
++use crate::{Launcher, Reply, config::Config, freeze_for_update, reply, save_import::export};
++
++const CONFIG: &str = "launcher-config.json";
++/// Vodka Continued's own name for it.
++const MARK: &str = "vodka-portable.txt";
++/// Says after the restart which folder is to go: its files were still open before.
++const MOVED: &str = "amer-moved.json";
++/// WebView2's own files. In use while the launcher runs, and made again by itself.
++const LEFT: &str = "webview";
++/// The folder of settings from before, and the launcher's folder in `%LOCALAPPDATA%`.
++const APP: &str = "app.skuza.vodka";
++
++#[derive(Deserialize, Serialize)]
++struct Moved {
++    from: PathBuf,
++}
++
++fn writable(dir: &Path) -> bool {
++    tempfile::tempfile_in(dir).is_ok()
++}
++
++/// The folder for settings and data when the launcher's own is not chosen yet.
++pub(crate) fn usual(launcher: &Path, old: PathBuf) -> PathBuf {
++    match launcher.parent() {
++        Some(dir) if cfg!(windows) => choose(dir, old),
++        _ => old,
++    }
++}
++
++fn choose(dir: &Path, old: PathBuf) -> PathBuf {
++    if !old.join(CONFIG).is_file() && writable(dir) && fs::write(dir.join(MARK), NOTE).is_ok() { dir.to_owned() } else { old }
++}
++
++const NOTE: &str = "Amer keeps its settings, saves, shaders and mods in this folder, because of this file.\r\n";
++
++// ---- moving in ----
++
++enum Done {
++    Renamed(PathBuf, PathBuf),
++    Copied(PathBuf),
++}
++
++/// Takes everything in `old` into `new` and makes `new` the launcher's folder. Nothing in `old` is lost on an error.
++fn move_in(old: &Path, new: &Path) -> Result<()> {
++    ensure!(old.is_absolute() && new.is_absolute() && !new.starts_with(old) && !old.starts_with(new), "The folders are inside each other");
++    ensure!(writable(new), "{} cannot be written to", new.display());
++    ensure!(!new.join(CONFIG).exists(), "{} has settings already", new.display());
++    let config = fs::read(old.join(CONFIG)).context("Reading the settings")?;
++    let mut names = Vec::new();
++    for entry in fs::read_dir(old).with_context(|| format!("Reading {}", old.display()))? {
++        let entry = entry?;
++        let name = entry.file_name().to_string_lossy().into_owned();
++        if name == CONFIG || name == MOVED || name.starts_with(LEFT) {
++            continue;
++        }
++        ensure!(!export::is_link(&entry.metadata()?), "{} is a link", entry.path().display());
++        let to = new.join(&name);
++        let _ = fs::remove_dir(&to); // Only when it is an empty folder.
++        // (Logs are only the launcher's own story, and its log here is open.)
++        ensure!(name == "logs" || fs::symlink_metadata(&to).is_err(), "{} is there already", to.display());
++        names.push(name);
++    }
++    names.sort();
++    let mut done = Vec::new();
++    let result = (|| -> Result<()> {
++        for name in &names {
++            let (from, to) = (old.join(name), new.join(name));
++            // Saves are only ever copied. The rest changes its place at once on the same drive.
++            if name != "data" && name != "logs" && fs::rename(&from, &to).is_ok() {
++                done.push(Done::Renamed(from, to));
++                continue;
++            }
++            if name != "logs" {
++                done.push(Done::Copied(to.clone()));
++            }
++            copy(&from, &to)?;
++            if name == "data" {
++                ensure!(same(&from, &to)?, "The copy of your saves is not the same as your saves");
++            }
++        }
++        let moved = serde_json::to_vec_pretty(&Moved { from: old.to_owned() })?;
++        fs::write(new.join(MOVED), moved).with_context(|| format!("Writing {}", new.join(MOVED).display()))?;
++        done.push(Done::Copied(new.join(MOVED)));
++        // The last step: from now on the launcher's folder is this one.
++        let part = new.join("launcher-config.json.new");
++        fs::write(&part, rewritten(&config, old, new)?).with_context(|| format!("Writing {}", part.display()))?;
++        fs::rename(&part, new.join(CONFIG)).context("Saving the settings")
++    })();
++    if result.is_err() {
++        for step in done.into_iter().rev() {
++            match step {
++                Done::Renamed(from, to) => drop(fs::rename(to, from)),
++                Done::Copied(to) if to.is_dir() => drop(fs::remove_dir_all(to)),
++                Done::Copied(to) => drop(fs::remove_file(to)),
++            }
++        }
++    }
++    result
++}
++
++fn copy(from: &Path, to: &Path) -> Result<()> {
++    let meta = fs::symlink_metadata(from).with_context(|| format!("Reading {}", from.display()))?;
++    ensure!(!export::is_link(&meta), "{} is a link", from.display());
++    if !meta.is_dir() {
++        let bytes = fs::copy(from, to).with_context(|| format!("Copying {}", from.display()))?;
++        ensure!(bytes == meta.len(), "{} was not copied whole", from.display());
++        return Ok(());
++    }
++    fs::create_dir_all(to).with_context(|| format!("Creating {}", to.display()))?;
++    for entry in fs::read_dir(from).with_context(|| format!("Reading {}", from.display()))? {
++        let entry = entry?;
++        copy(&entry.path(), &to.join(entry.file_name()))?;
++    }
++    Ok(())
++}
++
++/// Whether both folders have the same files, byte for byte.
++fn same(a: &Path, b: &Path) -> Result<bool> {
++    Ok(export::contents(a)? == export::contents(b)?)
++}
++
++/// The settings with every path into the old folder pointing into the new one.
++fn rewritten(config: &[u8], old: &Path, new: &Path) -> Result<Vec<u8>> {
++    fn walk(value: &mut serde_json::Value, old: &Path, new: &Path) {
++        match value {
++            serde_json::Value::String(text) => {
++                if let Ok(rest) = Path::new(text.as_str()).strip_prefix(old) {
++                    *text = (if rest.as_os_str().is_empty() { new.to_owned() } else { new.join(rest) }).to_string_lossy().into_owned();
++                }
++            }
++            serde_json::Value::Array(list) => list.iter_mut().for_each(|v| walk(v, old, new)),
++            serde_json::Value::Object(map) => map.values_mut().for_each(|v| walk(v, old, new)),
++            _ => {}
++        }
++    }
++    let mut value = serde_json::from_slice(config).context("Reading the settings")?;
++    walk(&mut value, old, new);
++    Ok(serde_json::to_vec_pretty(&value)?)
++}
++
++/// At the start after a move: the old folder goes, when everything of it is here. In use, it goes the next time.
++pub(crate) fn finish(base: &Path) {
++    let record = base.join(MOVED);
++    let Some(moved) = fs::read(&record).ok().and_then(|bytes| serde_json::from_slice::<Moved>(&bytes).ok()) else { return };
++    let ours = moved.from.is_absolute() && moved.from.ends_with(APP) && moved.from != base && base.join(CONFIG).is_file();
++    if ours && (!moved.from.join("data").exists() || base.join("data").is_dir()) && moved.from.exists() && delete(&moved.from).is_err() {
++        return;
++    }
++    let _ = fs::remove_file(record);
++}
++
++#[derive(Serialize)]
++#[serde(rename_all = "camelCase")]
++pub(crate) struct Home {
++    from: PathBuf,
++    to: PathBuf,
++    size: u64,
++}
++
++fn launcher_dir() -> Result<PathBuf> {
++    let exe = std::env::current_exe().context("Locating the launcher")?;
++    Ok(exe.parent().context("Locating the launcher")?.to_owned())
++}
++
++/// What there is to move, or nothing: everything is in one folder already, or cannot be.
++#[tauri::command]
++pub(crate) async fn home_status(state: State<'_, Launcher>) -> Reply<Option<Home>> {
++    let from = state.base.clone();
++    async_runtime::spawn_blocking(move || {
++        let to = launcher_dir().ok()?;
++        let split = cfg!(windows) && from != to && from.ends_with(APP) && from.join(CONFIG).is_file();
++        (split && writable(&to)).then(|| Home { size: clean::size(&from), from, to })
++    })
++    .await
++    .map_err(|error| error.to_string())
++}
++
++/// After success the settings stay frozen: the restarted launcher owns them, in the new folder.
++#[tauri::command]
++pub(crate) async fn home_move(state: State<'_, Launcher>) -> Reply<()> {
++    let state = state.inner().clone();
++    async_runtime::spawn_blocking(move || {
++        reply(freeze_for_update(&state, || {
++            let _transaction = crate::updater::begin_file_transaction()?;
++            let to = launcher_dir()?;
++            let _installation = crate::instance::lock_install(&to)?;
++            move_in(&state.base, &to)
++                .context("Nothing was moved, and everything is where it was")
++        }))
++    })
++    .await
++    .map_err(|error| error.to_string())?
++}
++
++// ---- uninstalling ----
++
++/// The uninstaller's way in: `Amer.exe --amer-uninstall saves` or `all`, and, when the programs are gone, `rest` and `rest-delete` for
++/// what is not Amer's: it asks before it deletes that.
++pub(crate) const UNINSTALL: &str = "--amer-uninstall";
++/// What the launcher, vodka.exe, their runtimes and the add-ons put beside the launcher. Anything else there is the player's.
++const FOLDERS: &[&str] = &[
++    "D3D12", "addons", "benchmarks", "cache", "crashes", "data", "dlss", "docs", "fsr", "licenses", "linux", "logs", "mfg", "mods", "native", "packages", "plugins", "profiles",
++    "reports", "rpc", "scripts", "sdk", "shader-replace", "stream", "streamline", "textures", "trainer", "vi_emotes", "webview", "xess",
++];
++const FILES: &[&str] = &[
++    CONFIG, MARK, MOVED, "launcher-window.json", "update-channel.json", "playtime.json", "mod-profiles.json", "mod-sources.json", "game-window.json",
++    "vram-observed.json", "running.lock", "crashes.log", "runner.log", "runner-errors.log", "last-run.log", "bindings.ini", "vise.ini", "vise.log",
++];
++/// The start of names that have a number or a date in them.
++const STARTS: &[&str] = &["webview-", "launcher-config.json.", "vise-", ".vise", "Kerosene", "xinput1_4.dll", "ViceHook.dll", "vise_core.dll", ".amer", ".vodka"];
++
++struct Around {
++    roaming: Option<PathBuf>,
++    local: Option<PathBuf>,
++    downloads: Option<PathBuf>,
++}
++
++/// The exit code: 0 done, 2 the saves could not be copied and nothing was deleted, 3 something still runs, 4 parts stayed, 5 there are
++/// files that are not Amer's.
++pub(crate) fn uninstall_main(args: &[std::ffi::OsString]) -> i32 {
++    let what = args.first().and_then(|arg| arg.to_str()).unwrap_or("saves");
++    let keep = what != "all";
++    let var = |name: &str| std::env::var_os(name).map(PathBuf::from).filter(|p| p.is_absolute());
++    let around = Around { roaming: var("APPDATA"), local: var("LOCALAPPDATA"), downloads: downloads() };
++    let Ok(root) = launcher_dir() else { return 4 };
++    if what.starts_with("rest") {
++        let rest = rest(&root);
++        if what == "rest-delete" {
++            return if rest.iter().filter(|path| delete(path).is_err()).count() == 0 { 0 } else { 4 };
++        }
++        return if rest.is_empty() { 0 } else { 5 };
++    }
++    if super::services::running(&root) {
++        return 3;
++    }
++    match uninstall(&root, &around, keep, &today()) {
++        Ok(left) if left.is_empty() => 0,
++        Ok(left) => {
++            left.iter().for_each(|line| eprintln!("{line}"));
++            4
++        }
++        Err(error) => {
++            eprintln!("{error:#}");
++            2
++        }
++    }
++}
++
++fn uninstall(root: &Path, around: &Around, keep: bool, date: &str) -> Result<Vec<String>> {
++    let roaming = around.roaming.as_ref().map(|dir| dir.join(APP));
++    // The folder that has the settings now, and one that was left behind.
++    let base = if root.join(CONFIG).is_file() || root.join(MARK).is_file() { Some(root.to_owned()) } else { roaming.clone().filter(|dir| dir.is_dir()) };
++    let config = base.as_deref().and_then(|base| Config::read_saved(base).ok().flatten());
++    let mut datas: Vec<PathBuf> = config.iter().map(|c| c.paths.data_dir.clone()).collect();
++    datas.extend(base.iter().chain(&roaming).map(|base| base.join("data")));
++    datas.retain(|dir| dir.is_absolute() && dir.is_dir());
++    datas.sort();
++    datas.dedup();
++    if keep {
++        for data in &datas {
++            let downloads = around.downloads.as_deref().context("Finding your Downloads folder")?;
++            export::export(data, downloads, date).context("Your saves could not be copied to Downloads. Nothing was deleted")?;
++        }
++    }
++    let mut left = Vec::new();
++    let mut go = |path: &Path| {
++        if let Err(error) = delete(path) {
++            left.push(format!("{error:#}"));
++        }
++    };
++    if let Some(config) = &config {
++        // First, while their records are there: TrueKeys gives the game its own file back.
++        clean::take_add_ons_out(root, config);
++        // Folders the player chose elsewhere: only what the launcher and the game made in them.
++        for path in clean::made_in(config) {
++            go(&path);
++        }
++    }
++    let game = root.join(crate::config::GAME_EXE).is_file() || config.is_some_and(|c| c.paths.game_dir == root);
++    for name in FOLDERS.iter().filter(|_| !game) {
++        go(&root.join(name));
++    }
++    for entry in fs::read_dir(root).into_iter().flatten().flatten() {
++        let name = entry.file_name().to_string_lossy().into_owned();
++        if FILES.contains(&name.as_str()) || STARTS.iter().any(|start| name.starts_with(start)) {
++            go(&entry.path());
++        }
++    }
++    for dir in roaming.iter().chain(&around.local.as_ref().map(|dir| dir.join(APP))) {
++        go(dir);
++    }
++    if let Some(local) = &around.local {
++        // The logs and files of **Play Native** without the launcher.
++        go(&local.join("VodkaContinued").join("Native"));
++        let _ = fs::remove_dir(local.join("VodkaContinued")); // Only when empty.
++    }
++    Ok(left)
++}
++
++/// What is left beside the launcher and its uninstaller. Nothing where the game itself is, or on the root of a drive.
++fn rest(root: &Path) -> Vec<PathBuf> {
++    fn game(dir: &Path, deep: usize) -> bool {
++        fs::read_dir(dir).into_iter().flatten().flatten().any(|entry| {
++            let folder = entry.metadata().is_ok_and(|meta| meta.is_dir() && !export::is_link(&meta));
++            entry.file_name().eq_ignore_ascii_case(crate::config::GAME_EXE) || folder && deep > 0 && game(&entry.path(), deep - 1)
++        })
++    }
++    if root.parent().is_none() || game(root, 3) {
++        return Vec::new();
++    }
++    let own = |name: &std::ffi::OsStr| super::is_launcher(name) || name.eq_ignore_ascii_case("Uninstall.exe");
++    fs::read_dir(root).into_iter().flatten().flatten().filter(|entry| !own(&entry.file_name())).map(|entry| entry.path()).collect()
++}
++
++/// The player's Downloads folder.
++fn downloads() -> Option<PathBuf> {
++    #[cfg(windows)]
++    {
++        use windows::Win32::{
++            System::Com::CoTaskMemFree,
++            UI::Shell::{FOLDERID_Downloads, KF_FLAG_DEFAULT, SHGetKnownFolderPath},
++        };
++        // SAFETY: the text is read before it is given back, once.
++        unsafe {
++            let path = SHGetKnownFolderPath(&FOLDERID_Downloads, KF_FLAG_DEFAULT, None).ok()?;
++            let text = path.to_string().ok();
++            CoTaskMemFree(Some(path.0.cast()));
++            text.map(PathBuf::from)
++        }
++    }
++    #[cfg(not(windows))]
++    None
++}
++
++/// The date for the backup's name, `2026-12-30`.
++fn today() -> String {
++    let days = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap_or_default().as_secs() / 86_400;
++    date(days as i64)
++}
++
++/// Days since 1970 as a date (Howard Hinnant's civil_from_days).
++fn date(days: i64) -> String {
++    let z = days + 719_468;
++    let era = z.div_euclid(146_097);
++    let doe = z.rem_euclid(146_097);
++    let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
++    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
++    let mp = (5 * doy + 2) / 153;
++    let month = if mp < 10 { mp + 3 } else { mp - 9 };
++    let year = yoe + era * 400 + i64::from(month <= 2);
++    format!("{year:04}-{month:02}-{:02}", doy - (153 * mp + 2) / 5 + 1)
++}
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++
++    fn put(path: PathBuf, body: &str) {
++        fs::create_dir_all(path.parent().unwrap()).unwrap();
++        fs::write(path, body).unwrap();
++    }
++
++    fn read(path: PathBuf) -> String {
++        fs::read_to_string(path).unwrap()
++    }
++
++    /// An installation as up to v1.1.4: the program in one folder, the rest in Roaming.
++    fn before(at: &Path) -> (PathBuf, PathBuf) {
++        let (old, new) = (at.join("Roaming").join(APP), at.join("Amer"));
++        let config = serde_json::json!({
++            "paths": { "dataDir": old.join("data"), "cacheDir": old.join("cache"), "larpExe": new.join("vodka.exe"), "gameDir": at.join("game") },
++            "launch": { "vsync": true },
++        });
++        put(old.join(CONFIG), &config.to_string());
++        put(old.join("data/7952987A/saves/u/SARC0001/0"), "save");
++        put(old.join("data/arak-bali/vi-emotes.json"), "{}");
++        put(old.join("cache/shaders/a.bin"), "shader");
++        put(old.join("logs/launcher.log"), "log");
++        put(old.join("webview/x"), "web");
++        put(old.join("launcher-window.json"), "{}");
++        put(new.join("Amer.exe"), "MZ");
++        put(new.join("vodka.exe"), "MZ");
++        put(new.join("holiday.jpg"), "photo");
++        put(at.join("game/game_scarlett_master.exe"), "game");
++        (old, new)
++    }
++
++    #[test]
++    fn everything_moves_beside_the_launcher_and_the_old_folder_goes_after_the_restart() {
++        let temp = tempfile::tempdir().unwrap();
++        let (old, new) = before(temp.path());
++        move_in(&old, &new).unwrap();
++        assert!(new.join("launcher-window.json").is_file() && new.join("logs/launcher.log").is_file() && !new.join("webview").exists());
++        let config = Config::read_saved(&new).unwrap().unwrap();
++        assert_eq!((config.paths.data_dir, config.paths.cache_dir), (new.join("data"), new.join("cache")));
++        assert_eq!((config.paths.game_dir, config.launch.vsync), (temp.path().join("game"), true));
++        assert_eq!(read(new.join("data/7952987A/saves/u/SARC0001/0")), "save");
++        assert_eq!(read(new.join("cache/shaders/a.bin")), "shader");
++        assert!(old.join("data/7952987A/saves/u/SARC0001/0").is_file(), "saves stay until the restart");
++        finish(&new);
++        assert!(!old.exists() && !new.join(MOVED).exists() && new.join("data").is_dir());
++        finish(&new);
++        assert!(new.join("data/7952987A/saves/u/SARC0001/0").is_file());
++    }
++
++    #[test]
++    fn a_move_that_fails_leaves_everything_as_it_was() {
++        let temp = tempfile::tempdir().unwrap();
++        let (old, new) = before(temp.path());
++        // Something of the player's has the name.
++        put(new.join("data/mine.txt"), "mine");
++        assert!(move_in(&old, &new).is_err());
++        assert_eq!(read(new.join("data/mine.txt")), "mine");
++        fs::remove_dir_all(new.join("data")).unwrap();
++        // Broken settings, found at the very end.
++        put(old.join(CONFIG), "{");
++        assert!(move_in(&old, &new).is_err());
++        for kept in ["cache/shaders/a.bin", "data/7952987A/saves/u/SARC0001/0", "launcher-window.json"] {
++            assert!(old.join(kept).is_file(), "{kept}");
++            assert!(!new.join(kept).exists(), "{kept}");
++        }
++        assert!(!new.join(CONFIG).exists() && !new.join(MOVED).exists());
++        // A record that names another folder deletes nothing.
++        put(new.join(CONFIG), "{}");
++        put(new.join(MOVED), &serde_json::json!({ "from": temp.path().join("game") }).to_string());
++        finish(&new);
++        assert!(temp.path().join("game/game_scarlett_master.exe").is_file());
++    }
++
++    #[test]
++    fn a_new_installation_starts_in_its_own_folder_and_an_old_one_is_found() {
++        let temp = tempfile::tempdir().unwrap();
++        let (old, new) = before(temp.path());
++        assert_eq!(choose(&new, old.clone()), old);
++        assert!(!new.join(MARK).exists());
++        fs::remove_file(old.join(CONFIG)).unwrap();
++        assert_eq!(choose(&new, old.clone()), new);
++        assert!(new.join(MARK).is_file());
++    }
++
++    #[test]
++    fn uninstalling_leaves_only_the_players_files_and_a_copy_of_the_saves() {
++        for moved in [false, true] {
++            let temp = tempfile::tempdir().unwrap();
++            let at = temp.path();
++            let (old, new) = before(at);
++            if moved {
++                move_in(&old, &new).unwrap();
++            }
++            put(at.join("Local").join(APP).join("instance/lock"), "");
++            put(at.join("Local/VodkaContinued/Native/play-1.log"), "");
++            put(at.join("Local/other/x"), "other");
++            for name in ["mods/a.asi", "plugins/vise.asi", "dlss/x.dll", "trainer/pin.json", "vise.log", "webview-2/x"] {
++                put(new.join(name), "x");
++            }
++            let around = Around { roaming: Some(at.join("Roaming")), local: Some(at.join("Local")), downloads: Some(at.join("Downloads")) };
++            assert_eq!(uninstall(&new, &around, true, "2026-12-30").unwrap(), Vec::<String>::new());
++            let mut rest: Vec<_> = fs::read_dir(&new).unwrap().map(|e| e.unwrap().file_name().into_string().unwrap()).collect();
++            rest.sort();
++            // (The uninstaller itself takes the programs.)
++            assert_eq!(rest, ["Amer.exe", "holiday.jpg", "vodka.exe"], "moved: {moved}");
++            assert!(!old.exists() && !at.join("Local").join(APP).exists() && !at.join("Local/VodkaContinued").exists());
++            assert!(at.join("Local/other/x").is_file() && at.join("game/game_scarlett_master.exe").is_file());
++            assert_eq!(read(at.join("Downloads/Amer Backup 2026-12-30/7952987A/saves/u/SARC0001/0")), "save");
++        }
++    }
++
++    #[test]
++    fn nothing_is_deleted_when_the_saves_cannot_be_copied() {
++        let temp = tempfile::tempdir().unwrap();
++        let (old, new) = before(temp.path());
++        put(temp.path().join("Downloads"), "a file, not a folder");
++        let around = |downloads| Around { roaming: Some(temp.path().join("Roaming")), local: None, downloads };
++        assert!(uninstall(&new, &around(Some(temp.path().join("Downloads"))), true, "2026-12-30").is_err());
++        assert!(uninstall(&new, &around(None), true, "2026-12-30").is_err());
++        assert!(old.join("data/7952987A/saves/u/SARC0001/0").is_file() && old.join("cache/shaders/a.bin").is_file());
++        // Asked for without a copy.
++        uninstall(&new, &around(None), false, "2026-12-30").unwrap();
++        assert!(!old.exists());
++    }
++
++    #[test]
++    fn a_launcher_in_the_games_folder_takes_nothing_of_the_game() {
++        let temp = tempfile::tempdir().unwrap();
++        let root = temp.path().join("game");
++        for name in ["game_scarlett_master.exe", "data/common.rpf", CONFIG] {
++            put(root.join(name), "{}");
++        }
++        let around = Around { roaming: None, local: None, downloads: None };
++        uninstall(&root, &around, false, "2026-12-30").unwrap();
++        assert!(root.join("data/common.rpf").is_file() && !root.join(CONFIG).exists());
++    }
++
++    #[test]
++    fn what_is_left_is_only_deleted_where_no_game_is() {
++        let temp = tempfile::tempdir().unwrap();
++        let (_, new) = before(temp.path());
++        put(new.join("Uninstall.exe"), "MZ");
++        let names = |list: Vec<PathBuf>| {
++            let mut names: Vec<_> = list.iter().map(|p| p.file_name().unwrap().to_str().unwrap().to_owned()).collect();
++            names.sort();
++            names
++        };
++        assert_eq!(names(rest(&new)), ["holiday.jpg", "vodka.exe"]);
++        put(new.join("a/b/Game_Scarlett_Master.exe"), "game");
++        assert!(rest(&new).is_empty());
++        assert!(rest(Path::new("/")).is_empty());
++    }
++
++    #[test]
++    fn dates_are_right() {
++        assert_eq!((date(0), date(20_817), date(11_016)), ("1970-01-01".into(), "2026-12-30".into(), "2000-02-29".into()));
++    }
++}
 diff --git a/launcher/src-tauri/src/amer/kerosene.rs b/launcher/src-tauri/src/amer/kerosene.rs
 new file mode 100644
 index 0000000..9c758ff
@@ -4761,10 +5310,10 @@ index 0000000..9c758ff
 +}
 diff --git a/launcher/src-tauri/src/amer/mod.rs b/launcher/src-tauri/src/amer/mod.rs
 new file mode 100644
-index 0000000..f13e814
+index 0000000..5d9d5f6
 --- /dev/null
 +++ b/launcher/src-tauri/src/amer/mod.rs
-@@ -0,0 +1,98 @@
+@@ -0,0 +1,99 @@
 +//! What Amer adds to VODKA's launcher. It lives here so that VODKA's own files only need a line that
 +//! calls it: the fewer lines the patch touches, the more VODKA releases it ports to by itself.
 +
@@ -4775,6 +5324,7 @@ index 0000000..f13e814
 +pub(crate) mod clean;
 +mod discord_rpc;
 +mod emotes;
++pub(crate) mod home;
 +mod kerosene;
 +mod services;
 +mod truekeys;
@@ -4865,10 +5415,10 @@ index 0000000..f13e814
 +}
 diff --git a/launcher/src-tauri/src/amer/services.rs b/launcher/src-tauri/src/amer/services.rs
 new file mode 100644
-index 0000000..8938d3a
+index 0000000..2f3d7ca
 --- /dev/null
 +++ b/launcher/src-tauri/src/amer/services.rs
-@@ -0,0 +1,92 @@
+@@ -0,0 +1,117 @@
 +//! Stops add-on programs that run beside the game. Only programs started from the add-on's own folder in
 +//! Amer are ended, so another copy of the same program is left alone.
 +
@@ -4895,6 +5445,29 @@ index 0000000..8938d3a
 +    0 // The helper is a script there: its session ends it.
 +}
 +
++#[cfg(windows)]
++fn end(dir: &Path) -> usize {
++    each(dir, |_| true)
++}
++
++/// For the uninstaller: ends the add-ons' programs in Amer's folder, and says whether the launcher or the game runs from there.
++pub(crate) fn running(root: &Path) -> bool {
++    end(&root.join(super::discord_rpc::HELPER_DIR));
++    end(&root.join("trainer"));
++    #[cfg(windows)]
++    {
++        let found = std::cell::Cell::new(false);
++        each(root, |name| {
++            // (The uninstaller itself runs from a copy in the temporary folder.)
++            found.set(found.get() || !name.to_lowercase().ends_with("\\uninstall.exe"));
++            false
++        });
++        found.get()
++    }
++    #[cfg(not(windows))]
++    false
++}
++
 +/// Whether `program` is in `dir`, the way Windows compares names.
 +#[cfg_attr(not(windows), allow(dead_code))]
 +fn inside(program: &str, dir: &str) -> bool {
@@ -4902,8 +5475,9 @@ index 0000000..8938d3a
 +    plain(program).starts_with(&(plain(dir).trim_end_matches('\\').to_owned() + "\\"))
 +}
 +
++/// Ends the programs from `dir` that `which` picks by their path. Returns how many.
 +#[cfg(windows)]
-+fn end(dir: &Path) -> usize {
++fn each(dir: &Path, which: impl Fn(&str) -> bool) -> usize {
 +    use windows::Win32::Foundation::{CloseHandle, HANDLE};
 +    use windows::Win32::System::Diagnostics::ToolHelp::{
 +        CreateToolhelp32Snapshot, PROCESSENTRY32W, Process32FirstW, Process32NextW, TH32CS_SNAPPROCESS,
@@ -4937,6 +5511,7 @@ index 0000000..8938d3a
 +                let mut len = name.len() as u32;
 +                if QueryFullProcessImageNameW(process.0, PROCESS_NAME_WIN32, PWSTR(name.as_mut_ptr()), &mut len).is_ok()
 +                    && inside(&String::from_utf16_lossy(&name[..len as usize]), &dir)
++                    && which(&String::from_utf16_lossy(&name[..len as usize]))
 +                    && TerminateProcess(process.0, 0).is_ok()
 +                {
 +                    ended += 1;
@@ -5331,7 +5906,7 @@ index 6980bcc..0577652 100644
      }
  
 diff --git a/launcher/src-tauri/src/main.rs b/launcher/src-tauri/src/main.rs
-index a90db66..d09f3a9 100644
+index a90db66..fa32a56 100644
 --- a/launcher/src-tauri/src/main.rs
 +++ b/launcher/src-tauri/src/main.rs
 @@ -1,6 +1,7 @@
@@ -5372,7 +5947,32 @@ index a90db66..d09f3a9 100644
      })
      .await
      .map_err(|error| error.to_string())?
-@@ -1219,6 +1222,12 @@ fn main() {
+@@ -1143,9 +1146,11 @@ fn finish_close(
+ }
+ 
+ fn setup_launcher(app: &AppHandle) -> Result<()> {
+-    let base = platform::base_dir(&shortcut::launcher_path(app)?, || Ok(app.path().app_config_dir()?))?;
+-    app.manage(Launcher::new(base));
++    let launcher = shortcut::launcher_path(app)?;
++    let base = platform::base_dir(&launcher, || Ok(amer::home::usual(&launcher, app.path().app_config_dir()?)))?;
++    app.manage(Launcher::new(base.clone()));
+     instance::enter(app)?;
++    amer::home::finish(&base);
+     if platform::UPDATES { updater::cleanup_old_launcher(); }
+     let play = std::env::args_os().nth(1).is_some_and(|arg| arg == quick_play::ARG);
+     quick_play::start(app, play)
+@@ -1173,6 +1178,10 @@ fn main() {
+         let args: Vec<_> = std::env::args_os().skip(2).collect();
+         std::process::exit(platform::review::helper_main(&args));
+     }
++    if std::env::args_os().nth(1).as_deref() == Some(amer::home::UNINSTALL.as_ref()) {
++        let args: Vec<_> = std::env::args_os().skip(2).collect();
++        std::process::exit(amer::home::uninstall_main(&args));
++    }
+     #[cfg(windows)]
+     if std::env::args_os().nth(1).as_deref() == Some("--playtest-plan".as_ref()) {
+         if let Err(error) = process::export_playtest_plan() {
+@@ -1219,6 +1228,14 @@ fn main() {
              window_state::event(window, event);
          })
          .invoke_handler(tauri::generate_handler![
@@ -5382,6 +5982,8 @@ index a90db66..d09f3a9 100644
 +            amer::clean::clean_install,
 +            amer::clean::clean_restart,
 +            amer::clean::clean_open_backup,
++            amer::home::home_status,
++            amer::home::home_move,
              bootstrap,
              finish_close,
              platform::check_setup,
@@ -5462,7 +6064,7 @@ index 3a1c9e2..6a834c1 100644
  pub(crate) use backup::before_native;
 diff --git a/launcher/src-tauri/src/save_import/export.rs b/launcher/src-tauri/src/save_import/export.rs
 new file mode 100644
-index 0000000..cc2c761
+index 0000000..6c59c15
 --- /dev/null
 +++ b/launcher/src-tauri/src/save_import/export.rs
 @@ -0,0 +1,125 @@
@@ -5484,9 +6086,9 @@ index 0000000..cc2c761
 +    linked(meta)
 +}
 +
-+type Contents = BTreeMap<PathBuf, (u64, String)>;
++pub(crate) type Contents = BTreeMap<PathBuf, (u64, String)>;
 +
-+fn contents(root: &Path) -> Result<Contents> {
++pub(crate) fn contents(root: &Path) -> Result<Contents> {
 +    let mut found = Contents::new();
 +    let mut pending = vec![root.to_owned()];
 +    while let Some(dir) = pending.pop() {
@@ -6397,10 +6999,10 @@ index e7eaf09..522047c 100644
  }
 diff --git a/launcher/src/clean-install.ts b/launcher/src/clean-install.ts
 new file mode 100644
-index 0000000..8515284
+index 0000000..f196a01
 --- /dev/null
 +++ b/launcher/src/clean-install.ts
-@@ -0,0 +1,186 @@
+@@ -0,0 +1,188 @@
 +// Amer Launcher: System → Clean install. The backend backs up and verifies
 +// saves before the first deletion (src-tauri/src/amer/clean.rs).
 +import { currentSaves, type CurrentSaves } from './api/saves'
@@ -6409,6 +7011,7 @@ index 0000000..8515284
 +import { setNotice } from './feedback'
 +import { t } from './i18n'
 +import { flushPendingWrites } from './flush'
++import { renderHomeRow } from './home'
 +import { saveDate, slotCount } from './pages/saves/confirm'
 +import { formatBytes, isBusyProcess, tx } from './render'
 +import { state } from './state'
@@ -6439,6 +7042,7 @@ index 0000000..8515284
 +  const busy = isBusyProcess() || state.runtimeBusy || state.updateInstalling ? ' disabled' : ''
 +  return `<section id="clean-install" aria-labelledby="clean-heading">
 +    <div class="card-head"><h2 class="card-title" id="clean-heading">${tx('Clean install')}</h2></div>
++    ${renderHomeRow()}
 +    <div class="clean-row">
 +      <p>${tx('Delete caches, settings and mods to start fresh. Your saves are backed up to Downloads first.')}</p>
 +      <div class="clean-buttons">
@@ -6629,6 +7233,82 @@ index 9881f83..1eee31b 100644
    {
      key: 'console',
      label: 'Console profile',
+diff --git a/launcher/src/home.ts b/launcher/src/home.ts
+new file mode 100644
+index 0000000..da2ffc6
+--- /dev/null
++++ b/launcher/src/home.ts
+@@ -0,0 +1,70 @@
++// Amer Launcher: everything of Amer in one folder (src-tauri/src/amer/home.rs). A new installation starts that way. One with its
++// data still in Windows' AppData is asked once at the start; System keeps the button.
++import { backendText } from './backend-text'
++import { confirmAction } from './confirm'
++import { setNotice } from './feedback'
++import { flushPendingWrites } from './flush'
++import { t } from './i18n'
++import { el, formatBytes, isBusyProcess, tx } from './render'
++import { state } from './state'
++import { esc } from './ui'
++import { invoke } from '@tauri-apps/api/core'
++
++interface Home { from: string, to: string, size: number }
++
++const KEY = 'amer.homeAsked'
++let home: Home | null = null
++
++export function renderHomeRow(): string {
++  return `<div class="clean-row" id="home-row"${home ? '' : ' hidden'}>
++    <p>${tx('Settings, saves, shaders and logs are in another folder. Amer can keep everything in its own.')}</p>
++    <div class="clean-buttons"><button type="button" class="btn" data-action="home-move">${tx('Move into one folder')}…</button></div>
++  </div>`
++}
++
++/** Once at the start, behind every other question. */
++export async function offerHome(): Promise<void> {
++  home = await invoke<Home | null>('home_status').catch(() => null)
++  const row = el('home-row')
++  if (row) row.hidden = !home
++  if (!home || state.firstRunPending || state.process?.active) return
++  try { if (localStorage.getItem(KEY) === '1') return } catch { /* Asked every time. */ }
++  let open = document.querySelector<HTMLDialogElement>('dialog[open]')
++  while (open) {
++    const dialog = open
++    await new Promise(resolve => dialog.addEventListener('close', resolve, { once: true }))
++    open = document.querySelector<HTMLDialogElement>('dialog[open]')
++  }
++  if (state.process?.active) return
++  try { localStorage.setItem(KEY, '1') } catch { /* Asked again next time. */ }
++  await moveHome()
++}
++
++export async function moveHome(): Promise<void> {
++  if (!home) return
++  const busy = () => isBusyProcess() || state.runtimeBusy || state.modsBusy || !!state.setupBusy || state.updateInstalling || state.updateChecking
++  const yes = await confirmAction(t('Everything of Amer in one folder'), `<p>${tx('Your settings, saves, shaders and logs ({0}) are in a hidden Windows folder. Amer can move them next to the launcher: one tidy folder, and uninstalling leaves nothing behind.', formatBytes(home.size))}</p>
++    <p class="save-path"><bdi dir="ltr">${esc(home.from)}</bdi><br>→ <bdi dir="ltr">${esc(home.to)}</bdi></p>
++    <p>${tx('Saves are copied and compared before the old ones are deleted. Then Amer restarts.')}</p>`, t('Move now'), t('Later'))
++  if (!yes) return
++  if (busy()) {
++    setNotice(t('Wait for the current task to finish first.'), true)
++    return
++  }
++  const dialog = document.createElement('dialog')
++  dialog.className = 'save-confirm'
++  dialog.innerHTML = `<h2>${tx('Everything of Amer in one folder')}</h2><p role="status">${tx('Moving… Please keep Amer open.')}</p>`
++  dialog.oncancel = event => event.preventDefault()
++  document.body.append(dialog)
++  dialog.showModal()
++  try {
++    if (state.runtimeAuto?.active) await state.runtimeAuto.stop()
++    await flushPendingWrites()
++    await invoke('home_move')
++    await invoke('clean_restart')
++  } catch (error) {
++    dialog.close()
++    dialog.remove()
++    setNotice(backendText(String(error)), true)
++  }
++}
 diff --git a/launcher/src/i18n.ts b/launcher/src/i18n.ts
 index b5d95c8..eabd37a 100644
 --- a/launcher/src/i18n.ts
@@ -6673,6 +7353,27 @@ index b5d95c8..eabd37a 100644
    if (!args.length) return text
    // Keep the two operands together in an RTL sentence. The inner isolates
    // still protect each operand (including Arabic digits and localized units).
+diff --git a/launcher/src/main.ts b/launcher/src/main.ts
+index 129a022..5bd1a0c 100644
+--- a/launcher/src/main.ts
++++ b/launcher/src/main.ts
+@@ -24,6 +24,7 @@ import { changeMods, refreshMods, setMod } from './pages/mods'
+ import { setQuitGame } from './pages/quit-game'
+ import { setFixedPages, setPlayPage } from './long-page'
+ import { setKeepNews, startNews } from './whats-new'
++import { offerHome } from './home'
+ import { applyNativeDefault } from './native-default'
+ import { askForReports, reportCrash, setCrashReports } from './reports'
+ import {
+@@ -778,7 +779,7 @@ async function detectHardware(): Promise<void> {
+ }
+ 
+ state.runtimeAuto = createRuntimeAuto()
+-void main().catch(error => {
++void main().then(offerHome).catch(error => {
+   if (el('notice')) setNotice(error, true)
+   else {
+     // Bootstrap can fail before the config needed by mountShell exists.
 diff --git a/launcher/src/mods.ts b/launcher/src/mods.ts
 index 48f5d99..984f9cf 100644
 --- a/launcher/src/mods.ts
@@ -6787,18 +7488,22 @@ index acf3ab1..5b0487b 100644
      cellClass += ' wide'
      controlHtml = `<input id="${id}" class="input" type="text" data-option="${esc(field.key)}" dir="ltr"
 diff --git a/launcher/src/shell.ts b/launcher/src/shell.ts
-index c9916d0..e55f843 100644
+index c9916d0..1e3649f 100644
 --- a/launcher/src/shell.ts
 +++ b/launcher/src/shell.ts
-@@ -1,3 +1,4 @@
+@@ -1,3 +1,5 @@
 +import { clearShaderCache, startCleanInstall } from './clean-install'
++import { moveHome } from './home'
  import { closeDropdown, dropdownTarget, syncDropdowns } from './dropdown'
  import { parents } from './pages/settings/sections'
  import { requiredSetupFailure, syncRunnerControls } from './runner-settings'
-@@ -1038,6 +1039,19 @@ async function runAction(name: string, triggerBtn?: HTMLButtonElement): Promise<
+@@ -1038,6 +1040,22 @@ async function runAction(name: string, triggerBtn?: HTMLButtonElement): Promise<
          setNotice(t('Could not open the native log folder. Check {0}.', '%LOCALAPPDATA%\\VodkaContinued\\Native'), true)
        }
        break
++    case 'home-move':
++      await moveHome()
++      break
 +    case 'clean-cache':
 +      await clearShaderCache()
 +      break
