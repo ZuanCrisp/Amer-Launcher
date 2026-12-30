@@ -12,6 +12,7 @@ use serde_json::Value;
 
 pub(crate) mod addons;
 pub(crate) mod clean;
+pub(crate) mod home;
 pub(crate) mod saves;
 
 /// The build number of this release, 0 for one built by hand. A rebuilt release has a higher one.

@@ -149,6 +149,18 @@ mod amer_tests {
 '''
 
 
+def folders(launcher):
+    """Everything in the launcher's own folder. The shader cache is larp-more-better's own "beside the launcher", where nothing is in
+    its folder in %LOCALAPPDATA% yet; the page offers to move what is there."""
+    rule(launcher / "src/lib.rs", "the launcher's own files", r"(pub fn state_dir\(\) -> Result<PathBuf> \{\n)", lambda m: m[1] + """    #[cfg(windows)]
+    if let Some(root) = std::env::current_exe().ok().and_then(|exe| Some(exe.parent()?.to_owned())) {
+        return Ok(root.join("data").join("launcher"));
+    }
+""", count=1)
+    rule(launcher / "src/frontier.rs", "the shader folder", r"(fn managed_cache_dir\(root: &Path, cfg: &LmbConfig, local_app_data: Option<&Path>\) -> PathBuf \{\n)",
+         lambda m: m[1] + '    let local_app_data = local_app_data.filter(|local| local.join("larp-more-better").is_dir());\n', count=1)
+
+
 def without_tests(text):
     """larp-more-better's tests of its launcher stay with its launcher: they need its own window."""
     out, skip = [], False
@@ -184,6 +196,13 @@ def window(launcher, app):
     rule(main, "the window's start",
          r"#\[cfg\(windows\)\]\s*\{\s*window::run\(root\)\s*\}\s*#\[cfg\(not\(windows\)\)\]\s*\{\s*self_test\(\)\s*\}",
          lit("window::run(root)"))
+    rule(main, "the uninstaller's way in", r"\nfn main\(\) -> ExitCode \{\n", lit("""
+fn main() -> ExitCode {
+    if env::args_os().nth(1).as_deref() == Some(amer::home::UNINSTALL.as_ref()) {
+        let args: Vec<_> = env::args_os().skip(2).collect();
+        return amer::home::uninstall_main(&args).into();
+    }
+"""), count=1)
     rule(main, "the start of the game", r"(?s)(?<!\|\| )launch::play_with_options\((root,[^()]*(?:\([^()]*\)[^()]*)*)\)",
          lambda m: f"amer::addons::play(root, || launch::play_with_options({m[1]}))")
 
@@ -205,6 +224,7 @@ def main():
     shutil.copytree(REPO / "app/src-tauri", app, dirs_exist_ok=True, ignore=shutil.ignore_patterns("target", "gen"))
     shutil.copytree(REPO / "app/ui", app / "ui")
     names(launcher)
+    folders(launcher)
     window(launcher, app)
     version = args.version.lstrip("v")
     if version:

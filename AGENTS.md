@@ -83,6 +83,13 @@ The issue "Amer LARP workflow failed" has the first errors and the end of the lo
 
 An add-on whose new release does not fit keeps its old version, with a ⚠️ in the run's summary. To stay on a version, add `"hold": true` to its `pin.json`.
 
+## One folder
+
+Settings, saves, mods and logs are beside `Amer-LARP.exe` by LMB's own way. `prepare.py` (`folders`) brings the rest there: the shader cache's default folder, and what LMB's launcher
+notes in `%LOCALAPPDATA%\LarpLauncher`, now `data/launcher`. WebView2's files are in `data/webview`. An old shader cache is offered to be moved with LMB's own button. The uninstaller lets
+the launcher clean up (`--amer-uninstall`, `amer/home.rs` has the exit codes). What something new makes beside the launcher belongs in `FOLDERS` or `FILES` there: `test-setup.ps1`
+installs, uses and uninstalls the finished Setup in every run and stops it when anything stays.
+
 ## Known facts that look like bugs
 
 - `release-manifest.json` is LMB's with our own file list. Its launcher copies an installation by that list and Update compares with it, so it must be right.

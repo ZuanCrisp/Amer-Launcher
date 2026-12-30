@@ -87,7 +87,7 @@ fn total(paths: &[PathBuf]) -> u64 {
     paths.iter().map(|p| size(p)).sum()
 }
 
-fn delete(path: &Path) -> Result<()> {
+pub(crate) fn delete(path: &Path) -> Result<()> {
     let meta = match fs::symlink_metadata(path) {
         Ok(meta) => meta,
         Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(()),

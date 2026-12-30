@@ -124,7 +124,8 @@ def main():
     # The uninstaller removes exactly what the installer put there, then the folders this leaves empty.
     windows = lambda name: '"$INSTDIR\\' + name.replace("/", "\\") + '"'
     folders = {"/".join(n.split("/")[:i]) for n in names for i in range(1, n.count("/") + 1)}
-    lines = [f"Delete {windows(n)}" for n in sorted(names)] + [f"RMDir {windows(f)}" for f in sorted(folders, key=lambda f: (-f.count("/"), f))]
+    # (The launcher goes last of all: it does the rest of the work.)
+    lines = [f"Delete {windows(n)}" for n in sorted(names) if n != "Amer-LARP.exe"] + [f"RMDir {windows(f)}" for f in sorted(folders, key=lambda f: (-f.count("/"), f))]
     (args.out / "uninstall-files.nsh").write_text("\n".join(lines) + "\n", encoding="ascii")
 
     info = json.loads((args.work / "dl/release.json").read_text(encoding="utf-8"))

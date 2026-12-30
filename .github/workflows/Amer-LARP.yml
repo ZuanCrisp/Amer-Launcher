@@ -242,6 +242,18 @@ jobs:
           if ((Get-Item "$dist\Amer-LARP-Setup.exe").Length -lt 100MB) { throw "The installer is unexpectedly small" }
           Remove-Item "$dist\uninstall-files.nsh"
 
+      - name: Install, use and uninstall it
+        shell: pwsh
+        timeout-minutes: 10
+        run: ./amer/scripts/larp/test-setup.ps1 -Setup dist/Amer-LARP-Setup.exe -Name 'Amer LARP' -Launcher Amer-LARP.exe -Id app.zuancrisp.amer-larp
+
+      # As an installed launcher does it, on the finished package.
+      - name: Try the package as an update
+        env:
+          AMER_ZIP: ${{ github.workspace }}/dist/Amer-LARP-win64.zip
+          CARGO_PROFILE_DEV_DEBUG: 0
+        run: cd work/source/launcher/apps/larp-launcher && cargo test --lib amer_
+
       - uses: actions/upload-artifact@v4
         with:
           name: larp-${{ matrix.tag }}

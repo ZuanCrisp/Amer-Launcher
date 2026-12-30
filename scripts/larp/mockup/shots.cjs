@@ -38,6 +38,11 @@ const server = http.createServer((req, res) => {
   await page.evaluate(() => window.PUSH({ page: 'native', native: window.NATIVE })); await shot('native')
   await page.evaluate(() => window.PUSH({ native: { ...window.NATIVE, phase: 'fresh', running: false, stages: window.DUMP.native.stages, action: { do: 'nativeStart', label: 'Prepare to play' }, packsText: 'Nothing made yet' } })); await shot('native-start')
   await page.evaluate(() => window.PUSH({ page: 'home', smartOffer: true, native: null })); await page.waitForSelector('dialog[open]'); await shot('smart')
+  // The question of an installation with its shaders in Local.
+  await page.addInitScript(() => { window.DUMP_SHADER = { portable: false, custom: false, size: '3.2 GB', dir: 'C:\\Users\\Player\\AppData\\Local\\larp-more-better\\cache-v07' } })
+  await page.reload(); await page.waitForSelector('#nav .nv')
+  await page.evaluate(() => window.PUSH({ page: 'home', shader: { ...window.DUMP.state.shader, ...window.DUMP_SHADER } }))
+  await page.waitForSelector('dialog[open]', { timeout: 9000 }); await shot('home-folder')
   await browser.close(); server.close()
   console.log(errors.length ? 'PROBLEMS\n' + [...new Set(errors)].join('\n') : 'no page errors')
   process.exitCode = errors.length ? 1 : 0

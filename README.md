@@ -49,6 +49,9 @@ paused. You do it once. After an update from Amer LARP v0.8.1 you can keep playi
 | **Mods** | Amer's add-ons, VISE, and your own mods. Drop files anywhere in the window |
 | **Tools** | Saves, shader cache, snapshots, Steam and desktop shortcuts, bug reports, themes, Clean install |
 
+**One folder.** Settings, saves, shaders, logs and mods all stand beside `Amer-LARP.exe`. Uninstalling removes all of it, with a copy of your saves in Downloads if you want one.
+Your title files are not touched.
+
 - **Saves.** Saves of Amer [Vodka], larp and larp-more-better are found by themselves. For anything else, **Pick folder**: any
   folder around the saves will do. Your own saves are backed up before every import and restore, and Undo brings them back.
 - **Check for updates** is at the bottom left of the window. An update keeps your saves, settings and mods.

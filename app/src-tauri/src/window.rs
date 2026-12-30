@@ -244,6 +244,7 @@ pub fn run(root: &Path) -> Result<()> {
     let (send, receive) = channel::<Work>();
     let link = Link { root: root.clone(), send, emotes: Arc::default() };
     let managed = link.clone();
+    amer::home::tidy(&root);
     tauri::Builder::default()
         .plugin(tauri_plugin_single_instance::init(|app, _, _| {
             if let Some(window) = app.get_webview_window("main") {
@@ -298,7 +299,8 @@ pub fn run(root: &Path) -> Result<()> {
             })?;
             opened.recv().context("The launcher stopped while it opened")??;
             let config = app.config().app.windows.first().context("No window")?.clone();
-            let window = WebviewWindowBuilder::from_config(app.handle(), &config)?.build()?;
+            let files = amer::home::webview(&app.state::<Link>().root);
+            let window = WebviewWindowBuilder::from_config(app.handle(), &config)?.data_directory(files).build()?;
             // Small screens and a large Windows text size: never larger than the screen.
             if let Ok(Some(monitor)) = window.current_monitor() {
                 let scale = monitor.scale_factor();

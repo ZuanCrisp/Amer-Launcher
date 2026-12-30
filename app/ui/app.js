@@ -107,6 +107,15 @@ async function smartOffer() {
   smart === null ? send('dismiss') : act(catalogue.ids[smart ? 'useSmart' : 'keepFull'])
 }
 
+/** An installation from before keeps its shaders in a hidden folder of Windows. Asked once; Tools, Shader cache has the button. */
+async function offerFolder() {
+  const { shader: s, writable } = state
+  if (s.portable || s.custom || !writable || state.page !== 'home' || localStorage.getItem('amer.homeAsked') === '1' || document.querySelector('dialog[open]')) return
+  localStorage.setItem('amer.homeAsked', '1')
+  const move = await confirm('Everything of Amer in one folder', `<p>Settings, saves and mods are beside the launcher already. Only the shader cache (${esc(s.size)}) is in a hidden Windows folder. Amer can move it here: one tidy folder, and uninstalling leaves nothing behind.</p><p class="save-path"><bdi>${esc(s.dir)}</bdi></p>`, 'Move now', 'Later')
+  if (move) act(catalogue.ids.cachePortable)
+}
+
 // What a button of Amer's own does, by its name.
 const COMMANDS = {
   palette: () => openPalette(true),
@@ -266,6 +275,7 @@ try {
   apply(catalogue.state)
   followPads()
   followController()
+  setTimeout(() => offerFolder().catch(failed), 4000)
 } catch (error) {
   $('#opening').textContent = `The launcher could not open: ${error}`
 }
