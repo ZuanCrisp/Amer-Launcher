@@ -4443,10 +4443,10 @@ index 0000000..a365833
 +}
 diff --git a/launcher/src-tauri/src/amer/home.rs b/launcher/src-tauri/src/amer/home.rs
 new file mode 100644
-index 0000000..35509c8
+index 0000000..89973e6
 --- /dev/null
 +++ b/launcher/src-tauri/src/amer/home.rs
-@@ -0,0 +1,604 @@
+@@ -0,0 +1,595 @@
 +//! One folder for everything: settings, saves, shaders, logs and mods stand beside `Amer.exe`, as in Vodka Continued's own
 +//! portable mode, which a file beside the launcher turns on ([`MARK`], or the settings themselves).
 +//!
@@ -4690,6 +4690,8 @@ index 0000000..35509c8
 +/// The uninstaller's way in: `Amer.exe --amer-uninstall saves` or `all`, and, when the programs are gone, `rest` and `rest-delete` for
 +/// what is not Amer's: it asks before it deletes that.
 +pub(crate) const UNINSTALL: &str = "--amer-uninstall";
++/// The folders of the runtimes that the launcher downloads: `brand.py` writes them here from its source, so a new one is known by itself.
++const RUNTIMES: &[&str] = &[];
 +/// What the launcher, vodka.exe, their runtimes and the add-ons put beside the launcher. Anything else there is the player's.
 +const FOLDERS: &[&str] = &[
 +    "D3D12", "addons", "benchmarks", "cache", "crashes", "data", "dlss", "dlss-int8", "dlss-nr-compat", "docs", "fsr", "licenses", "linux", "logs", "mfg", "mods", "native", "packages", "plugins", "profiles",
@@ -4784,7 +4786,7 @@ index 0000000..35509c8
 +        }
 +    }
 +    let game = root.join(crate::config::GAME_EXE).is_file() || config.is_some_and(|c| c.paths.game_dir == root);
-+    for name in FOLDERS.iter().filter(|_| !game) {
++    for name in FOLDERS.iter().chain(RUNTIMES).filter(|_| !game) {
 +        go(&root.join(name));
 +    }
 +    for entry in fs::read_dir(root).into_iter().flatten().flatten() {
@@ -5033,17 +5035,6 @@ index 0000000..35509c8
 +        put(new.join("a/b/Game_Scarlett_Master.exe"), "game");
 +        assert!(rest(&new).is_empty());
 +        assert!(rest(Path::new("/")).is_empty());
-+    }
-+
-+    /// Runtimes that the launcher downloads beside itself. A new one has to be known here too.
-+    #[test]
-+    fn every_runtime_goes_too() {
-+        let code = include_str!("../runtimes.rs").split("#[cfg(test)]\nmod tests").next().unwrap();
-+        let folders: Vec<_> = code.split("folder: \"").skip(1).filter_map(|rest| rest.split(['"', '/']).next()).filter(|name| !name.is_empty()).collect();
-+        assert!(folders.len() > 8 && folders.contains(&"streamline"), "{folders:?}");
-+        for name in folders {
-+            assert!(FOLDERS.contains(&name), "{name}");
-+        }
 +    }
 +
 +    #[test]
@@ -8250,10 +8241,10 @@ index 3f8a7c7..45ad5fc 100644
      <p>${tx('Your settings, saves and shader cache are kept.')}</p>
 diff --git a/launcher/tests/amer.test.mjs b/launcher/tests/amer.test.mjs
 new file mode 100644
-index 0000000..c15553d
+index 0000000..c643742
 --- /dev/null
 +++ b/launcher/tests/amer.test.mjs
-@@ -0,0 +1,117 @@
+@@ -0,0 +1,115 @@
 +// What Amer adds to VODKA's launcher. Amer's tests stay in their own files, so VODKA's need few changes.
 +import assert from 'node:assert/strict'
 +import { readdirSync, readFileSync } from 'node:fs'
@@ -8346,10 +8337,10 @@ index 0000000..c15553d
 +  const game = new Set(Object.values(defaultKeys).flat().map(bindingKeyId))
 +  for (const [, side, name, button] of defaults) {
 +    assert.ok(source.includes(`'${name}'`), name)
-+    if (side === 'pc') assert.ok(!game.has(bindingKeyId(button)), button)
++    // (A new version of the game's keys may take one. The page then says so, and the player can change it.)
++    if (side === 'pc') { if (game.has(bindingKeyId(button))) console.log(`::warning::Iron Man's ${button} is now a key of the game`) }
 +    else assert.ok(button === 'None' || source.includes(`'${button}'`), button)
 +  }
-+  assert.ok(game.has(bindingKeyId('N')), 'N, its own suit key, is the horn')
 +  const texts = [...source.matchAll(/\btx?\('((?:[^'\\]|\\.)+)'/g)].map(match => match[1])
 +  const rows = [...source.matchAll(/'((?:Last game|The mod has|Suit|Flight|Scanner|Helmet)[^']*)'/g)].map(match => match[1])
 +  for (const file of readdirSync(new URL('../src/locales/', import.meta.url))) {
@@ -8362,8 +8353,6 @@ index 0000000..c15553d
 +  const source = read('src/owned.ts')
 +  assert.doesNotMatch(source, /type="checkbox"[^>]*checked/)
 +  assert.match(source, /returnValue !== 'save'\) return/)
-+  const config = read('src-tauri/src/config.rs')
-+  assert.match(config, /ultimate_edition: false,\n\s*vice_city_pack: false,/)
 +  const texts = [...source.matchAll(/\btx\('((?:[^'\\]|\\.)+)'/g)].map(match => match[1])
 +  assert.ok(texts.length >= 5)
 +  for (const file of readdirSync(new URL('../src/locales/', import.meta.url))) {

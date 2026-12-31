@@ -243,6 +243,19 @@ def theme(launcher: Path) -> None:
          lambda m: '"' + ";".join(["ember", *(s for s in sent if not (m[1] and s.startswith("accent=")))]) + (m[1] or "") + '"')
 
 
+def runtimes(launcher: Path) -> None:
+    """The uninstaller has to know every folder that the launcher downloads a runtime into (amer/home.rs)."""
+    source, home = launcher / RUST / "runtimes.rs", launcher / RUST / "amer/home.rs"
+    if not home.is_file():
+        return
+    code = (lambda p: p.read_bytes().decode('utf-8'))(source).split("#[cfg(test)]\nmod tests")[0] if source.is_file() else ""
+    folders = sorted({name for name in re.findall(r'\bfolder: "([A-Za-z0-9_-]+)[/"]', code)})
+    if not folders:
+        warn("runtimes.rs names no folder any more: the uninstaller asks about new ones")
+    text = (lambda p: p.read_bytes().decode('utf-8'))(home).replace("const RUNTIMES: &[&str] = &[];", "const RUNTIMES: &[&str] = &[" + ", ".join(f'"{f}"' for f in folders) + "];")
+    home.write_bytes(text.encode("utf-8"))
+
+
 def locales(launcher: Path) -> None:
     """Adds Amer's own texts to every language file. One that is not translated yet shows in English."""
     texts = json.loads((Path(__file__).parent / "locales.json").read_text(encoding="utf-8"))
@@ -270,6 +283,7 @@ def main() -> int:
     logo(launcher)
     theme(launcher)
     locales(launcher)
+    runtimes(launcher)
     print(f"branded {launcher}")
     return 0
 

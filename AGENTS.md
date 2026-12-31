@@ -160,7 +160,7 @@ Everything stands beside `Amer.exe`: settings, saves (`data/`), shaders (`cache/
 only decides it. A new installation writes `vodka-portable.txt` there. One with data in `%APPDATA%\app.skuza.vodka` is asked once (`src/home.ts`), and System keeps a button:
 saves are copied and compared, the rest is renamed, an error puts everything back, and the old folder goes at the start after the restart. The folder names are Vodka's.
 **The uninstaller lets the launcher do the work** (`Amer.exe --amer-uninstall saves|all|rest|rest-delete`; the exit codes are in `home.rs`). A new file or folder that something makes
-beside the launcher belongs in `FOLDERS` or `FILES` there. `test-setup.ps1` installs, uses and uninstalls the finished Setup in every run, and stops it when anything stays.
+beside the launcher belongs in `FOLDERS` or `FILES` there. `test-setup.ps1` installs, uses and uninstalls the finished Setup in every run, and stops it when the launcher, its data or the saves are not handled; anything else that stays is a warning.
 Not removed: the game's folder, and driver caches that other games share.
 
 That folder in `%APPDATA%` is Vodka Continued's own too. When its launcher is installed (or, once Amer has its own folder, when somebody else uses that one), nothing is moved from there and

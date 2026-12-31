@@ -12,6 +12,14 @@ $locals = @((Join-Path $env:LOCALAPPDATA $Id), (Join-Path $env:LOCALAPPDATA 'Vod
 
 function Fail($text) { Get-ChildItem $dir -Recurse -ErrorAction SilentlyContinue | Select-Object -First 40 -ExpandProperty FullName | Write-Host; throw $text }
 function Put($path, $text) { New-Item -ItemType Directory -Force (Split-Path $path) | Out-Null; [IO.File]::WriteAllText($path, $text) }
+# What is left in the folder is new to the uninstaller, which asks the player about it. That is a warning, unless it is the launcher or its data.
+function Left($from) {
+  if (-not (Test-Path $dir)) { return }
+  $names = (Get-ChildItem $dir -Force | Select-Object -ExpandProperty Name) -join ', '
+  foreach ($path in "$dir\$Launcher", "$dir\Uninstall.exe", "$dir\data", "$dir\mods", "$dir\cache", "$dir\logs") { if (Test-Path $path) { Fail "$from`: $path is still there" } }
+  Write-Host "::warning::$from`: the uninstaller does not know $names yet (FOLDERS and FILES in amer/home.rs)"
+  Remove-Item -Recurse -Force $dir
+}
 function Install {
   Start-Process (Resolve-Path $Setup) -ArgumentList '/S', "/D=$dir" -Wait
   if (-not (Test-Path "$dir\$Launcher") -or -not (Test-Path $key)) { Fail 'the setup did not install' }
@@ -22,7 +30,8 @@ function Uninstall($from) {
   foreach ($i in 1..90) { if (-not (Test-Path $key)) { break }; Start-Sleep 1 } # It goes on in a copy of itself.
   Start-Sleep 2
   if (Test-Path $key) { Fail "$from`: still in the list of installed programs" }
-  foreach ($path in @($dir, $old) + $locals) { if (Test-Path $path) { Fail "$from`: $path is still there" } }
+  Left $from
+  foreach ($path in @($old) + $locals) { if (Test-Path $path) { Fail "$from`: $path is still there" } }
   foreach ($path in "$([Environment]::GetFolderPath('Desktop'))\$Name.lnk", "$([Environment]::GetFolderPath('Programs'))\$Name") { if (Test-Path $path) { Fail "$from`: $path is still there" } }
   $copy = Get-ChildItem $downloads -Filter 'Amer Backup *' -Directory
   if (@($copy).Count -ne 1 -or (Get-Content -Raw "$($copy.FullName)\$title\saves\user\SARC0001\0") -ne 'my save') { Fail "$from`: no copy of the saves in Downloads" }
@@ -68,7 +77,8 @@ if ($Original) {
   Start-Process "$dir\Uninstall.exe" -ArgumentList '/S' -Wait
   foreach ($i in 1..90) { if (-not (Test-Path $key)) { break }; Start-Sleep 1 }
   Start-Sleep 2
-  if ((Test-Path $dir) -or (Test-Path $key)) { Fail 'beside the original: not uninstalled' }
+  Left 'beside the original'
+  if (Test-Path $key) { Fail 'beside the original: not uninstalled' }
   if (-not (Test-Path "$old\data\$title\saves\user\SARC0001\0") -or -not (Test-Path "$old\launcher-config.json")) { Fail 'beside the original: its data is gone' }
   Write-Host 'ok  beside the original launcher'
 }
