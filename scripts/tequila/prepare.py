@@ -161,7 +161,7 @@ def page(launcher):
     rule(main, r'alt="Tequila"', 'alt="Amer Tequila"', needed=False)
     # The header keeps to the launcher itself. Tequila's own links are under About, with the credits.
     rule(main, r'\s*<button type="button" class="top-(?:fluxer|bmc)-btn"[\s\S]*?</button>', "", count=2)
-    rule(main, r"(\n  const frameEl = el\('app-frame'\))", lambda m: "\n  startAmer({ config: () => config, busy: () => isBusyProcess() || gameRuns(), notice: setNotice, esc, formatBytes, modsChanged: () => void modsPage.refresh() })" + m[1], count=1)
+    rule(main, r"(\n  const frameEl = el\('app-frame'\))", lambda m: "\n  startAmer({ config: () => config, busy: () => isBusyProcess() || gameRuns(), notice: setNotice, esc, formatBytes, setLaunch: setLaunchOptionValue, modsChanged: () => void modsPage.refresh() })" + m[1], count=1)
     rule(main, r"\$\{renderAbout\(\)\}`", "${amerClean()}\n      ${renderAbout()}`", count=1)
     rule(main, r'<span data-no-i18n>Tequila v(\$\{esc\(boot\?\.appVersion \|\| packageVersion\)\})</span>', lambda m:
          f'<span data-no-i18n>Amer Tequila v{m[1]}</span> <button type="button" class="link-btn" data-action="open-link" data-link="amer">GitHub</button>', count=1)

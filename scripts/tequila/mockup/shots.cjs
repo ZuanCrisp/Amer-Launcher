@@ -89,7 +89,7 @@ function fakeBackend([boot, update]) {
     page.on('pageerror', e => errors.push(e.message))
     page.on('console', m => { if (/Content Security Policy/.test(m.text())) errors.push(m.text().slice(0, 200)) })
     await page.addInitScript(language => { try { localStorage.setItem('tequila.setupSeen', '1'); localStorage.setItem('tequila.language', language) } catch {} }, language)
-    await page.addInitScript(on => { window.oneFolder = on }, oneFolder)
+    await page.addInitScript(on => { window.oneFolder = on; try { if (!on) localStorage.setItem('amer.ownedAsked', '1') } catch {} }, oneFolder)
     await page.addInitScript(fakeBackend, [boot, update])
     await page.goto(url)
     return page
@@ -152,6 +152,18 @@ function fakeBackend([boot, update]) {
   await page.locator('.amer-dialog [value="move"]').click()
   await page.waitForTimeout(300)
   if (!await page.evaluate(() => window.calls.some(([c]) => c === 'amer_home_move'))) errors.push('Move now moves nothing')
+  await page.close()
+  // Later, and then which extra content the player owns: nothing is checked, and only what they check is turned on.
+  page = await open({}, 'en', false, true)
+  await page.locator('.amer-dialog [value=""]').click({ timeout: 9000 })
+  await page.locator('.amer-dialog [name="viceCityPack"]').waitFor({ timeout: 6000 })
+  if (await page.locator('.amer-dialog input:checked').count() || await page.locator('.amer-dialog [value="save"]').isEnabled()) errors.push('extra content is checked already')
+  await page.screenshot({ path: path.join(out, 'owned.png') })
+  await page.locator('.amer-dialog [name="viceCityPack"]').check()
+  await page.locator('.amer-dialog [value="save"]').click()
+  await page.waitForTimeout(700)
+  const owned = await page.evaluate(() => window.calls.filter(([c]) => c === 'save_config').at(-1)?.[1].config.launch)
+  if (owned?.viceCityPack !== true || owned?.ultimateEdition) errors.push('extra content is saved as ' + JSON.stringify([owned?.ultimateEdition, owned?.viceCityPack]))
   await page.close()
   // The header in every width and in long languages.
   for (const language of ['en', 'de', 'fr', 'ru', 'ja']) for (const width of [1920, 1280, 1024]) {

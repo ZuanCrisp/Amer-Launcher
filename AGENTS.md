@@ -86,6 +86,8 @@ something new makes beside the launcher belongs in `FOLDERS` or `FILES` there: `
 That folder in `%APPDATA%` is Tequila's own too. When its launcher is installed (or, once Amer has its own folder, when somebody else uses that one), nothing is moved from there and
 uninstalling leaves it alone.
 
+**Extra content** (Ultimate Edition, Vice City Pack) stays off until the player says that they own it: it is sold separately. `offerOwned` in `app/ui/amer.ts` asks once at the start. Do not make it a default.
+
 ## Known facts that look like bugs
 
 - The launcher and `tequila.exe` must name the same build (`TEQUILA_BUILD_ID`); the workflow takes it from the official `tequila.exe`.

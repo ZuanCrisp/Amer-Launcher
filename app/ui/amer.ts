@@ -35,6 +35,8 @@ interface Host {
   notice(text?: unknown, error?: boolean): void
   esc(value: unknown): string
   formatBytes(bytes: number): string
+  /** Changes one launch option and saves it, as its switch does. */
+  setLaunch(key: 'ultimateEdition' | 'viceCityPack', value: boolean): void
   /** Reads the list of mods again. */
   modsChanged(): void
 }
@@ -170,6 +172,33 @@ async function moveHome(): Promise<void> {
   }
 }
 
+/* ---- extra content ---- */
+
+const OWNED = 'amer.ownedAsked'
+const CONTENT = [['ultimateEdition', 'Ultimate Edition'], ['viceCityPack', 'Vice City Pack']] as const
+
+/** Asked once, because saves made with it need it turned on. Never turned on without the answer: it is sold separately. */
+async function offerOwned(): Promise<void> {
+  if (localStorage.getItem(OWNED) === '1') return
+  // A moment later: another question opens when the one before it closes.
+  do await new Promise(done => window.setTimeout(done, 1000))
+  while (host.busy() || !host.config() || document.querySelector('dialog[open]'))
+  const { launch } = host.config() as { launch: Record<string, unknown> }
+  if (launch.ultimateEdition || launch.viceCityPack) return
+  let boxes: HTMLInputElement[] = []
+  const answer = await ask(`<h2>Do you own any extra content?</h2>
+    <p>Saves made with extra content need it turned on. Check only what you own.</p>
+    <div class="amer-clean-list">${CONTENT.map(([key, label]) => `<label><input type="checkbox" name="${key}"><span>${label}</span></label>`).join('')}</div>
+    <p>You can change this later in Settings.</p>
+    <div class="amer-dialog-foot"><button class="btn" value="">I own neither</button><button class="btn primary" value="save" disabled>Save</button></div>`, dialog => {
+    boxes = [...dialog.querySelectorAll<HTMLInputElement>('input')]
+    dialog.addEventListener('change', () => { dialog.querySelector<HTMLButtonElement>('[value="save"]')!.disabled = !boxes.some(box => box.checked) })
+  })
+  localStorage.setItem(OWNED, '1')
+  if (answer !== 'save') return
+  for (const [key] of CONTENT) if (boxes.some(box => box.name === key && box.checked)) host.setLaunch(key, true)
+}
+
 /* ---- Clean install ---- */
 
 export function amerClean(): string {
@@ -245,6 +274,7 @@ async function clean(): Promise<void> {
   const now = new Date()
   const date = [now.getFullYear(), now.getMonth() + 1, now.getDate()].map(n => String(n).padStart(2, '0')).join('-')
   const done = await invoke<Outcome>('amer_clean', { config, items: chosen, date })
+  if (chosen.settings) localStorage.removeItem(OWNED)
   host.notice()
   await ask(`<h2>Clean install finished</h2>
     <p>${esc(t('{0} deleted.', formatBytes(done.freed)))}</p>
@@ -270,7 +300,7 @@ export function startAmer(from: Host): void {
     if (what === 'home') void moveHome().catch(say)
     if (what === 'keys') void invoke('amer_truekeys_editor', { config: host.config() }).catch(say)
   })
-  window.setTimeout(() => void offerHome().catch(say), 5000)
+  window.setTimeout(() => void offerHome().then(offerOwned).catch(say), 5000)
   // The Mod Manager has switches for the same mods, and the game or its folder can be another one now.
   document.addEventListener('click', event => {
     if ((event.target as Element).closest('[data-tab="Mods"], [data-action="mods-refresh"], [data-work], [data-vtoggle], [data-vise]')) window.setTimeout(() => void read(), 600)
