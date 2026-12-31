@@ -54,7 +54,10 @@
     return structuredClone(state)
   }
   window.__TAURI__ = {
-    core: { invoke: async (name, args) => structuredClone(run(name, args)) },
+    core: { invoke: async (name, args) => {
+      if (name === 'clean_sizes') await new Promise(done => setTimeout(done, 1500)) // As slow as with a large shader cache.
+      return structuredClone(run(name, args))
+    } },
     event: { listen: async (name, handler) => { on[name] = handler } },
   }
   window.PUSH = change => { Object.assign(state, change); on.state({ payload: structuredClone(state) }) }

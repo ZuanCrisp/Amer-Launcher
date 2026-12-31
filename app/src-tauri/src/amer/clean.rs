@@ -80,7 +80,19 @@ fn size(path: &Path) -> u64 {
     if !meta.is_dir() {
         return meta.len();
     }
-    fs::read_dir(path).into_iter().flatten().flatten().map(|entry| size(&entry.path())).sum()
+    under(path)
+}
+
+/// A shader cache has a great many files. Windows gives their sizes along with the folder's list; asking for each by its path
+/// opens it, which took long enough for the button to seem dead.
+fn under(dir: &Path) -> u64 {
+    let sizes = fs::read_dir(dir).into_iter().flatten().flatten().map(|entry| match entry.metadata() {
+        Ok(meta) if export::is_link(&meta) => 0,
+        Ok(meta) if meta.is_dir() => under(&entry.path()),
+        Ok(meta) => meta.len(),
+        Err(_) => 0,
+    });
+    sizes.sum()
 }
 
 fn total(paths: &[PathBuf]) -> u64 {
@@ -110,7 +122,7 @@ fn delete_all(paths: &[PathBuf], outcome: &mut Outcome) {
 
 pub(crate) fn sizes(places: &Places, downloads: PathBuf) -> Sizes {
     Sizes {
-        cache: frontier::cache_size_bytes(places.cache),
+        cache: size(places.cache),
         settings: total(&places.settings()),
         mods: total(&addons::installed(places.root)),
         logs: total(&places.logs()),

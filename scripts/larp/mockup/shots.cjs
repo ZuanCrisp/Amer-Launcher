@@ -31,7 +31,7 @@ const server = http.createServer((req, res) => {
   }
   await open('controls'); await page.click('[data-cmd=layout-on]'); await shot('layout')
   await open('tools'); await page.evaluate(() => { document.querySelector('#canvas').scrollTop = 9999 }); await shot('tools-end')
-  await page.click('[data-cmd=clean]'); await page.waitForSelector('.clean-dialog'); await shot('clean'); await page.click('#clean-cancel')
+  await page.click('[data-cmd=clean]'); await page.waitForSelector('.clean-dialog [role=status]', { timeout: 700 }).catch(() => errors.push('Clean install does not show at once')); await page.waitForSelector('#clean-word'); await shot('clean'); await page.click('#clean-cancel')
   await page.evaluate(() => window.PUSH({ page: 'launching', launch: { phase: 'Preparing shaders', fraction: 0.42, message: '1,204 of 2,861 pipelines' } })); await shot('launching')
   await page.evaluate(() => window.PUSH({ launch: null, page: 'setup1' })); await shot('setup1')
   await page.evaluate(() => window.PUSH({ page: 'setup2' })); await shot('setup2')

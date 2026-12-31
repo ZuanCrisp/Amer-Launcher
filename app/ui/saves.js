@@ -93,21 +93,33 @@ const ITEMS = [
 ]
 
 export async function clearCache() {
-  const sizes = await invoke('clean_sizes')
-  return confirm('Clear the shader cache?', `<p>${bytes(sizes.cache)}</p><p class="save-warning">Shaders compile again. The first session takes longer and may stutter.</p>`, 'Clear shader cache')
+  // The question comes at once, its size when it is known: a large cache takes a while to count.
+  const question = confirm('Clear the shader cache?', `<p id="clean-size" role="status">Checking…</p><p class="save-warning">Shaders compile again. The first session takes longer and may stutter.</p>`, 'Clear shader cache')
+  const size = document.querySelector('#clean-size')
+  invoke('clean_sizes').then(sizes => { size.textContent = bytes(sizes.cache) }, () => size.remove())
+  return question
 }
 
 export async function cleanInstall() {
-  const sizes = await invoke('clean_sizes')
+  if (document.querySelector('.clean-dialog')) return
   const dialog = document.createElement('dialog')
   dialog.className = 'save-confirm clean-dialog'
   dialog.setAttribute('aria-labelledby', 'clean-title')
+  // At once, so that the click is seen: a large shader cache takes a while to count.
+  dialog.innerHTML = `<h2 id="clean-title">Clean install</h2><p role="status">Checking…</p>
+    <div class="version-actions"><button type="button" class="btn sm" id="clean-cancel">Cancel</button></div>`
+  $('#clean-cancel', dialog).onclick = () => dialog.close()
+  dialog.onclose = () => dialog.remove()
+  document.body.append(dialog)
+  dialog.showModal()
+  let sizes
+  try { sizes = await invoke('clean_sizes') } catch (error) { dialog.close(); throw error }
+  if (!dialog.open) return
   dialog.innerHTML = `<h2 id="clean-title">Clean install</h2><p>Choose what to delete. The game's files are never touched.</p>
     <div class="clean-list">${ITEMS.map(([key, name, about, on]) => `<label class="clean-item"><input type="checkbox" data-clean="${key}"${on && sizes[key] ? ' checked' : ''}${key === 'saves' && !sizes.saves ? ' disabled' : ''}><span><b>${name}</b>${about ? `<small>${about}</small>` : ''}</span><em>${bytes(sizes[key])}</em></label>`).join('')}</div>
     <div class="clean-box ok">${sizes.saves ? `<p>Your saves are backed up first, to a new folder in:</p><p class="save-path"><bdi>${esc(sizes.downloads)}</bdi></p>` : '<p>There are no saves to back up.</p>'}</div>
     <label class="clean-type"><span>Type CLEAN to continue</span><input class="input" id="clean-word" autocomplete="off" spellcheck="false" maxlength="12"></label><p class="clean-error" id="clean-error" role="alert"></p>
     <div class="version-actions"><button type="button" class="btn sm" id="clean-cancel">Cancel</button><button type="button" class="btn sm primary" id="clean-go" disabled>Delete</button></div>`
-  document.body.append(dialog)
   const boxes = [...dialog.querySelectorAll('[data-clean]')], go = $('#clean-go', dialog), word = $('#clean-word', dialog)
   let locked = false
   dialog.oncancel = event => { if (locked) event.preventDefault() }
@@ -140,5 +152,5 @@ export async function cleanInstall() {
     }
   }
   dialog.oninput()
-  dialog.showModal()
+  boxes.find(box => !box.disabled)?.focus()
 }
