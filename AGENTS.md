@@ -88,7 +88,7 @@ An add-on whose new release does not fit keeps its old version, with a ⚠️ in
 Settings, saves, mods and logs are beside `Amer-LARP.exe` by LMB's own way. `prepare.py` (`folders`) brings the rest there: the shader cache's default folder, and what LMB's launcher
 notes in `%LOCALAPPDATA%\LarpLauncher`, now `data/launcher`. WebView2's files are in `data/webview`. An old shader cache is offered to be moved with LMB's own button. The uninstaller lets
 the launcher clean up (`--amer-uninstall`, `amer/home.rs` has the exit codes). What something new makes beside the launcher belongs in `FOLDERS` or `FILES` there: `test-setup.ps1`
-installs, uses and uninstalls the finished Setup in every run and stops it when anything stays.
+installs, uses and uninstalls the finished Setup in every run and stops it when the launcher or its data stays; anything else that stays is a warning.
 
 ## Known facts that look like bugs
 
