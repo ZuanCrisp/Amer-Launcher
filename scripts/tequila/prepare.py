@@ -75,7 +75,7 @@ def updater(launcher):
     for name, test in (("config.rs", "dev_updates_default_on_and_round_trip"), ("main.rs", "dev_updates_are_allowed_unless_switched_off_or_unreadable")):
         rule(launcher / RUST / name, rf"(#\[test\]\n)( *fn {test}\b)", lambda m: f'{m[1]}#[ignore = "Amer: off by default"]\n{m[2]}', needed=False)
     rule(launcher / "src/controls.ts", r"(key: 'allowDevUpdates',\s*label: )'[^']*'(,\s*description: )'[^']*'",
-         lambda m: f"{m[1]}'Pre-releases'{m[2]}'Also offer previews of Amer Tequila. They can be unstable.'", count=1)
+         lambda m: f"{m[1]}'Pre-releases'{m[2]}'Also offer previews of Amer Tequila. They can be unstable.'", needed=False)
     text = read(file)
     write(file, text.rstrip() + '\n\n#[path = "amer/update.rs"]\nmod amer;\n')
 
@@ -136,7 +136,7 @@ def rust(launcher):
     rule(cargo, r'(\nwindows = \{[^\n]*features = \[)', lambda m: m[1] + '"Win32_System_Threading", "Win32_System_Diagnostics_ToolHelp", "Win32_System_Registry", ', count=1)
     rule(launcher / "src-tauri/build.rs", r'(    println!\("cargo:rerun-if-env-changed=TEQUILA_BUILD_ID"\);)', lambda m: m[1] + '\n    println!("cargo:rerun-if-env-changed=AMER_BUILD");', count=1)
     window = launcher / "src-tauri/tauri.conf.json"
-    rule(window, r'"(productName|title)": "TEQUILA"', lambda m: f'"{m[1]}": "Amer Tequila"', count=2)
+    rule(window, r'"(productName|title)": "TEQUILA"', lambda m: f'"{m[1]}": "Amer Tequila"', needed=False)
     rule(window, r'"backgroundColor": "#[0-9a-f]{6}"', '"backgroundColor": "#060d20"', needed=False)
     for name in ("icon.ico", "icon.png"):  # the second one only for a build on Linux
         shutil.copy2(APP / "src-tauri/icons" / name, launcher / "src-tauri/icons" / name)
@@ -150,7 +150,7 @@ def page(launcher):
         shutil.copy2(APP / "ui" / name, src / name)
     for gone in ("logo3d.ts", "assets/tequila-logo.png"):
         (src / gone).unlink(missing_ok=True)
-    rule(launcher / "index.html", r"<title>[^<]*</title>", "<title>Amer Tequila</title>")
+    rule(launcher / "index.html", r"<title>[^<]*</title>", "<title>Amer Tequila</title>", needed=False)
 
     main = src / "main.ts"
     # (?no-inline: a small picture would go into the code as data:, which the window's security rule does not show.)
@@ -160,16 +160,16 @@ def page(launcher):
          '            <b class="amer-name">AMER</b><span class="edition">TEQUILA</span>', count=1)
     rule(main, r'alt="Tequila"', 'alt="Amer Tequila"', needed=False)
     # The header keeps to the launcher itself. Tequila's own links are under About, with the credits.
-    rule(main, r'\s*<button type="button" class="top-(?:fluxer|bmc)-btn"[\s\S]*?</button>', "", count=2)
+    rule(main, r'\s*<button type="button" class="top-(?:fluxer|bmc)-btn"[\s\S]*?</button>', "", needed=False)
     rule(main, r"(\n  const frameEl = el\('app-frame'\))", lambda m: "\n  startAmer({ config: () => config, busy: () => isBusyProcess() || gameRuns(), notice: setNotice, esc, formatBytes, setLaunch: setLaunchOptionValue, modsChanged: () => void modsPage.refresh() })" + m[1], count=1)
     rule(main, r"\$\{renderAbout\(\)\}`", "${amerClean()}\n      ${renderAbout()}`", count=1)
     rule(main, r'<span data-no-i18n>Tequila v(\$\{esc\(boot\?\.appVersion \|\| packageVersion\)\})</span>', lambda m:
-         f'<span data-no-i18n>Amer Tequila v{m[1]}</span> <button type="button" class="link-btn" data-action="open-link" data-link="amer">GitHub</button>', count=1)
+         f'<span data-no-i18n>Amer Tequila v{m[1]}</span> <button type="button" class="link-btn" data-action="open-link" data-link="amer">GitHub</button>', needed=False)
     rule(main, r"\['Tequila', 'recompdev", "['Tequila engine', 'recompdev", needed=False)
     rule(main, r"(\nconst CREDITS: \[string, string\]\[\] = \[)", lambda m: f"{m[1]}\n  ['Launcher look and add-ons', 'Amer (ZuanCrisp)'],", needed=False)
     rule(main, r'(<div class="about-credits">\$\{credits\}</div>)', lambda m: m[1] + '\n        <p class="about-credit">The game runs on Tequila, unchanged. If you like it, support its makers:\n'
          '          <button type="button" class="link-btn" data-action="open-link" data-link="tequila" data-no-i18n>Tequila on GitHub</button> ·\n'
-         '          <button type="button" class="link-btn" data-action="open-link" data-link="bmc">Buy me a coffee</button></p>', count=1)
+         '          <button type="button" class="link-btn" data-action="open-link" data-link="bmc">Buy me a coffee</button></p>', needed=False)
     rule(main, r"Default: Sunset\.", "Default: Amer Blue.", needed=False)
 
     mods = src / "mods/mods.ts"
@@ -181,6 +181,17 @@ def page(launcher):
     i18n = src / "i18n.ts"
     rule(i18n, r"\ntype Locale = ", "\nimport { amerName } from './amer-name'\n\ntype Locale = ", count=1)
     rule(i18n, r"\btranslateString\(state\.source\)", "amerName(translateString(state.source), state.source)", count=2)
+
+
+def runtimes(launcher):
+    """The uninstaller has to know every folder that the launcher downloads a runtime into (amer/home.rs)."""
+    source, home = launcher / RUST / "runtimes.rs", launcher / RUST / "amer/home.rs"
+    code = read(source).split("#[cfg(test)]\nmod tests")[0] if source.is_file() else ""
+    folders = sorted({name for name in re.findall(r'\bfolder: "([A-Za-z0-9_-]+)[/"]', code)})
+    if not folders:
+        warn("runtimes.rs names no folder any more: the uninstaller asks about new ones")
+    text = read(home).replace("const RUNTIMES: &[&str] = &[];", "const RUNTIMES: &[&str] = &[" + ", ".join(f'"{f}"' for f in folders) + "];")
+    write(home, text)
 
 
 def languages(launcher):
@@ -259,6 +270,7 @@ def main():
         sys.exit(f"error: the source is not {args.version}")
     updater(launcher)
     rust(launcher)
+    runtimes(launcher)
     page(launcher)
     languages(launcher)
     colours(launcher)

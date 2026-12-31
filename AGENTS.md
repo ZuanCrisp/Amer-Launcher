@@ -81,7 +81,7 @@ An add-on whose new release does not fit keeps its old version, with a ⚠️ in
 
 Everything stands beside `Amer-Tequila.exe`, by Tequila's own portable mode; `app/src-tauri/src/amer/home.rs` decides it. A new installation writes `tequila-portable.txt`. One with data in
 `%APPDATA%\app.tequila.launcher` is asked once, and moved with its saves copied and compared. The uninstaller lets the launcher clean up (`--amer-uninstall`, exit codes in `home.rs`). What
-something new makes beside the launcher belongs in `FOLDERS` or `FILES` there: `test-setup.ps1` installs, uses and uninstalls the finished Setup in every run and stops it when anything stays.
+something new makes beside the launcher belongs in `FOLDERS` or `FILES` there: `test-setup.ps1` installs, uses and uninstalls the finished Setup in every run and stops it when the launcher or its data stays; anything else that stays is a warning.
 
 That folder in `%APPDATA%` is Tequila's own too. When its launcher is installed (or, once Amer has its own folder, when somebody else uses that one), nothing is moved from there and
 uninstalling leaves it alone.

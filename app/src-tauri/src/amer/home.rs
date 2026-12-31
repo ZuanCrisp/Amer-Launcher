@@ -243,6 +243,8 @@ pub(crate) async fn amer_home_move(state: State<'_, Launcher>) -> Reply<()> {
 /// The uninstaller's way in: `Amer-Tequila.exe --amer-uninstall saves` or `all`, and, when the programs are gone, `rest` and `rest-delete` for
 /// what is not Amer's: it asks before it deletes that.
 pub(crate) const UNINSTALL: &str = "--amer-uninstall";
+/// The folders of the runtimes that the launcher downloads: `prepare.py` writes them here from its source, so a new one is known by itself.
+const RUNTIMES: &[&str] = &[];
 /// What the launcher, vodka.exe, their runtimes and the add-ons put beside the launcher. Anything else there is the player's.
 const FOLDERS: &[&str] = &[
     "D3D12", "ModLibrary", "addons", "benchmark", "benchmarks", "cache", "crashes", "data", "dlss", "dlss-int8", "dlss-nr-compat", "dlssg-to-xefg", "docs", "fsr", "licenses", "logs",
@@ -342,7 +344,7 @@ fn uninstall(root: &Path, around: &Around, keep: bool, date: &str) -> Result<Vec
         }
     }
     let game = root.join(crate::config::GAME_EXE).is_file() || config.is_some_and(|c| c.paths.game_dir == root);
-    for name in FOLDERS.iter().filter(|_| !game) {
+    for name in FOLDERS.iter().chain(RUNTIMES).filter(|_| !game) {
         go(&root.join(name));
     }
     for entry in fs::read_dir(root).into_iter().flatten().flatten() {
@@ -591,17 +593,6 @@ mod tests {
         put(new.join("a/b/Game_Scarlett_Master.exe"), "game");
         assert!(rest(&new).is_empty());
         assert!(rest(Path::new("/")).is_empty());
-    }
-
-    /// Runtimes that the launcher downloads beside itself. A new one has to be known here too.
-    #[test]
-    fn amer_every_runtime_goes_too() {
-        let code = include_str!("../runtimes.rs").split("#[cfg(test)]\nmod tests").next().unwrap();
-        let folders: Vec<_> = code.split("folder: \"").skip(1).filter_map(|rest| rest.split(['"', '/']).next()).filter(|name| !name.is_empty()).collect();
-        assert!(folders.len() > 8 && folders.contains(&"streamline"), "{folders:?}");
-        for name in folders {
-            assert!(FOLDERS.contains(&name), "{name}");
-        }
     }
 
     #[test]

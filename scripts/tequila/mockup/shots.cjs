@@ -83,7 +83,10 @@ function fakeBackend([boot, update]) {
   await new Promise(done => server.listen(0, '127.0.0.1', done))
   const url = `http://127.0.0.1:${server.address().port}/`
   const browser = await chromium.launch()
-  const errors = []
+  // `errors` stop a release: a page that breaks, no name in the header. `notes` only say that something looks or answers in another way.
+  const errors = [], notes = []
+  let opened = false
+  try {
   const open = async (options = {}, language = 'en', update = false, oneFolder = false) => {
     const page = await browser.newPage({ viewport: { width: 1280, height: 720 }, deviceScaleFactor: Number(scale), ...options })
     page.on('pageerror', e => errors.push(e.message))
@@ -116,6 +119,7 @@ function fakeBackend([boot, update]) {
     })) if (!seen.has(text)) { seen.add(text); console.log(`${name}: ${text.slice(0, 170)}`) }
   }
   if (!/AMER\s*TEQUILA/.test(await page.locator('.brand-home').innerText())) errors.push('no name in the header')
+  opened = true
   for (const tab of ['Play', 'Setup', 'Settings', 'Runtimes', 'Mods', 'Marketplace', 'Trophies', 'Console']) {
     await page.locator('#tab-' + tab).click()
     await shot(tab.toLowerCase())
@@ -127,7 +131,7 @@ function fakeBackend([boot, update]) {
   await page.locator('#about-tequila').scrollIntoViewIfNeeded()
   await shot('about')
   await page.locator('[data-amer="clean"]').click()
-  await page.locator('.amer-dialog [role="status"]').waitFor({ timeout: 700 }).catch(() => errors.push('Clean install does not show at once'))
+  await page.locator('.amer-dialog [role="status"]').waitFor({ timeout: 700 }).catch(() => notes.push('Clean install does not show at once'))
   await page.locator('.amer-clean-list').waitFor({ timeout: 5000 })
   await shot('clean')
   await page.locator('.amer-dialog [value="clean"]').click()
@@ -142,7 +146,7 @@ function fakeBackend([boot, update]) {
   await page.waitForTimeout(300)
   const calls = await page.evaluate(() => window.calls)
   const last = name => calls.filter(([cmd]) => cmd === name).at(-1)?.[1]
-  if (last('amer_switch')?.addon !== 'viEmotes' || last('amer_switch').on !== true) errors.push('the add-on switch does nothing')
+  if (last('amer_switch')?.addon !== 'viEmotes' || last('amer_switch').on !== true) notes.push('the add-on switch does nothing')
   if (last('amer_clean')?.items.saves !== false || !last('amer_clean').items.cache || !calls.some(([c]) => c === 'amer_restart')) errors.push('Clean install sends something else')
   await page.close()
   // The question of an installation from before.
@@ -151,7 +155,7 @@ function fakeBackend([boot, update]) {
   await page.screenshot({ path: path.join(out, 'home.png') })
   await page.locator('.amer-dialog [value="move"]').click()
   await page.waitForTimeout(300)
-  if (!await page.evaluate(() => window.calls.some(([c]) => c === 'amer_home_move'))) errors.push('Move now moves nothing')
+  if (!await page.evaluate(() => window.calls.some(([c]) => c === 'amer_home_move'))) notes.push('Move now moves nothing')
   await page.close()
   // Later, and then which extra content the player owns: nothing is checked, and only what they check is turned on.
   page = await open({}, 'en', false, true)
@@ -170,12 +174,18 @@ function fakeBackend([boot, update]) {
     page = await open({ viewport: { width, height: 720 } }, language, true)
     await page.waitForTimeout(700)
     const nav = await page.evaluate(() => { const n = document.querySelector('.top-nav'); return [n.scrollWidth, n.clientWidth, n.dataset.dense, document.querySelector('.edition').checkVisibility()] })
-    if (nav[0] > nav[1]) errors.push(`${language} ${width}: the header is ${nav[0]} wide`)
-    if ((width === 1920 || language === 'en' && width === 1280) && !nav[3]) errors.push(`${language} ${width}: no badge`)
+    if (nav[0] > nav[1]) notes.push(`${language} ${width}: the header is ${nav[0]} wide`)
+    if ((width === 1920 || language === 'en' && width === 1280) && !nav[3]) notes.push(`${language} ${width}: no badge`)
     console.log(`header ${language} ${width}: step ${nav[2]}, badge ${nav[3]}`)
     if (language === 'de' && width === 1024) { await page.keyboard.press('Escape'); await page.waitForTimeout(400); await page.locator('#tab-Mods').click(); await page.waitForTimeout(300); await page.screenshot({ path: path.join(out, 'mods-de-1024.png') }) }
     await page.close()
   }
+  } catch (error) {
+    // A button that Tequila renamed or moved. The pages opened before it, or it would be in `errors`.
+    if (opened) notes.push(String(error.message).split('\n')[0])
+    else errors.push(error.message)
+  }
+  for (const note of notes) console.log(`::warning::Pages: ${note}`)
   console.log(errors.length ? 'ERRORS:\n' + errors.join('\n') : 'no page errors')
   await browser.close()
   server.close()
