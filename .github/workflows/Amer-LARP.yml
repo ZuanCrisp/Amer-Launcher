@@ -288,6 +288,9 @@ jobs:
           for f in $assets; do [ -s "$f" ] || { echo "missing $f" >&2; exit 1; }; done
           sha256sum $assets | tee SHA256SUMS.txt
           title=$(cat title.txt)
+          # GitHub has one "Latest" for all editions. It stays with the edition that has it: a build of Larp does not take it from Vodka.
+          now=$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name 2>/dev/null || true)
+          case "$now" in ""|larp-v*) ;; *) LATEST=false ;; esac
           if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
             [ "${{ inputs.rebuild }}" = "true" ] || { echo "::error::$TAG is already published; it is not replaced"; exit 1; }
             gh release upload "$TAG" SHA256SUMS.txt $assets --repo "$GITHUB_REPOSITORY" --clobber

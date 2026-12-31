@@ -13,8 +13,8 @@ and README. `main` is the front page.
 
 1. **Never change what the runner does.** Every official file goes into the package byte for byte; `package.py` checks it.
 2. **Never disturb the other editions.** Do not touch their branches or releases from here. Our tags are `larp-v0.9.1`, never `v0.9.1`: that
-   one is theirs. Our newest stable release is "Latest" (the maintainer's choice, 2026-12-24). Launchers of Amer on VODKA look there for updates, so
-   their check now ends with "Expected a stable release"; with **Pre-releases** ticked it still finds v0.9.2. They never install our files.
+   one is theirs. "Latest" stays with the edition that has it
+   (the maintainer moved it to Vodka on 2026-12-30): a build here only moves it from one of ours to a newer one. Old launchers of Amer on VODKA (v0.9.x) look there for updates. They never install our files.
 3. **LMB's launcher code is used, not copied by hand.** It comes from LMB's source at each build. Do not fork its behaviour here.
 4. **Add-ons are official and unmodified**, pinned by SHA-256 in `addons/*/pin.json`, and off by default. VI Emotes contains other people's
    music and animations: ship only its pin.
