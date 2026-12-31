@@ -53,7 +53,8 @@ function fakeBackend(boot) {
           return { buttons: { ...defaults }, defaults, last: 'noReactor' }
         }
         case 'iron_man_save': return window.savedButtons = args.buttons
-        case 'clean_sizes': return { cache: 9019431321, settings: 42000, mods: 696254464, logs: 36700160, saves: 1156340, backupDir: 'C:\\Users\\Player\\Downloads' }
+        // As slow as with a large shader cache.
+        case 'clean_sizes': await new Promise(done => setTimeout(done, 1500)); return { cache: 9019431321, settings: 42000, mods: 696254464, logs: 36700160, saves: 1156340, backupDir: 'C:\\Users\\Player\\Downloads' }
         case 'current_saves': return { dataDir: '', path: '', slots: 3, newest: 1798009140, label: 'Example save' }
         case 'list_save_backups': return []
         case 'list_mods': return { folders: [{ path: boot.platform.runtimeDir + '\\mods', exists: true, default: true, fromEnv: false }], mods: [], noMods: false, warnings: [], vise: null }
@@ -138,6 +139,13 @@ function fakeBackend(boot) {
     await page.locator('#tab-' + tab).click()
     await shot(tab.toLowerCase())
   }
+  // Clean install answers the click at once.
+  await page.locator('#clean-start').click()
+  await page.locator('.clean-dialog [role="status"]').waitFor({ timeout: 700 }).catch(() => errors.push('Clean install does not show at once'))
+  await shot('clean-wait')
+  await page.locator('#clean-word').waitFor({ timeout: 5000 })
+  await shot('clean')
+  await page.locator('#clean-cancel').click()
   await page.locator('#rail-update-btn').click()
   await page.locator('#channel-beta').click()
   await page.waitForTimeout(300)

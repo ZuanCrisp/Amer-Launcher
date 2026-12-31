@@ -2810,10 +2810,10 @@ S8kdJF05v5o#VUD=&;Jkp)VlZp
 
 diff --git a/launcher/src-tauri/src/amer/clean.rs b/launcher/src-tauri/src/amer/clean.rs
 new file mode 100644
-index 0000000..6042193
+index 0000000..ec9554a
 --- /dev/null
 +++ b/launcher/src-tauri/src/amer/clean.rs
-@@ -0,0 +1,490 @@
+@@ -0,0 +1,497 @@
 +//! Amer Launcher: **System → Clean install**.
 +//!
 +//! Deletes what the player ticks: the shader cache, settings, the mods
@@ -2919,7 +2919,19 @@ index 0000000..6042193
 +    if !meta.is_dir() {
 +        return meta.len();
 +    }
-+    fs::read_dir(path).into_iter().flatten().flatten().map(|entry| size(&entry.path())).sum()
++    under(path)
++}
++
++/// A shader cache has a great many files. Windows gives their sizes along with the folder's list; asking for each by its path
++/// opens it, which took long enough for the button to seem dead.
++fn under(dir: &Path) -> u64 {
++    let sizes = fs::read_dir(dir).into_iter().flatten().flatten().map(|entry| match entry.metadata() {
++        Ok(meta) if is_link(&meta) => 0,
++        Ok(meta) if meta.is_dir() => under(&entry.path()),
++        Ok(meta) => meta.len(),
++        Err(_) => 0,
++    });
++    sizes.sum()
 +}
 +
 +fn total(paths: &[PathBuf]) -> u64 {
@@ -2927,30 +2939,25 @@ index 0000000..6042193
 +}
 +
 +/// Deletes one file or folder. A link is refused, so nothing outside goes.
-+pub(crate) fn delete(path: &Path) -> Result<u64> {
++pub(crate) fn delete(path: &Path) -> Result<()> {
 +    let meta = match fs::symlink_metadata(path) {
 +        Ok(meta) => meta,
-+        Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(0),
++        Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(()),
 +        Err(e) => return Err(e).with_context(|| format!("Checking {}", path.display())),
 +    };
 +    ensure!(!is_link(&meta), "{} is a link; left alone", path.display());
-+    let before = size(path);
 +    let result = if meta.is_dir() { fs::remove_dir_all(path) } else { fs::remove_file(path) };
-+    result.with_context(|| format!("Deleting {}", path.display()))?;
-+    Ok(before)
++    result.with_context(|| format!("Deleting {}", path.display()))
 +}
 +
 +fn delete_all(paths: &[PathBuf], outcome: &mut Outcome) {
 +    for path in paths {
 +        let before = size(path);
-+        match delete(path) {
-+            Ok(bytes) => outcome.freed += bytes,
-+            Err(error) => {
-+                // Part of a folder can be gone when one file in it is in use.
-+                outcome.freed += before.saturating_sub(size(path));
-+                outcome.problems.push(format!("{error:#}"));
-+            }
++        if let Err(error) = delete(path) {
++            outcome.problems.push(format!("{error:#}"));
 +        }
++        // Part of a folder can be gone when one file in it is in use.
++        outcome.freed += before.saturating_sub(size(path));
 +    }
 +}
 +
@@ -7372,10 +7379,10 @@ index e7eaf09..522047c 100644
  }
 diff --git a/launcher/src/clean-install.ts b/launcher/src/clean-install.ts
 new file mode 100644
-index 0000000..f196a01
+index 0000000..3a5045e
 --- /dev/null
 +++ b/launcher/src/clean-install.ts
-@@ -0,0 +1,188 @@
+@@ -0,0 +1,204 @@
 +// Amer Launcher: System → Clean install. The backend backs up and verifies
 +// saves before the first deletion (src-tauri/src/amer/clean.rs).
 +import { currentSaves, type CurrentSaves } from './api/saves'
@@ -7444,10 +7451,12 @@ index 0000000..f196a01
 +
 +async function clearShaderCache(): Promise<void> {
 +  if (cleanBlocked()) return
-+  const sizes = await invoke<CleanSizes>('clean_sizes')
-+  const ok = await confirmAction(t('Delete the shader cache?'), `<p>${esc(formatBytes(sizes.cache))}</p>
++  // The question comes at once, its size when it is known: a large cache takes a while to count.
++  const question = confirmAction(t('Delete the shader cache?'), `<p id="clean-size" role="status">${tx('Checking…')}</p>
 +    <p class="save-warning">${tx('Shaders will compile again. The first session takes longer and may stutter.')}</p>`, t('Clear shader cache'))
-+  if (!ok || cleanBlocked()) return
++  const size = document.getElementById('clean-size')
++  invoke<CleanSizes>('clean_sizes').then(sizes => { if (size) size.textContent = formatBytes(sizes.cache) }, () => size?.remove())
++  if (!await question || cleanBlocked()) return
 +  setNotice(t('Deleting…'))
 +  const outcome = await invoke<CleanOutcome>('clean_cache')
 +  if (outcome.problems.length) setNotice([t('Some items could not be deleted:'), ...outcome.problems.map(backendText)].join(' '), true)
@@ -7499,16 +7508,30 @@ index 0000000..f196a01
 +
 +async function startCleanInstall(): Promise<void> {
 +  if (cleanBlocked() || document.querySelector('dialog.clean-dialog')) return
-+  await flushPendingWrites()
-+  const [sizes, saves] = await Promise.all([
-+    invoke<CleanSizes>('clean_sizes'),
-+    currentSaves(state.config.paths.dataDir).catch(() => null),
-+  ])
 +  const dialog = document.createElement('dialog')
 +  dialog.className = 'save-confirm clean-dialog'
 +  dialog.setAttribute('aria-labelledby', 'clean-title')
-+  dialog.innerHTML = renderCleanDialog(sizes, saves)
 +  const part = <T extends HTMLElement>(id: string) => dialog.querySelector<T>('#' + id)!
++  // At once, so that the click is seen: a large shader cache takes a while to count.
++  dialog.innerHTML = `<h2 id="clean-title">${tx('Clean install')}</h2><p role="status">${tx('Checking…')}</p>
++    <div class="version-actions"><button type="button" class="btn sm" id="clean-cancel">${tx('Cancel')}</button></div>`
++  part('clean-cancel').onclick = () => dialog.close()
++  dialog.onclose = () => dialog.remove()
++  document.body.append(dialog)
++  dialog.showModal()
++  let sizes: CleanSizes, saves: CurrentSaves | null
++  try {
++    await flushPendingWrites()
++    ;[sizes, saves] = await Promise.all([
++      invoke<CleanSizes>('clean_sizes'),
++      currentSaves(state.config.paths.dataDir).catch(() => null),
++    ])
++  } catch (error) {
++    dialog.close()
++    throw error
++  }
++  if (!dialog.open) return
++  dialog.innerHTML = renderCleanDialog(sizes, saves)
 +  const boxes = [...dialog.querySelectorAll<HTMLInputElement>('[data-clean]')]
 +  const on = (key: CleanItem) => boxes.some(box => box.dataset.clean === key && box.checked)
 +  // Once deletion starts there is no way back: only Restart leaves the dialog.
@@ -7526,7 +7549,8 @@ index 0000000..f196a01
 +    go.textContent = t(sizes.saves ? 'Back up and delete ({0})' : 'Delete ({0})', formatBytes(sum))
 +    go.disabled = locked || word.value.trim().toUpperCase() !== CLEAN_WORD || !boxes.some(box => box.checked)
 +    part('clean-compile').hidden = !on('cache')
-+    part('clean-shared').hidden = !on('cache') && !on('settings')
++    // Not once Amer has a folder of its own.
++    part('clean-shared').hidden = !on('cache') && !on('settings') || !/app\.skuza\.vodka/i.test(state.config.paths.dataDir)
 +    part('clean-warning').hidden = !on('cache') && !on('settings')
 +  }
 +  dialog.addEventListener('input', sync)
@@ -7559,8 +7583,7 @@ index 0000000..f196a01
 +    }
 +  }
 +  sync()
-+  document.body.append(dialog)
-+  dialog.showModal()
++  boxes.find(box => !box.disabled)?.focus()
 +}
 +
 +export { clearShaderCache, renderCleanDialog, renderCleanDone, renderCleanInstall, startCleanInstall }
