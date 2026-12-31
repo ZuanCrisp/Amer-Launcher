@@ -216,7 +216,13 @@ async function clean(): Promise<void> {
   if (host.busy()) return host.notice(t('Wait for the current task to finish first.'), true)
   const { esc, formatBytes } = host
   const config = host.config()
-  const sizes = await invoke<Sizes>('amer_clean_sizes', { config })
+  // At once, so that the click is seen: a large shader cache takes a while to count.
+  let wait!: HTMLDialogElement
+  const waiting = ask(`<h2>Clean install</h2><p role="status">Checking…</p><div class="amer-dialog-foot"><button class="btn" value="">Cancel</button></div>`, dialog => { wait = dialog })
+  const sizes = await invoke<Sizes>('amer_clean_sizes', { config }).catch(error => { wait.close(); throw error })
+  if (!wait.open) return
+  wait.close()
+  await waiting
   const rows = ITEMS.map(({ key, label, note, on }) => `<label><input type="checkbox" name="${key}"${on ? ' checked' : ''}${key === 'saves' && !sizes.saves ? ' disabled' : ''}>
       <span>${label}${note ? `<small>${note}</small>` : ''}</span><em data-no-i18n>${formatBytes(sizes[key])}</em></label>`).join('')
   const chosen: Record<string, boolean> = {}

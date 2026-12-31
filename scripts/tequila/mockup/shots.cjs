@@ -55,7 +55,8 @@ function fakeBackend([boot, update]) {
         case 'amer_settings': return addons
         case 'amer_switch': return addons = { ...addons, [args.addon]: args.on }
         case 'amer_home_status': return window.oneFolder ? { from: 'C:\\Users\\Player\\AppData\\Roaming\\app.tequila.launcher', to: 'C:\\Users\\Player\\AppData\\Local\\Amer Tequila', size: 9400000000 } : null
-        case 'amer_clean_sizes': return { cache: 9019431321, settings: 42000, mods: 23000000, logs: 36700160, saves: 1156340, downloads: 'C:\\Users\\Player\\Downloads' }
+        // As slow as with a large shader cache.
+        case 'amer_clean_sizes': await new Promise(done => setTimeout(done, 1500)); return { cache: 9019431321, settings: 42000, mods: 23000000, logs: 36700160, saves: 1156340, downloads: 'C:\\Users\\Player\\Downloads' }
         case 'amer_clean': return { freed: 9100000000, backup: { path: 'C:\\Users\\Player\\Downloads\\Amer Backup 2026-12-28', files: 12 }, problems: [] }
         case 'list_mods': return { dir: 'C:\\Game\\Amer Tequila\\mods', allOff: false, envOff: false, gameFolder: null, mods: [], library }
         case 'list_trophies': return { recorded: false, trophies: [] }
@@ -126,6 +127,8 @@ function fakeBackend([boot, update]) {
   await page.locator('#about-tequila').scrollIntoViewIfNeeded()
   await shot('about')
   await page.locator('[data-amer="clean"]').click()
+  await page.locator('.amer-dialog [role="status"]').waitFor({ timeout: 700 }).catch(() => errors.push('Clean install does not show at once'))
+  await page.locator('.amer-clean-list').waitFor({ timeout: 5000 })
   await shot('clean')
   await page.locator('.amer-dialog [value="clean"]').click()
   await shot('clean-done')
