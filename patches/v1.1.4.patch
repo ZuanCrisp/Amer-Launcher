@@ -7379,10 +7379,10 @@ index e7eaf09..522047c 100644
  }
 diff --git a/launcher/src/clean-install.ts b/launcher/src/clean-install.ts
 new file mode 100644
-index 0000000..3a5045e
+index 0000000..f5ec485
 --- /dev/null
 +++ b/launcher/src/clean-install.ts
-@@ -0,0 +1,204 @@
+@@ -0,0 +1,206 @@
 +// Amer Launcher: System → Clean install. The backend backs up and verifies
 +// saves before the first deletion (src-tauri/src/amer/clean.rs).
 +import { currentSaves, type CurrentSaves } from './api/saves'
@@ -7393,6 +7393,7 @@ index 0000000..3a5045e
 +import { flushPendingWrites } from './flush'
 +import { renderHomeRow } from './home'
 +import { saveDate, slotCount } from './pages/saves/confirm'
++import { forgetOwned } from './owned'
 +import { formatBytes, isBusyProcess, tx } from './render'
 +import { state } from './state'
 +import { esc } from './ui'
@@ -7565,6 +7566,7 @@ index 0000000..3a5045e
 +    try {
 +      if (state.runtimeAuto?.active) await state.runtimeAuto.stop()
 +      const outcome = await invoke<CleanOutcome>('clean_install', { items, date: cleanDate() })
++      if (items.settings) forgetOwned()
 +      dialog.innerHTML = renderCleanDone(outcome)
 +      const restart = part<HTMLButtonElement>('clean-restart')
 +      const attempt = (work: () => Promise<unknown>) => async () => {
@@ -7877,23 +7879,24 @@ index 0000000..ba681d7
 +  dialog.showModal()
 +}
 diff --git a/launcher/src/main.ts b/launcher/src/main.ts
-index 129a022..5bd1a0c 100644
+index 129a022..29bde98 100644
 --- a/launcher/src/main.ts
 +++ b/launcher/src/main.ts
-@@ -24,6 +24,7 @@ import { changeMods, refreshMods, setMod } from './pages/mods'
+@@ -24,6 +24,8 @@ import { changeMods, refreshMods, setMod } from './pages/mods'
  import { setQuitGame } from './pages/quit-game'
  import { setFixedPages, setPlayPage } from './long-page'
  import { setKeepNews, startNews } from './whats-new'
 +import { offerHome } from './home'
++import { offerOwned } from './owned'
  import { applyNativeDefault } from './native-default'
  import { askForReports, reportCrash, setCrashReports } from './reports'
  import {
-@@ -778,7 +779,7 @@ async function detectHardware(): Promise<void> {
+@@ -778,7 +780,7 @@ async function detectHardware(): Promise<void> {
  }
  
  state.runtimeAuto = createRuntimeAuto()
 -void main().catch(error => {
-+void main().then(offerHome).catch(error => {
++void main().then(offerHome).then(offerOwned).catch(error => {
    if (el('notice')) setNotice(error, true)
    else {
      // Bootstrap can fail before the config needed by mountShell exists.
@@ -7932,6 +7935,58 @@ index 48f5d99..984f9cf 100644
        return entry(file, row(label, { kind, name: file.name }, file.enabled, file.conflict ? conflict : inactive ? paused : '', file.conflict))
      }).join('')
    }
+diff --git a/launcher/src/owned.ts b/launcher/src/owned.ts
+new file mode 100644
+index 0000000..18ce4f2
+--- /dev/null
++++ b/launcher/src/owned.ts
+@@ -0,0 +1,46 @@
++// Amer Launcher: asks once which extra content the player owns, because saves made with it need it turned on. Never turned on
++// without that answer: it is sold separately.
++import { setLaunchOptionValue } from './pages/settings'
++import { tx } from './render'
++import { state } from './state'
++
++const KEY = 'amer.ownedAsked'
++const CONTENT = [['ultimateEdition', 'Ultimate Edition'], ['viceCityPack', 'Vice City Pack']] as const
++
++/** After Clean install the settings are the first ones again, and so is the question. */
++export function forgetOwned(): void {
++  try { localStorage.removeItem(KEY) } catch { /* Nothing was kept. */ }
++}
++
++/** Behind the first setup and every other question, and not while a game runs. Another question opens when the one before it
++ *  closes, so it is always looked at a moment later. */
++async function quiet(): Promise<void> {
++  do await new Promise(resolve => window.setTimeout(resolve, 1000))
++  while (state.firstRunPending || state.process?.active || document.querySelector('dialog[open]'))
++}
++
++export async function offerOwned(): Promise<void> {
++  try { if (localStorage.getItem(KEY) === '1') return } catch { return }
++  await quiet()
++  const launch = state.config.launch
++  if (launch.ultimateEdition || launch.viceCityPack) return
++  const dialog = document.createElement('dialog')
++  dialog.className = 'save-confirm owned-dialog'
++  dialog.setAttribute('aria-labelledby', 'owned-title')
++  dialog.innerHTML = `<h2 id="owned-title">${tx('Do you own any extra content?')}</h2>
++    <p>${tx('Saves made with extra content need it turned on. Check only what you own.')}</p>
++    <form method="dialog"><div class="clean-list">${CONTENT.map(([key, label]) => `<label class="clean-item">
++      <input type="checkbox" name="${key}"><span><b>${tx(label)}</b></span></label>`).join('')}</div>
++      <p>${tx('You can change this later in Settings.')}</p>
++      <div class="version-actions"><button class="btn sm" value="none">${tx('I own neither')}</button>
++        <button class="btn sm primary" value="save" disabled>${tx('Save')}</button></div></form>`
++  const boxes = [...dialog.querySelectorAll<HTMLInputElement>('input')]
++  dialog.onchange = () => { dialog.querySelector<HTMLButtonElement>('[value="save"]')!.disabled = !boxes.some(box => box.checked) }
++  document.body.append(dialog)
++  dialog.showModal()
++  await new Promise(resolve => dialog.addEventListener('close', resolve, { once: true }))
++  dialog.remove()
++  try { localStorage.setItem(KEY, '1') } catch { /* Not asked without storage. */ }
++  if (dialog.returnValue !== 'save') return
++  for (const [key] of CONTENT) if (boxes.some(box => box.name === key && box.checked)) setLaunchOptionValue(key, true)
++}
 diff --git a/launcher/src/pages/settings/rows.ts b/launcher/src/pages/settings/rows.ts
 index d11c632..f15f767 100644
 --- a/launcher/src/pages/settings/rows.ts
@@ -8195,10 +8250,10 @@ index 3f8a7c7..45ad5fc 100644
      <p>${tx('Your settings, saves and shader cache are kept.')}</p>
 diff --git a/launcher/tests/amer.test.mjs b/launcher/tests/amer.test.mjs
 new file mode 100644
-index 0000000..85303a3
+index 0000000..c15553d
 --- /dev/null
 +++ b/launcher/tests/amer.test.mjs
-@@ -0,0 +1,103 @@
+@@ -0,0 +1,117 @@
 +// What Amer adds to VODKA's launcher. Amer's tests stay in their own files, so VODKA's need few changes.
 +import assert from 'node:assert/strict'
 +import { readdirSync, readFileSync } from 'node:fs'
@@ -8300,6 +8355,20 @@ index 0000000..85303a3
 +  for (const file of readdirSync(new URL('../src/locales/', import.meta.url))) {
 +    const catalog = (await import('../src/locales/' + file)).default
 +    for (const text of [...texts, ...rows]) assert.ok(catalog[text], file + ': ' + text)
++  }
++})
++
++test('extra content is asked for once, never turned on without the answer, and translated', async () => {
++  const source = read('src/owned.ts')
++  assert.doesNotMatch(source, /type="checkbox"[^>]*checked/)
++  assert.match(source, /returnValue !== 'save'\) return/)
++  const config = read('src-tauri/src/config.rs')
++  assert.match(config, /ultimate_edition: false,\n\s*vice_city_pack: false,/)
++  const texts = [...source.matchAll(/\btx\('((?:[^'\\]|\\.)+)'/g)].map(match => match[1])
++  assert.ok(texts.length >= 5)
++  for (const file of readdirSync(new URL('../src/locales/', import.meta.url))) {
++    const catalog = (await import('../src/locales/' + file)).default
++    for (const text of texts) assert.ok(catalog[text], file + ': ' + text)
 +  }
 +})
 diff --git a/launcher/tests/clean-install.test.mjs b/launcher/tests/clean-install.test.mjs

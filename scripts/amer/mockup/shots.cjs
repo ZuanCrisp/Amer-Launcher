@@ -48,6 +48,7 @@ function fakeBackend(boot) {
         case 'hardware_info': return { arch: 'blackwell', gpu: 'NVIDIA GeForce RTX 5060', vendorId: 4318, vramBytes: 8589934592, driverVersion: '621.47' }
         case 'check_update': return channel === 'beta' ? release({ updateAvailable: true, prerelease: true, latestVersion: '1.2.0-beta.1', releaseName: 'Amer [Vodka] v1.2.0 Beta 1' }) : release()
         case 'home_status': return { from: 'C:\\Users\\Player\\AppData\\Roaming\\app.skuza.vodka', to: 'C:\\Users\\Player\\AppData\\Local\\Amer', size: 9400000000 }
+        case 'save_config': window.savedLaunch = args.config.launch; return null
         case 'iron_man_buttons': {
           const defaults = { 'pc.ToggleSuit': 'U', 'pc.ToggleFlight': 'O', 'pc.ToggleScanner': 'P', 'pc.ToggleHUD': 'F7', 'pad.ToggleSuit': 'DPadDown+R3', 'pad.ToggleFlight': 'RB+DPadDown', 'pad.ToggleScanner': 'DPadRight+R3', 'pad.ToggleHUD': 'None' }
           return { buttons: { ...defaults }, defaults, last: 'noReactor' }
@@ -112,6 +113,18 @@ function fakeBackend(boot) {
   await page.waitForTimeout(400)
   await shot('home')
   await page.locator('dialog.save-confirm button').first().click({ timeout: 3000 }).catch(() => {})
+  // Then which extra content the player owns, once: nothing is checked, and only what they check is turned on.
+  await page.waitForTimeout(500)
+  await page.locator('dialog.save-confirm:not(.owned-dialog) button').first().click({ timeout: 1500 }).catch(() => {})
+  await page.locator('.owned-dialog').waitFor({ timeout: 6000 })
+  if (await page.locator('dialog[open]').count() !== 1) errors.push('two questions at once')
+  if (await page.locator('.owned-dialog input:checked').count() || await page.locator('.owned-dialog [value="save"]').isEnabled()) errors.push('extra content is checked already')
+  await shot('owned')
+  await page.locator('.owned-dialog [name="viceCityPack"]').check()
+  await page.locator('.owned-dialog [value="save"]').click()
+  await page.waitForTimeout(700)
+  const owned = await page.evaluate(() => window.savedLaunch)
+  if (owned?.viceCityPack !== true || owned?.ultimateEdition !== false) errors.push('extra content is saved as ' + JSON.stringify([owned?.ultimateEdition, owned?.viceCityPack]))
   await shot('play')
   await page.locator('#tab-Settings').click()
   await shot('settings-graphics')

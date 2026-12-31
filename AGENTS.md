@@ -166,6 +166,8 @@ Not removed: the game's folder, and driver caches that other games share.
 That folder in `%APPDATA%` is Vodka Continued's own too. When its launcher is installed (or, once Amer has its own folder, when somebody else uses that one), nothing is moved from there and
 uninstalling leaves it alone.
 
+**Extra content** (Ultimate Edition, Vice City Pack) stays off until the player says that they own it: it is sold separately. `src/owned.ts` asks once at the start. Do not make it a default.
+
 ### The add-on switches
 
 - Off stops an add-on, it does not delete it. **VI Emotes**: `park()` in `amer/emotes.rs` renames the three files that start VISE to
