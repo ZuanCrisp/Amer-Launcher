@@ -73,6 +73,11 @@ All off until you turn them on, and all official, unmodified releases. VI Emotes
 
 All three also have **Clean install**, which copies your saves to Downloads and checks the copy before it deletes anything.
 
+## One folder
+
+Settings, saves, shaders, logs and mods stand in the folder where you put Amer. Data from an earlier version is found, and moved there when you say so.
+Uninstalling removes all of it, and keeps a copy of your saves in Downloads unless you turn that off. The game folder and files of the original launchers are not touched.
+
 ## Privacy
 
 Amer sends nothing about you. The launchers go online to look for updates here, and for what you ask them to download.
